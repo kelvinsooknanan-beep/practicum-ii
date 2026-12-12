@@ -96,82 +96,98 @@ window.cardSets = {
       {
         "prompt": "Nobody likes you. Stop coming to school.",
         "answer": "Cyberbullying",
-        "response": "Do not reply. Save the message, block the sender and tell a trusted adult."
+        "response": "Do not reply. Save the message, block the sender and tell a trusted adult.",
+        "image": "cards/scam-1.png"
       },
       {
         "prompt": "Everyone saw your photo. Look how funny you look!",
         "answer": "Cyberbullying",
-        "response": "Do not reply or share it. Save the evidence, report it and tell a trusted adult."
+        "response": "Do not reply or share it. Save the evidence, report it and tell a trusted adult.",
+        "image": "cards/scam-2.png"
       },
       {
         "prompt": "You are not in our group chat. Do not come.",
         "answer": "Cyberbullying",
-        "response": "Do not reply. Leave the chat if you want, save it and tell a trusted adult."
+        "response": "Do not reply. Leave the chat if you want, save it and tell a trusted adult.",
+        "image": "cards/scam-3.png"
       },
       {
         "prompt": "I will get you after school.",
         "answer": "Cyberbullying",
-        "response": "Treat it as a threat. Do not reply, save it and tell a trusted adult right away."
+        "response": "Treat it as a threat. Do not reply, save it and tell a trusted adult right away.",
+        "image": "cards/scam-4.png"
       },
       {
         "prompt": "Your account will close today. Enter your password here.",
         "answer": "Phishing",
-        "response": "Do not click or enter anything. Never share your password. Tell a trusted adult."
+        "response": "Do not click or enter anything. Never share your password. Tell a trusted adult.",
+        "image": "cards/scam-5.png"
       },
       {
         "prompt": "Your bank says: Confirm your PIN now.",
         "answer": "Phishing",
-        "response": "Do not reply. A real bank never asks for your PIN. Tell a parent or call the bank yourself."
+        "response": "Do not reply. A real bank never asks for your PIN. Tell a parent or call the bank yourself.",
+        "image": "cards/scam-6.png"
       },
       {
         "prompt": "Verify your account now. Click the link.",
         "answer": "Phishing",
-        "response": "Do not click the link. Delete it or tell a trusted adult."
+        "response": "Do not click the link. Delete it or tell a trusted adult.",
+        "image": "cards/scam-7.png"
       },
       {
         "prompt": "Free skins for your game! Type your password to get them.",
         "answer": "Phishing",
-        "response": "Do not type your password. Close it and tell a trusted adult."
+        "response": "Do not type your password. Close it and tell a trusted adult.",
+        "image": "cards/scam-8.png"
       },
       {
         "prompt": "You won a prize! Pay a small fee to claim it.",
         "answer": "Scam",
-        "response": "Do not pay. A real prize is never paid for. Ignore it and tell a trusted adult."
+        "response": "Do not pay. A real prize is never paid for. Ignore it and tell a trusted adult.",
+        "image": "cards/scam-9.png"
       },
       {
         "prompt": "Free phone! Send us your bank details today.",
         "answer": "Scam",
-        "response": "Do not send any details. Block the sender and tell a trusted adult."
+        "response": "Do not send any details. Block the sender and tell a trusted adult.",
+        "image": "cards/scam-10.png"
       },
       {
         "prompt": "Buy one, get ten free! Only today. Click now!",
         "answer": "Scam",
-        "response": "Do not click. Pressure to hurry is a warning sign. Ask a trusted adult."
+        "response": "Do not click. Pressure to hurry is a warning sign. Ask a trusted adult.",
+        "image": "cards/scam-11.png"
       },
       {
         "prompt": "Send us your photo and home address for a free gift.",
         "answer": "Scam",
-        "response": "Do not send anything. Never share your photo or address with strangers. Tell a trusted adult."
+        "response": "Do not send anything. Never share your photo or address with strangers. Tell a trusted adult.",
+        "image": "cards/scam-12.png"
       },
       {
         "prompt": "Before you share your home address online, ask a parent.",
         "answer": "Safe choice",
-        "response": "Safe. Agree and follow it. Always ask a parent before sharing personal details."
+        "response": "Safe. Agree and follow it. Always ask a parent before sharing personal details.",
+        "image": "cards/scam-13.png"
       },
       {
         "prompt": "Keep your password private and make it strong.",
         "answer": "Safe choice",
-        "response": "Safe. Agree and follow it. Never share your password."
+        "response": "Safe. Agree and follow it. Never share your password.",
+        "image": "cards/scam-14.png"
       },
       {
         "prompt": "A stranger sent you a friend request. Block them.",
         "answer": "Safe choice",
-        "response": "Safe. Blocking a stranger is the right choice. Tell a trusted adult too."
+        "response": "Safe. Blocking a stranger is the right choice. Tell a trusted adult too.",
+        "image": "cards/scam-15.png"
       },
       {
         "prompt": "Your friend is sad after mean messages. Tell the teacher and sit with them.",
         "answer": "Safe choice",
-        "response": "Safe. Supporting a friend and telling an adult is the right choice."
+        "response": "Safe. Supporting a friend and telling an adult is the right choice.",
+        "image": "cards/scam-16.png"
       }
     ]
   },
@@ -264,73 +280,85 @@ window.cardSets = {
         "prompt": "A picture online can be fake, so I check before I share it.",
         "answer": "True",
         "response": "We check before we share, so we do not spread false information.",
-        "work": "Accurate information"
+        "work": "Accurate information",
+        "image": "cards/truth-1.png"
       },
       {
         "prompt": "It is okay to share my password with my best friend.",
         "answer": "False",
         "response": "Passwords are secrets. We never share them, not even with friends.",
-        "work": "Online safety"
+        "work": "Online safety",
+        "image": "cards/truth-2.png"
       },
       {
         "prompt": "I should ask permission before posting someone's photo.",
         "answer": "True",
         "response": "Asking permission is called consent. Everyone has a right to privacy.",
-        "work": "Privacy"
+        "work": "Privacy",
+        "image": "cards/truth-3.png"
       },
       {
         "prompt": "A strong password is my name and birthday.",
         "answer": "False",
         "response": "Names and birthdays are easy to guess. Use a long mix of letters, numbers and symbols.",
-        "work": "Online safety"
+        "work": "Online safety",
+        "image": "cards/truth-4.png"
       },
       {
         "prompt": "If many people share a post, it must be true.",
         "answer": "False",
         "response": "Likes and shares do not make something true. Check with a trusted source.",
-        "work": "Accurate information"
+        "work": "Accurate information",
+        "image": "cards/truth-5.png"
       },
       {
         "prompt": "I should log out of my account on a shared computer.",
         "answer": "True",
         "response": "If I stay logged in, the next person can use my account.",
-        "work": "Online safety"
+        "work": "Online safety",
+        "image": "cards/truth-6.png"
       },
       {
         "prompt": "Setting my profile to private helps protect my personal information.",
         "answer": "True",
         "response": "Privacy settings control who can see my profile and posts.",
-        "work": "Privacy"
+        "work": "Privacy",
+        "image": "cards/truth-7.png"
       },
       {
         "prompt": "My home address is safe to share with people I meet online.",
         "answer": "False",
         "response": "Personal information stays private, especially from strangers.",
-        "work": "Privacy"
+        "work": "Privacy",
+        "image": "cards/truth-8.png"
       },
       {
         "prompt": "If I see something harmful online, I should report it to a trusted adult.",
         "answer": "True",
         "response": "Reporting helps keep the online space safe for everyone.",
-        "work": "Safe online space"
+        "work": "Safe online space",
+        "image": "cards/truth-9.png"
       },
       {
         "prompt": "I should never share the code sent to my phone.",
         "answer": "True",
         "response": "The code is a second lock on my account (multi factor authentication).",
-        "work": "Online safety"
+        "work": "Online safety",
+        "image": "cards/truth-10.png"
       },
       {
         "prompt": "Rights online do not come with responsibilities.",
         "answer": "False",
         "response": "Every right has a responsibility that protects it.",
-        "work": "All four rights"
+        "work": "All four rights",
+        "image": "cards/truth-11.png"
       },
       {
         "prompt": "It is okay to join in when others post mean comments.",
         "answer": "False",
         "response": "We do not join in. We report it to a trusted adult.",
-        "work": "Safe online space"
+        "work": "Safe online space",
+        "image": "cards/truth-12.png"
       }
     ]
   }

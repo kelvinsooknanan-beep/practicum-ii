@@ -5,207 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <title>Practicum II e‑Portfolio | Kelvin Sooknanan</title>
-  <style>
-    :root {
-      --bg: #110e18;
-      --panel: #1a1425;
-      --raised: #231935;
-      --text: #f8f4ff;
-      --muted: #c8bcd9;
-      --line: #463653;
-      --accent: #ceb8fa;
-      --gold: #f4d397;
-      --mint: #a8e6cc;
-      --rose: #ffbfac;
-      --blue: #b2d9ff;
-      --width: 1184px;
-      --ease-out: cubic-bezier(.22, 1, .36, 1);
-    }
-    * { box-sizing: border-box; }
-    html { min-width: 0; }
-    body {
-      margin: 0;
-      background: var(--bg);
-      color: var(--text);
-      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
-      line-height: 1.65;
-    }
-    a { color: inherit; }
-    :is(a, button):focus-visible { outline: 3px solid var(--gold); outline-offset: 5px; }
-    h1, h2, h3, p, ol, ul { margin: 0; }
-    h1, h2, h3 { line-height: 1.16; text-wrap: balance; }
-    [hidden] { display: none !important; }
-    .wrap { width: min(var(--width), calc(100% - 64px)); margin-inline: auto; }
-    .skip { position: absolute; top: 12px; left: 12px; z-index: 3; padding: 8px 14px; background: var(--text); color: var(--bg); transform: translateY(-200%); }
-    .skip:focus { transform: translateY(0); }
-    .site-header { background: #15101e; border-bottom: 1px solid var(--line); }
-    .header-inner { display: flex; align-items: center; justify-content: space-between; gap: 25px; min-height: 79px; }
-    .brand { display: inline-flex; align-items: center; gap: 12px; text-decoration: none; white-space: nowrap; }
-    .brand-mark { width: 42px; height: 42px; display: grid; place-items: center; border: 1px solid #796098; border-radius: 11px 11px 4px 11px; background: #302040; color: #e6d6ff; font-weight: 750; letter-spacing: -.05em; }
-    .brand-name { font-size: .96rem; font-weight: 735; }
-    .brand-name small { color: var(--muted); display: block; font-size: .72rem; letter-spacing: .055em; font-weight: 500; }
-    .nav { display: flex; align-items: center; gap: 4px; }
-    .nav a { position: relative; text-decoration: none; white-space: nowrap; color: var(--muted); padding: 8px 10px; font-size: .84rem; border-radius: 7px; }
-    .nav a:hover, .nav a[aria-current="page"] { background: #30233e; color: #f5eaff; }
-    .nav a::after { content: ""; position: absolute; inset: auto 10px 3px; height: 2px; border-radius: 2px; background: var(--accent); opacity: 0; transform: scaleX(.35); }
-    .nav a[aria-current="page"]::after { opacity: .8; transform: scaleX(1); }
-    .hero { position: relative; overflow: hidden; border-bottom: 1px solid var(--line); background: linear-gradient(110deg, #181020 0%, #1b1328 53%, #28183d 100%); }
-    .hero::before { content: ""; position: absolute; inset: 0; pointer-events: none; background-image: radial-gradient(#ab87d1 1px, transparent 1px); background-size: 28px 28px; opacity: .15; }
-    .hero::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 70% 42%, #ad7cff67, transparent 66%); opacity: .46; }
-    .hero-inner { position: relative; z-index: 1; display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 54px; align-items: center; padding-block: clamp(56px, 8vw, 112px) clamp(58px, 7vw, 98px); }
-    .eyebrow { color: var(--gold); font-size: .78rem; font-weight: 750; text-transform: uppercase; letter-spacing: .15em; }
-    .hero h1 { margin-top: 15px; font-family: Georgia, "Times New Roman", serif; font-size: clamp(2.65rem, 4.5vw, 4.36rem); font-weight: 600; letter-spacing: -.051em; text-wrap: initial; }
-    .hero h1 span { display: block; margin-top: 18px; color: #e3d8f3; font-family: inherit; font-size: clamp(1.2rem, 2vw, 1.62rem); line-height: 1.32; font-weight: 400; letter-spacing: -.015em; }
-    .hero p { color: var(--muted); max-width: 58ch; margin-top: 20px; }
-    .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 28px; }
-    .button { display: inline-flex; align-items: center; gap: 9px; min-height: 44px; padding: 9px 15px; border-radius: 8px; border: 1px solid var(--line); background: #21182d; text-decoration: none; font-size: .9rem; font-weight: 650; }
-    .button.primary { background: #e2d3fb; color: #20152d; border-color: #e2d3fb; }
-    .button:hover { border-color: #ceb8fa; background: #362748; }
-    .button.primary:hover { background: #f0e6ff; }
-    .map-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-    .map-link { min-width: 0; min-height: 132px; display: flex; flex-direction: column; justify-content: space-between; gap: 18px; padding: 12px; background: #241831; border: 1px solid #49365d; border-radius: 9px; text-decoration: none; }
-    .map-link:is(:hover, :focus-visible) { background: #382749; border-color: var(--tile); }
-    .map-id { color: var(--tile); display: flex; align-items: center; justify-content: space-between; gap: 7px; font-size: .7rem; font-weight: 760; text-transform: uppercase; letter-spacing: .09em; }
-    .map-glyph { width: 29px; height: 29px; flex: none; display: grid; place-items: center; border: 1px solid currentColor; border-radius: 6px 6px 2px 6px; font-size: .9rem; }
-    .map-link strong { font-size: .97rem; line-height: 1.2; }
-    .l1 { --tile: var(--mint); }
-    .l2 { --tile: var(--rose); }
-    .l3 { --tile: var(--accent); }
-    .l4 { --tile: var(--blue); }
-    .home-chapters { padding-block: 64px 78px; }
-    .section-head { display: flex; justify-content: space-between; align-items: baseline; gap: 15px; margin-bottom: 20px; }
-    .section-head h2 { font-family: Georgia, "Times New Roman", serif; font-size: clamp(1.9rem, 3vw, 2.5rem); letter-spacing: -.035em; }
-    .text-link { color: var(--accent); text-underline-offset: 4px; font-size: .92rem; }
-    .chapter-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
-    .chapter-card { display: flex; flex-direction: column; min-height: 166px; background: var(--panel); border: 1px solid var(--line); border-radius: 11px; padding: 18px; text-decoration: none; }
-    .chapter-card:is(:hover, :focus-visible) { background: var(--raised); border-color: var(--accent); }
-    .chapter-card .num { color: var(--accent); text-transform: uppercase; font-size: .73rem; font-weight: 750; letter-spacing: .11em; }
-    .chapter-card h3 { margin-block: 8px 8px; font-size: 1.19rem; }
-    .chapter-card p { color: var(--muted); font-size: .91rem; max-width: 48ch; }
-    .card-top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
-    .card-top .arrow { color: var(--gold); font-size: 1.2rem; line-height: 1; }
-    .page-head { position: relative; overflow: hidden; background: linear-gradient(110deg, #1c1228, #221836); border-bottom: 1px solid var(--line); }
-    .page-head::before { content: ""; position: absolute; inset: 0; opacity: 0; pointer-events: none; background: linear-gradient(106deg, transparent 25%, #ba89ff56 50%, transparent 75%); }
-    .page-head .wrap { position: relative; padding-block: 47px 53px; }
-    .crumb { display: inline-block; color: var(--accent); text-decoration: none; font-size: .86rem; margin-bottom: 19px; }
-    .crumb:hover { text-decoration: underline; }
-    .page-head h1 { margin-top: 8px; font: 600 clamp(2.35rem, 5.3vw, 4.1rem)/1.08 Georgia, "Times New Roman", serif; letter-spacing: -.047em; }
-    .page-head p { max-width: 66ch; margin-top: 17px; color: var(--muted); }
-    .page-head .eyebrow { margin-top: 0; color: var(--gold); }
-    .chapter-body { display: grid; grid-template-columns: minmax(0, 1fr) 215px; gap: 55px; padding-block: 44px 63px; }
-    .article { min-width: 0; }
-    .article h2 { margin-bottom: 12px; font-size: clamp(1.35rem, 2.15vw, 1.76rem); letter-spacing: -.023em; }
-    .article h3 { font-size: 1.12rem; }
-    .article h3 + p { margin-top: 6px; }
-    .article p, .article li, .article dd { color: var(--muted); }
-    .article p + p { margin-top: 10px; }
-    .article ul, .article ol { padding-left: 1.35rem; }
-    .article li + li { margin-top: 6px; }
-    .topic + .topic { margin-top: 33px; }
-    .topic { scroll-margin-top: 20px; }
-    .sidebar { align-self: start; padding: 15px 17px; border: 1px solid var(--line); border-radius: 9px; background: var(--panel); }
-    .sidebar h2 { color: var(--accent); font-size: .84rem; }
-    .sidebar a { display: block; padding-top: 8px; font-size: .87rem; color: var(--muted); text-decoration: none; }
-    .sidebar a:hover { color: var(--text); text-decoration: underline; }
-    .lesson-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 15px; }
-    .lesson-card { background: var(--panel); border: 1px solid var(--line); border-top: 3px solid var(--tile); border-radius: 9px; padding: 15px; min-width: 0; scroll-margin-top: 15px; }
-    .lesson-card .lesson-label { color: var(--tile); font-size: .71rem; font-weight: 750; letter-spacing: .1em; text-transform: uppercase; }
-    .lesson-card h3 { margin-block: 6px 7px; }
-    .lesson-card p { font-size: .92rem; }
-    .lesson-card .button, .callout .button { margin-top: 13px; min-height: 40px; padding: 7px 10px; font-size: .82rem; }
-    .callout { padding: 17px 20px; border-left: 3px solid var(--accent); border-radius: 0 8px 8px 0; background: var(--panel); }
-    .callout h3 { margin-bottom: 6px; }
-    .table-scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 9px; margin-top: 12px; }
-    table { width: 100%; border-collapse: collapse; text-align: left; font-size: .86rem; }
-    th, td { padding: 9px 12px; vertical-align: top; }
-    th { background: var(--raised); color: var(--text); }
-    td { border-top: 1px solid var(--line); color: var(--muted); }
-    .reflect { display: grid; gap: 10px; }
-    .reflect .lesson-card { padding: 13px 17px; }
-    .pager { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding-top: 24px; margin-top: 35px; border-top: 1px solid var(--line); }
-    .references li { margin-top: 13px; }
-    .site-footer { border-top: 1px solid var(--line); padding-block: 25px; color: var(--muted); }
-    .footer-inner { display: flex; justify-content: space-between; gap: 15px 28px; flex-wrap: wrap; }
-    .footer-inner strong { color: var(--text); }
-    .footer-inner p { font-size: .86rem; }
-    @media (max-width: 950px) {
-      .header-inner { align-items: flex-start; flex-direction: column; padding-block: 14px 9px; gap: 7px; }
-      .nav { width: 100%; flex-wrap: wrap; padding: 4px 2px 8px; }
-      .hero-inner { gap: 27px; }
-      .chapter-body { gap: 25px; }
-    }
-    @media (max-width: 670px) {
-      .wrap { width: calc(100% - 32px); }
-      .nav { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); overflow: visible; }
-      .nav a { display: grid; place-items: center; min-height: 40px; padding: 5px 3px; text-align: center; white-space: normal; overflow-wrap: anywhere; }
-      .hero-inner, .chapter-body { grid-template-columns: minmax(0, 1fr); }
-      .hero-inner { padding-block: 38px 42px; }
-      .hero h1 { font-size: clamp(2.3rem, 10vw, 3.25rem); }
-      .hero h1 span { font-size: 1.16rem; }
-      .map-link { min-height: 111px; }
-      .home-chapters { padding-block: 37px 49px; }
-      .chapter-grid { grid-template-columns: minmax(0, 1fr); }
-      .chapter-card { min-height: 0; padding: 14px; }
-      .chapter-body { padding-block: 29px 45px; }
-      .chapter-body > .sidebar { grid-row: 1; }
-      .lesson-grid { grid-template-columns: minmax(0, 1fr); }
-      .page-head .wrap { padding-block: 28px 33px; }
-    }
-    @keyframes enter {
-      from { opacity: var(--entry-opacity, .44); transform: translate(var(--entry-x, 0), var(--entry-y, 26px)); }
-      to { opacity: 1; transform: translate(0, 0); }
-    }
-    @keyframes hero-light {
-      from { opacity: .18; transform: translateX(-55%); }
-      46% { opacity: .85; }
-      to { opacity: .46; transform: translateX(0); }
-    }
-    @keyframes chapter-sweep {
-      from { opacity: 0; transform: translateX(calc(100% * var(--page-direction))); }
-      45% { opacity: .9; }
-      to { opacity: 0; transform: translateX(calc(-100% * var(--page-direction))); }
-    }
-    @keyframes lesson-highlight {
-      from { box-shadow: 0 0 0 3px var(--tile,var(--accent)); }
-      to { box-shadow: 0 0 0 3px transparent; }
-    }
-    #home.is-entering .hero-copy > * {
-      animation: 830ms var(--ease-out) var(--entry-delay, 0ms) backwards var(--enter-motion, enter);
-    }
-    .hero-copy > h1 { --entry-y: 36px; --entry-delay: 95ms; }
-    .hero-copy > h1 + p { --entry-delay: 170ms; }
-    .hero-copy > .actions { --entry-delay: 225ms; }
-    #home.is-entering .hero::after { animation: 1450ms ease-out var(--hero-motion, hero-light); }
-    .is-entering > .page-head::before { animation: 660ms ease-in-out var(--chapter-motion, chapter-sweep); }
-    .is-entering > .page-head .wrap {
-      --entry-x: calc(var(--page-direction) * clamp(36px, 6vw, 72px));
-      --entry-y: 0px;
-      animation: 610ms var(--ease-out) backwards var(--enter-motion, enter);
-    }
-    .is-entering > .chapter-body {
-      --entry-y: 16px;
-      --entry-opacity: .72;
-      animation: 560ms var(--ease-out) 70ms backwards var(--enter-motion, enter);
-    }
-    .lesson-card[id]:target { animation: 1150ms ease-out var(--highlight-motion, lesson-highlight); }
-    @media (prefers-reduced-motion: reduce) {
-      :root { --enter-motion: none; --hero-motion: none; --chapter-motion: none; --highlight-motion: none; }
-    }
-    @media (prefers-reduced-motion: no-preference) {
-      .nav a { transition: color 180ms ease, background-color 180ms ease; }
-      .nav a::after { transition: opacity 180ms ease, transform 260ms var(--ease-out); }
-      .button, .map-link, .chapter-card { transition: transform 220ms var(--ease-out), background-color 180ms ease, border-color 180ms ease; }
-      .map-glyph, .chapter-card .arrow { transition: transform 220ms var(--ease-out); }
-      .chapter-card:focus-visible .arrow { transform: translateX(4px); }
-      @media (hover: hover) {
-        .button:hover { transform: translateY(-2px); }
-        .map-link:hover, .chapter-card:hover { transform: translateY(-3px); }
-        .map-link:hover .map-glyph { transform: translateY(-2px); }
-        .chapter-card:hover .arrow { transform: translateX(4px); }
-      }
-    }
-  </style>
-  <link rel="stylesheet" href="assets/site.css">
+  <meta name="theme-color" content="#090923">
+  <meta name="description" content="Explore Kelvin Sooknanan’s Practicum II study of digital citizenship at Skeldon High School. Play the games and see the materials used with Grade 7A.">
+  <link rel="stylesheet" href="assets/site.css?v=4">
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -215,7 +17,8 @@
         <span class="brand-mark" aria-hidden="true">KS</span>
         <span class="brand-name">Kelvin Sooknanan<small>Practicum II e‑Portfolio</small></span>
       </a>
-      <nav class="nav" aria-label="Main navigation">
+      <button class="menu" aria-expanded="false" aria-controls="navigation">Menu <i></i></button>
+      <nav class="nav" id="navigation" aria-label="Main navigation">
         <a href="#home" aria-current="page">Home</a>
         <a href="#chapter-1">Chapter 1</a>
         <a href="#chapter-2">Chapter 2</a>
@@ -235,16 +38,17 @@
   </aside>
 
   <main id="main" tabindex="-1">
-    <section id="home" class="is-entering" data-page>
+    <section id="home" data-page>
       <div class="hero">
         <div class="wrap hero-inner">
           <div class="hero-copy">
             <p class="eyebrow">Individual Study · Digital Literacy</p>
-            <h1>Enhancing Digital Citizenship and Online Safety Awareness <span>among Grade 7A Students at Skeldon High School through Interactive Teaching Materials</span></h1>
+            <h1>Enhancing <b>Digital Citizenship</b> and <b>Online Safety</b> Awareness <span class="subtitle">among Grade 7A Students at Skeldon High School through Interactive Teaching Materials</span></h1>
             <p>Four lessons used illustrated scenarios, hands-on materials and offline games to help students decide what to do online and explain why.</p>
             <div class="actions">
-              <a href="#chapters" class="button primary">Explore the chapters <span aria-hidden="true">↓</span></a>
-              <a href="#construction" class="button">Explore lesson materials <span aria-hidden="true">↗</span></a>
+              <a href="#chapters" class="button primary">Explore chapters <span aria-hidden="true">↓</span></a>
+              <a href="#construction" class="button">Lesson materials <span aria-hidden="true">↗</span></a>
+              <a href="#library" class="play-link">Play games</a>
             </div>
           </div>
           <figure class="exhibition-portrait">
@@ -253,8 +57,13 @@
           </figure>
         </div>
       </div>
+      <section class="wrap library" id="library" aria-labelledby="games-heading">
+        <div class="section-head"><div><p class="eyebrow">Interactive collection</p><h2 id="games-heading">Game library</h2></div>
+        <div class="shelf-controls"><button data-shift="-1" aria-label="Previous game">←</button><button data-rotate aria-label="Pause automatic slides">Ⅱ</button><button data-shift="1" aria-label="Next game">→</button></div></div>
+        <div class="feature"></div><div class="covers" aria-label="Choose a game preview"></div>
+      </section>
       <section class="wrap lesson-overview" aria-labelledby="map-heading">
-        <h2 id="map-heading">The four lessons</h2>
+        <p class="eyebrow">Teaching materials</p><h2 id="map-heading">The four lessons</h2>
         <div class="map-grid">
           <a class="map-link l1" href="#lesson-1"><span class="map-id">Lesson 1 <span class="map-glyph" aria-hidden="true">✓</span></span><strong>Safe Online Behaviour</strong><span class="map-description">Roll and Decide · CyberTown</span></a>
           <a class="map-link l2" href="#lesson-2"><span class="map-id">Lesson 2 <span class="map-glyph" aria-hidden="true">!</span></span><strong>Online Dangers</strong><span class="map-description">Spin the Wheel · Hallway Dash</span></a>
@@ -263,7 +72,7 @@
         </div>
       </section>
       <section class="wrap home-chapters" id="chapters">
-        <div class="section-head"><h2>Explore the chapters</h2><a class="text-link" href="#references">References</a></div>
+        <div class="section-head"><div><p class="eyebrow">Individual study</p><h2>Explore the chapters</h2></div><a class="text-link" href="#references">References</a></div>
         <div class="chapter-grid">
           <a href="#chapter-1" class="chapter-card"><span class="card-top"><span class="num">Chapter 1</span><span class="arrow" aria-hidden="true">→</span></span><h3>Introduction</h3><p>The class, the problem and what the study set out to address.</p></a>
           <a href="#chapter-2" class="chapter-card"><span class="card-top"><span class="num">Chapter 2</span><span class="arrow" aria-hidden="true">→</span></span><h3>Literature Review</h3><p>The research and classroom needs that guided the teaching approach.</p></a>
@@ -301,7 +110,7 @@
     </section>
 
     <section id="chapter-3" data-page>
-      <header class="page-head"><div class="wrap"><a href="#chapters" class="crumb">← All chapters</a><p class="eyebrow">Chapter 3</p><h1>Design of Project</h1><p>How I planned the lessons and built the materials for each decision students were asked to make.</p></div></header>
+      <header class="page-head"><div class="wrap"><a href="#chapters" class="crumb">← All chapters</a><p class="eyebrow">Chapter 3</p><h1>Design of Project</h1><p>How I planned the lessons and built the materials for each decision students were asked to make.</p><div class="actions"><a class="button primary" href="#construction">Browse materials ↓</a><a class="button" href="#library">Game library ↗</a></div></div></header>
       <div class="wrap chapter-body">
         <div class="article">
           <section class="topic" id="plan-of-approach"><h2>3.1 Plan of approach</h2><p>I planned four 70-minute lessons. Each moved from an illustrated example to a hands-on activity, a digital game and oral questions. At the end of a lesson, I asked students to explain an action, a clue or a reason.</p></section>
@@ -309,12 +118,13 @@
           <section class="topic" id="construction">
             <h2>3.3 Description of Construction of Materials</h2>
             <p>Watch how the materials were made, view the slides and handouts, and play the digital games and classroom activities.</p>
-            <nav class="lesson-jump" aria-label="Lesson materials">
-              <a href="#lesson-1">Lesson 1</a><a href="#lesson-2">Lesson 2</a><a href="#lesson-3">Lesson 3</a><a href="#lesson-4">Lesson 4</a><a href="#classquest">ClassQuest</a>
-            </nav>
-            <div class="lesson-resources" id="lesson-resources"></div>
+            <div class="workbench" id="materials">
+              <nav class="lesson-jump" aria-label="Select a lesson">
+                <a href="#lesson-1">Lesson 1</a><a href="#lesson-2">Lesson 2</a><a href="#lesson-3">Lesson 3</a><a href="#lesson-4">Lesson 4</a><a href="#classquest">ClassQuest</a>
+              </nav>
+              <div id="lesson-resources"></div>
+            </div>
           </section>
-          <section class="topic resource-lesson" id="classquest"><h2>ClassQuest</h2><p>The participation tracker organised speaking and playing turns across all four lessons.</p><div id="classquest-media"></div></section>
           <section class="topic" id="construction-timeline"><h2>Construction timeline</h2><p>Several sets were prepared during the same weeks. These are the spans between the earliest and latest dated working files for each set.</p>
             <div class="table-scroll"><table><thead><tr><th scope="col">Materials</th><th scope="col">First dated file</th><th scope="col">Last dated file</th><th scope="col">Elapsed</th></tr></thead><tbody>
               <tr><td>Lesson 1</td><td>5 Oct 2026</td><td>13 Nov 2026</td><td>39 days</td></tr><tr><td>Lesson 2</td><td>14 Oct 2026</td><td>23 Nov 2026</td><td>40 days</td></tr><tr><td>Lesson 3</td><td>19 Oct 2026</td><td>26 Nov 2026</td><td>38 days</td></tr><tr><td>Lesson 4</td><td>22 Oct 2026</td><td>26 Nov 2026</td><td>35 days</td></tr><tr><td>ClassQuest</td><td>9 Oct 2026</td><td>12 Nov 2026</td><td>34 days</td></tr>
@@ -443,6 +253,12 @@
     </section>
   </main>
 
+  <dialog id="player" aria-labelledby="player-title">
+    <div class="stage">
+      <div class="tools"><h2 id="player-title"></h2><a class="pop" target="_blank" rel="noopener">New tab ↗</a><button data-expand>Full screen</button><button data-close autofocus>Close ×</button></div>
+      <div class="content"></div>
+    </div>
+  </dialog>
   <dialog class="kit-viewer" id="kit-photo-viewer" aria-labelledby="kit-photo-title">
     <div class="kit-viewer-header">
       <h2 id="kit-photo-title"></h2>
@@ -464,7 +280,7 @@
   <noscript><p class="wrap">Enable JavaScript in your browser to use the embedded materials and games.</p></noscript>
   <script src="assets/catalog.js"></script>
   <script src="assets/supplement.js"></script>
-  <script src="assets/site.js"></script>
+  <script src="assets/site.js?v=4"></script>
   <script>
     if (!document.getElementById('lesson-resources').childElementCount) {
       document.getElementById('archive-warning').hidden = false;
