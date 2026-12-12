@@ -1,0 +1,474 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Practicum II e‑Portfolio | Kelvin Sooknanan</title>
+  <style>
+    :root {
+      --bg: #110e18;
+      --panel: #1a1425;
+      --raised: #231935;
+      --text: #f8f4ff;
+      --muted: #c8bcd9;
+      --line: #463653;
+      --accent: #ceb8fa;
+      --gold: #f4d397;
+      --mint: #a8e6cc;
+      --rose: #ffbfac;
+      --blue: #b2d9ff;
+      --width: 1184px;
+      --ease-out: cubic-bezier(.22, 1, .36, 1);
+    }
+    * { box-sizing: border-box; }
+    html { min-width: 0; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      line-height: 1.65;
+    }
+    a { color: inherit; }
+    :is(a, button):focus-visible { outline: 3px solid var(--gold); outline-offset: 5px; }
+    h1, h2, h3, p, ol, ul { margin: 0; }
+    h1, h2, h3 { line-height: 1.16; text-wrap: balance; }
+    [hidden] { display: none !important; }
+    .wrap { width: min(var(--width), calc(100% - 64px)); margin-inline: auto; }
+    .skip { position: absolute; top: 12px; left: 12px; z-index: 3; padding: 8px 14px; background: var(--text); color: var(--bg); transform: translateY(-200%); }
+    .skip:focus { transform: translateY(0); }
+    .site-header { background: #15101e; border-bottom: 1px solid var(--line); }
+    .header-inner { display: flex; align-items: center; justify-content: space-between; gap: 25px; min-height: 79px; }
+    .brand { display: inline-flex; align-items: center; gap: 12px; text-decoration: none; white-space: nowrap; }
+    .brand-mark { width: 42px; height: 42px; display: grid; place-items: center; border: 1px solid #796098; border-radius: 11px 11px 4px 11px; background: #302040; color: #e6d6ff; font-weight: 750; letter-spacing: -.05em; }
+    .brand-name { font-size: .96rem; font-weight: 735; }
+    .brand-name small { color: var(--muted); display: block; font-size: .72rem; letter-spacing: .055em; font-weight: 500; }
+    .nav { display: flex; align-items: center; gap: 4px; }
+    .nav a { position: relative; text-decoration: none; white-space: nowrap; color: var(--muted); padding: 8px 10px; font-size: .84rem; border-radius: 7px; }
+    .nav a:hover, .nav a[aria-current="page"] { background: #30233e; color: #f5eaff; }
+    .nav a::after { content: ""; position: absolute; inset: auto 10px 3px; height: 2px; border-radius: 2px; background: var(--accent); opacity: 0; transform: scaleX(.35); }
+    .nav a[aria-current="page"]::after { opacity: .8; transform: scaleX(1); }
+    .hero { position: relative; overflow: hidden; border-bottom: 1px solid var(--line); background: linear-gradient(110deg, #181020 0%, #1b1328 53%, #28183d 100%); }
+    .hero::before { content: ""; position: absolute; inset: 0; pointer-events: none; background-image: radial-gradient(#ab87d1 1px, transparent 1px); background-size: 28px 28px; opacity: .15; }
+    .hero::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 70% 42%, #ad7cff67, transparent 66%); opacity: .46; }
+    .hero-inner { position: relative; z-index: 1; display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 54px; align-items: center; padding-block: clamp(56px, 8vw, 112px) clamp(58px, 7vw, 98px); }
+    .eyebrow { color: var(--gold); font-size: .78rem; font-weight: 750; text-transform: uppercase; letter-spacing: .15em; }
+    .hero h1 { margin-top: 15px; font-family: Georgia, "Times New Roman", serif; font-size: clamp(2.65rem, 4.5vw, 4.36rem); font-weight: 600; letter-spacing: -.051em; text-wrap: initial; }
+    .hero h1 span { display: block; margin-top: 18px; color: #e3d8f3; font-family: inherit; font-size: clamp(1.2rem, 2vw, 1.62rem); line-height: 1.32; font-weight: 400; letter-spacing: -.015em; }
+    .hero p { color: var(--muted); max-width: 58ch; margin-top: 20px; }
+    .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 28px; }
+    .button { display: inline-flex; align-items: center; gap: 9px; min-height: 44px; padding: 9px 15px; border-radius: 8px; border: 1px solid var(--line); background: #21182d; text-decoration: none; font-size: .9rem; font-weight: 650; }
+    .button.primary { background: #e2d3fb; color: #20152d; border-color: #e2d3fb; }
+    .button:hover { border-color: #ceb8fa; background: #362748; }
+    .button.primary:hover { background: #f0e6ff; }
+    .map-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .map-link { min-width: 0; min-height: 132px; display: flex; flex-direction: column; justify-content: space-between; gap: 18px; padding: 12px; background: #241831; border: 1px solid #49365d; border-radius: 9px; text-decoration: none; }
+    .map-link:is(:hover, :focus-visible) { background: #382749; border-color: var(--tile); }
+    .map-id { color: var(--tile); display: flex; align-items: center; justify-content: space-between; gap: 7px; font-size: .7rem; font-weight: 760; text-transform: uppercase; letter-spacing: .09em; }
+    .map-glyph { width: 29px; height: 29px; flex: none; display: grid; place-items: center; border: 1px solid currentColor; border-radius: 6px 6px 2px 6px; font-size: .9rem; }
+    .map-link strong { font-size: .97rem; line-height: 1.2; }
+    .l1 { --tile: var(--mint); }
+    .l2 { --tile: var(--rose); }
+    .l3 { --tile: var(--accent); }
+    .l4 { --tile: var(--blue); }
+    .home-chapters { padding-block: 64px 78px; }
+    .section-head { display: flex; justify-content: space-between; align-items: baseline; gap: 15px; margin-bottom: 20px; }
+    .section-head h2 { font-family: Georgia, "Times New Roman", serif; font-size: clamp(1.9rem, 3vw, 2.5rem); letter-spacing: -.035em; }
+    .text-link { color: var(--accent); text-underline-offset: 4px; font-size: .92rem; }
+    .chapter-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+    .chapter-card { display: flex; flex-direction: column; min-height: 166px; background: var(--panel); border: 1px solid var(--line); border-radius: 11px; padding: 18px; text-decoration: none; }
+    .chapter-card:is(:hover, :focus-visible) { background: var(--raised); border-color: var(--accent); }
+    .chapter-card .num { color: var(--accent); text-transform: uppercase; font-size: .73rem; font-weight: 750; letter-spacing: .11em; }
+    .chapter-card h3 { margin-block: 8px 8px; font-size: 1.19rem; }
+    .chapter-card p { color: var(--muted); font-size: .91rem; max-width: 48ch; }
+    .card-top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+    .card-top .arrow { color: var(--gold); font-size: 1.2rem; line-height: 1; }
+    .page-head { position: relative; overflow: hidden; background: linear-gradient(110deg, #1c1228, #221836); border-bottom: 1px solid var(--line); }
+    .page-head::before { content: ""; position: absolute; inset: 0; opacity: 0; pointer-events: none; background: linear-gradient(106deg, transparent 25%, #ba89ff56 50%, transparent 75%); }
+    .page-head .wrap { position: relative; padding-block: 47px 53px; }
+    .crumb { display: inline-block; color: var(--accent); text-decoration: none; font-size: .86rem; margin-bottom: 19px; }
+    .crumb:hover { text-decoration: underline; }
+    .page-head h1 { margin-top: 8px; font: 600 clamp(2.35rem, 5.3vw, 4.1rem)/1.08 Georgia, "Times New Roman", serif; letter-spacing: -.047em; }
+    .page-head p { max-width: 66ch; margin-top: 17px; color: var(--muted); }
+    .page-head .eyebrow { margin-top: 0; color: var(--gold); }
+    .chapter-body { display: grid; grid-template-columns: minmax(0, 1fr) 215px; gap: 55px; padding-block: 44px 63px; }
+    .article { min-width: 0; }
+    .article h2 { margin-bottom: 12px; font-size: clamp(1.35rem, 2.15vw, 1.76rem); letter-spacing: -.023em; }
+    .article h3 { font-size: 1.12rem; }
+    .article h3 + p { margin-top: 6px; }
+    .article p, .article li, .article dd { color: var(--muted); }
+    .article p + p { margin-top: 10px; }
+    .article ul, .article ol { padding-left: 1.35rem; }
+    .article li + li { margin-top: 6px; }
+    .topic + .topic { margin-top: 33px; }
+    .topic { scroll-margin-top: 20px; }
+    .sidebar { align-self: start; padding: 15px 17px; border: 1px solid var(--line); border-radius: 9px; background: var(--panel); }
+    .sidebar h2 { color: var(--accent); font-size: .84rem; }
+    .sidebar a { display: block; padding-top: 8px; font-size: .87rem; color: var(--muted); text-decoration: none; }
+    .sidebar a:hover { color: var(--text); text-decoration: underline; }
+    .lesson-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 15px; }
+    .lesson-card { background: var(--panel); border: 1px solid var(--line); border-top: 3px solid var(--tile); border-radius: 9px; padding: 15px; min-width: 0; scroll-margin-top: 15px; }
+    .lesson-card .lesson-label { color: var(--tile); font-size: .71rem; font-weight: 750; letter-spacing: .1em; text-transform: uppercase; }
+    .lesson-card h3 { margin-block: 6px 7px; }
+    .lesson-card p { font-size: .92rem; }
+    .lesson-card .button, .callout .button { margin-top: 13px; min-height: 40px; padding: 7px 10px; font-size: .82rem; }
+    .callout { padding: 17px 20px; border-left: 3px solid var(--accent); border-radius: 0 8px 8px 0; background: var(--panel); }
+    .callout h3 { margin-bottom: 6px; }
+    .table-scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 9px; margin-top: 12px; }
+    table { width: 100%; border-collapse: collapse; text-align: left; font-size: .86rem; }
+    th, td { padding: 9px 12px; vertical-align: top; }
+    th { background: var(--raised); color: var(--text); }
+    td { border-top: 1px solid var(--line); color: var(--muted); }
+    .reflect { display: grid; gap: 10px; }
+    .reflect .lesson-card { padding: 13px 17px; }
+    .pager { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding-top: 24px; margin-top: 35px; border-top: 1px solid var(--line); }
+    .references li { margin-top: 13px; }
+    .site-footer { border-top: 1px solid var(--line); padding-block: 25px; color: var(--muted); }
+    .footer-inner { display: flex; justify-content: space-between; gap: 15px 28px; flex-wrap: wrap; }
+    .footer-inner strong { color: var(--text); }
+    .footer-inner p { font-size: .86rem; }
+    @media (max-width: 950px) {
+      .header-inner { align-items: flex-start; flex-direction: column; padding-block: 14px 9px; gap: 7px; }
+      .nav { width: 100%; flex-wrap: wrap; padding: 4px 2px 8px; }
+      .hero-inner { gap: 27px; }
+      .chapter-body { gap: 25px; }
+    }
+    @media (max-width: 670px) {
+      .wrap { width: calc(100% - 32px); }
+      .nav { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); overflow: visible; }
+      .nav a { display: grid; place-items: center; min-height: 40px; padding: 5px 3px; text-align: center; white-space: normal; overflow-wrap: anywhere; }
+      .hero-inner, .chapter-body { grid-template-columns: minmax(0, 1fr); }
+      .hero-inner { padding-block: 38px 42px; }
+      .hero h1 { font-size: clamp(2.3rem, 10vw, 3.25rem); }
+      .hero h1 span { font-size: 1.16rem; }
+      .map-link { min-height: 111px; }
+      .home-chapters { padding-block: 37px 49px; }
+      .chapter-grid { grid-template-columns: minmax(0, 1fr); }
+      .chapter-card { min-height: 0; padding: 14px; }
+      .chapter-body { padding-block: 29px 45px; }
+      .chapter-body > .sidebar { grid-row: 1; }
+      .lesson-grid { grid-template-columns: minmax(0, 1fr); }
+      .page-head .wrap { padding-block: 28px 33px; }
+    }
+    @keyframes enter {
+      from { opacity: var(--entry-opacity, .44); transform: translate(var(--entry-x, 0), var(--entry-y, 26px)); }
+      to { opacity: 1; transform: translate(0, 0); }
+    }
+    @keyframes hero-light {
+      from { opacity: .18; transform: translateX(-55%); }
+      46% { opacity: .85; }
+      to { opacity: .46; transform: translateX(0); }
+    }
+    @keyframes chapter-sweep {
+      from { opacity: 0; transform: translateX(calc(100% * var(--page-direction))); }
+      45% { opacity: .9; }
+      to { opacity: 0; transform: translateX(calc(-100% * var(--page-direction))); }
+    }
+    @keyframes lesson-highlight {
+      from { box-shadow: 0 0 0 3px var(--tile,var(--accent)); }
+      to { box-shadow: 0 0 0 3px transparent; }
+    }
+    #home.is-entering .hero-copy > * {
+      animation: 830ms var(--ease-out) var(--entry-delay, 0ms) backwards var(--enter-motion, enter);
+    }
+    .hero-copy > h1 { --entry-y: 36px; --entry-delay: 95ms; }
+    .hero-copy > h1 + p { --entry-delay: 170ms; }
+    .hero-copy > .actions { --entry-delay: 225ms; }
+    #home.is-entering .hero::after { animation: 1450ms ease-out var(--hero-motion, hero-light); }
+    .is-entering > .page-head::before { animation: 660ms ease-in-out var(--chapter-motion, chapter-sweep); }
+    .is-entering > .page-head .wrap {
+      --entry-x: calc(var(--page-direction) * clamp(36px, 6vw, 72px));
+      --entry-y: 0px;
+      animation: 610ms var(--ease-out) backwards var(--enter-motion, enter);
+    }
+    .is-entering > .chapter-body {
+      --entry-y: 16px;
+      --entry-opacity: .72;
+      animation: 560ms var(--ease-out) 70ms backwards var(--enter-motion, enter);
+    }
+    .lesson-card[id]:target { animation: 1150ms ease-out var(--highlight-motion, lesson-highlight); }
+    @media (prefers-reduced-motion: reduce) {
+      :root { --enter-motion: none; --hero-motion: none; --chapter-motion: none; --highlight-motion: none; }
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      .nav a { transition: color 180ms ease, background-color 180ms ease; }
+      .nav a::after { transition: opacity 180ms ease, transform 260ms var(--ease-out); }
+      .button, .map-link, .chapter-card { transition: transform 220ms var(--ease-out), background-color 180ms ease, border-color 180ms ease; }
+      .map-glyph, .chapter-card .arrow { transition: transform 220ms var(--ease-out); }
+      .chapter-card:focus-visible .arrow { transform: translateX(4px); }
+      @media (hover: hover) {
+        .button:hover { transform: translateY(-2px); }
+        .map-link:hover, .chapter-card:hover { transform: translateY(-3px); }
+        .map-link:hover .map-glyph { transform: translateY(-2px); }
+        .chapter-card:hover .arrow { transform: translateX(4px); }
+      }
+    }
+  </style>
+  <link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-header" id="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="#home">
+        <span class="brand-mark" aria-hidden="true">KS</span>
+        <span class="brand-name">Kelvin Sooknanan<small>Practicum II e‑Portfolio</small></span>
+      </a>
+      <nav class="nav" aria-label="Main navigation">
+        <a href="#home" aria-current="page">Home</a>
+        <a href="#chapter-1">Chapter 1</a>
+        <a href="#chapter-2">Chapter 2</a>
+        <a href="#chapter-3">Chapter 3</a>
+        <a href="#chapter-4">Chapter 4</a>
+        <a href="#chapter-5">Chapter 5</a>
+        <a href="#references">References</a>
+        <a href="#miscellaneous">Miscellaneous</a>
+      </nav>
+    </div>
+    <div class="reading-progress" aria-hidden="true"></div>
+  </header>
+
+  <aside class="wrap callout" id="archive-warning" role="status" hidden style="margin-block:16px">
+    <h2>The website files are missing.</h2>
+    <p>Extract the entire <strong>Practicum_II_Website.zip</strong> first. Open <strong>index.html</strong> from the extracted folder and keep the <strong>assets</strong> folder next to it.</p>
+  </aside>
+
+  <main id="main" tabindex="-1">
+    <section id="home" class="is-entering" data-page>
+      <div class="hero">
+        <div class="wrap hero-inner">
+          <div class="hero-copy">
+            <p class="eyebrow">Individual Study · Digital Literacy</p>
+            <h1>Enhancing Digital Citizenship and Online Safety Awareness <span>among Grade 7A Students at Skeldon High School through Interactive Teaching Materials</span></h1>
+            <p>Four lessons used illustrated scenarios, hands-on materials and offline games to help students decide what to do online and explain why.</p>
+            <div class="actions">
+              <a href="#chapters" class="button primary">Explore the chapters <span aria-hidden="true">↓</span></a>
+              <a href="#construction" class="button">Explore lesson materials <span aria-hidden="true">↗</span></a>
+            </div>
+          </div>
+          <figure class="exhibition-portrait">
+            <div class="portrait-frame"><img src="assets/exhibition.webp" width="960" height="1280" fetchpriority="high" alt="Kelvin Sooknanan seated in front of his Digital Literacy exhibition display"></div>
+            <figcaption><strong>Kelvin Sooknanan</strong><span>Secondary TVET · Information Technology</span></figcaption>
+          </figure>
+        </div>
+      </div>
+      <section class="wrap lesson-overview" aria-labelledby="map-heading">
+        <h2 id="map-heading">The four lessons</h2>
+        <div class="map-grid">
+          <a class="map-link l1" href="#lesson-1"><span class="map-id">Lesson 1 <span class="map-glyph" aria-hidden="true">✓</span></span><strong>Safe Online Behaviour</strong><span class="map-description">Roll and Decide · CyberTown</span></a>
+          <a class="map-link l2" href="#lesson-2"><span class="map-id">Lesson 2 <span class="map-glyph" aria-hidden="true">!</span></span><strong>Online Dangers</strong><span class="map-description">Spin the Wheel · Hallway Dash</span></a>
+          <a class="map-link l3" href="#lesson-3"><span class="map-id">Lesson 3 <span class="map-glyph" aria-hidden="true">©</span></span><strong>Plagiarism and Giving Credit</strong><span class="map-description">Mystery Box · Credit Detective</span></a>
+          <a class="map-link l4" href="#lesson-4"><span class="map-id">Lesson 4 <span class="map-glyph" aria-hidden="true">+</span></span><strong>Rights and Responsibilities</strong><span class="map-description">True or False · Knock Knock</span></a>
+        </div>
+      </section>
+      <section class="wrap home-chapters" id="chapters">
+        <div class="section-head"><h2>Explore the chapters</h2><a class="text-link" href="#references">References</a></div>
+        <div class="chapter-grid">
+          <a href="#chapter-1" class="chapter-card"><span class="card-top"><span class="num">Chapter 1</span><span class="arrow" aria-hidden="true">→</span></span><h3>Introduction</h3><p>The class, the problem and what the study set out to address.</p></a>
+          <a href="#chapter-2" class="chapter-card"><span class="card-top"><span class="num">Chapter 2</span><span class="arrow" aria-hidden="true">→</span></span><h3>Literature Review</h3><p>The research and classroom needs that guided the teaching approach.</p></a>
+          <a href="#chapter-3" class="chapter-card"><span class="card-top"><span class="num">Chapter 3</span><span class="arrow" aria-hidden="true">→</span></span><h3>Design of Project</h3><p>The lesson sequence, teaching materials and making-of videos.</p></a>
+          <a href="#chapter-4" class="chapter-card"><span class="card-top"><span class="num">Chapter 4</span><span class="arrow" aria-hidden="true">→</span></span><h3>Reflective Analysis of Lessons</h3><p>What I noticed in class and how I adjusted my teaching.</p></a>
+          <a href="#chapter-5" class="chapter-card"><span class="card-top"><span class="num">Chapter 5</span><span class="arrow" aria-hidden="true">→</span></span><h3>Conclusion</h3><p>What students could explain, what I learned and what I would develop next.</p></a>
+        </div>
+      </section>
+    </section>
+
+    <section id="chapter-1" data-page>
+      <header class="page-head"><div class="wrap"><a href="#chapters" class="crumb">← All chapters</a><p class="eyebrow">Chapter 1</p><h1>Introduction</h1><p>Why I chose to teach digital citizenship through everyday decisions familiar to Grade 7A.</p></div></header>
+      <div class="wrap chapter-body">
+        <div class="article">
+          <section class="topic" id="problem"><h2>1.1 Curriculum area and problem</h2><p>Students in Grade 7A were familiar with messaging, gaming and finding pictures online. They needed help explaining how to act safely and responsibly and how their rights come with responsibilities. I used Module 2 of the CCSLC Digital Literacy syllabus to plan four lessons around these decisions.</p></section>
+          <section class="topic" id="purpose"><h2>1.2 Purpose and justification</h2><p>I designed and used interactive teaching materials to help students recognise risks, choose safe responses and explain their decisions. Illustrations, oral questions and spoken game prompts helped students who needed reading support take part.</p></section>
+          <section class="topic" id="objectives"><h2>1.3 Objectives of the study</h2><ol><li>Explain digital citizenship and why it matters in everyday life.</li><li>Recognise common online dangers and respond safely.</li><li>Act responsibly online, including giving proper credit to others’ work.</li><li>Explain digital rights and responsibilities and protect personal information.</li></ol></section>
+          <section class="topic" id="limitations"><h2>1.4 Assumptions and limitations</h2><p>I expected that familiar examples, short instructions and time to discuss would help students follow the activities. Students who missed lessons had limited time to practise when they returned. The study covered one class, and some team answers provided limited information about individual understanding.</p></section>
+          <div class="pager"><a class="button" href="#chapter-2">Next · Literature Review →</a></div>
+        </div>
+        <aside class="sidebar" aria-label="Chapter sections"><h2>Chapter sections</h2><a href="#problem">Curriculum area and problem</a><a href="#purpose">Purpose and justification</a><a href="#objectives">Objectives</a><a href="#limitations">Assumptions and limitations</a></aside>
+      </div>
+    </section>
+
+    <section id="chapter-2" data-page>
+      <header class="page-head"><div class="wrap"><a href="#chapters" class="crumb">← All chapters</a><p class="eyebrow">Chapter 2</p><h1>Literature Review</h1><p>How the needs of Grade 7A and the research informed the lessons.</p></div></header>
+      <div class="wrap chapter-body">
+        <div class="article">
+          <section class="topic" id="target-group"><h2>2.1 The target group</h2><p>The study involved 22 students in Grade 7A, aged 11 to 12. The class had mixed abilities. Some students needed support reading instructions and scenarios, so they could listen to spoken prompts, look at the pictures and give oral responses.</p></section>
+          <section class="topic" id="teaching-approaches"><h2>2.2 Teaching approaches</h2><ul><li><strong>Guided examples and questioning.</strong> I used short, illustrated situations and asked students to explain a choice before moving on (Mayer, 2009; Rosenshine, 2012).</li><li><strong>Small-group and hands-on activities.</strong> Each activity gave students a decision to discuss, followed by individual questions that made their reasoning easier to hear (Education Endowment Foundation, 2021).</li><li><strong>Scenario-based games.</strong> A situation, a choice and feedback gave the class a way to put a digital safety principle into practice (Clark et al., 2016).</li><li><strong>ClassQuest and participation.</strong> The tracker helped organise turns. I used students’ explanations as evidence of understanding (Jaramillo-Mediavilla et al., 2024).</li></ul></section>
+          <div class="pager"><a class="button" href="#chapter-1">← Introduction</a><a class="button" href="#chapter-3">Next · Design of Project →</a></div>
+        </div>
+        <aside class="sidebar" aria-label="Chapter sections"><h2>Chapter sections</h2><a href="#target-group">Target group</a><a href="#teaching-approaches">Teaching approaches</a><a href="#references">References</a></aside>
+      </div>
+    </section>
+
+    <section id="chapter-3" data-page>
+      <header class="page-head"><div class="wrap"><a href="#chapters" class="crumb">← All chapters</a><p class="eyebrow">Chapter 3</p><h1>Design of Project</h1><p>How I planned the lessons and built the materials for each decision students were asked to make.</p></div></header>
+      <div class="wrap chapter-body">
+        <div class="article">
+          <section class="topic" id="plan-of-approach"><h2>3.1 Plan of approach</h2><p>I planned four 70-minute lessons. Each moved from an illustrated example to a hands-on activity, a digital game and oral questions. At the end of a lesson, I asked students to explain an action, a clue or a reason.</p></section>
+          <section class="topic" id="classroom-setup"><h2>3.2 Learners, teacher and classroom</h2><p>I planned and taught the lessons at Skeldon High School under the supervision of Mr. Mahendra Algu. The computer and shared display let the class follow the same scenario. Printed materials, read-aloud prompts and spoken game dialogue gave students additional ways to participate.</p></section>
+          <section class="topic" id="construction">
+            <h2>3.3 Description of Construction of Materials</h2>
+            <p>Watch how the materials were made, view the slides and handouts, and play the digital games and classroom activities.</p>
+            <nav class="lesson-jump" aria-label="Lesson materials">
+              <a href="#lesson-1">Lesson 1</a><a href="#lesson-2">Lesson 2</a><a href="#lesson-3">Lesson 3</a><a href="#lesson-4">Lesson 4</a><a href="#classquest">ClassQuest</a>
+            </nav>
+            <div class="lesson-resources" id="lesson-resources"></div>
+          </section>
+          <section class="topic resource-lesson" id="classquest"><h2>ClassQuest</h2><p>The participation tracker organised speaking and playing turns across all four lessons.</p><div id="classquest-media"></div></section>
+          <section class="topic" id="construction-timeline"><h2>Construction timeline</h2><p>Several sets were prepared during the same weeks. These are the spans between the earliest and latest dated working files for each set.</p>
+            <div class="table-scroll"><table><thead><tr><th scope="col">Materials</th><th scope="col">First dated file</th><th scope="col">Last dated file</th><th scope="col">Elapsed</th></tr></thead><tbody>
+              <tr><td>Lesson 1</td><td>5 Oct 2026</td><td>13 Nov 2026</td><td>39 days</td></tr><tr><td>Lesson 2</td><td>14 Oct 2026</td><td>23 Nov 2026</td><td>40 days</td></tr><tr><td>Lesson 3</td><td>19 Oct 2026</td><td>26 Nov 2026</td><td>38 days</td></tr><tr><td>Lesson 4</td><td>22 Oct 2026</td><td>26 Nov 2026</td><td>35 days</td></tr><tr><td>ClassQuest</td><td>9 Oct 2026</td><td>12 Nov 2026</td><td>34 days</td></tr>
+            </tbody></table></div>
+          </section>
+          <div class="pager"><a class="button" href="#chapter-2">← Literature Review</a><a class="button" href="#chapter-4">Next · Reflective Analysis →</a></div>
+        </div>
+        <aside class="sidebar" aria-label="Chapter sections"><h2>Chapter sections</h2><a href="#plan-of-approach">Plan of approach</a><a href="#classroom-setup">Learners and classroom</a><a href="#construction">Lesson materials and games</a><a href="#classquest">ClassQuest</a><a href="#construction-timeline">Construction timeline</a></aside>
+      </div>
+    </section>
+
+    <section id="chapter-4" data-page>
+      <header class="page-head"><div class="wrap"><a href="#chapters" class="crumb">← All chapters</a><p class="eyebrow">Chapter 4</p><h1>Reflective Analysis of Lessons</h1><p>What I noticed while teaching and how I responded to the feedback I received.</p></div></header>
+      <div class="wrap chapter-body">
+        <div class="article">
+          <section class="topic" id="reflective-teaching"><h2>4.1 Reflective teaching</h2><p>I considered what students showed they understood during the lesson and what I could improve afterward. I drew on the lesson materials, classroom excerpts and my lecturer’s feedback (Schön, 1983; Brookfield, 2017).</p></section>
+          <section class="topic callout" id="supervisor-feedback"><h3>What changed after Lesson 1</h3><p>Mr. Mahendra Algu pointed out that I directed too many questions to teams. In the later lessons, I gave the class time to think, selected individual students and asked them to explain the detail that led to their answer.</p></section>
+          <section class="topic" id="lesson-reflections"><h2>4.2 Reflections on the four lessons</h2>
+            <div class="reflect">
+              <article class="lesson-card l1"><span class="lesson-label">Lesson 1</span><h3>Hear each learner’s reasoning</h3><p>In Roll and Decide, students could classify a familiar situation, but several answered together. Individual follow-up questions would help me hear why a particular student believed a choice was safe.</p></article>
+              <article class="lesson-card l2"><span class="lesson-label">Lesson 2</span><h3>Find a warning sign in the message</h3><p>I gave students individual turns in Hallway Dash. Naming a specific warning sign helped the student connect the message to a safe action.</p></article>
+              <article class="lesson-card l3"><span class="lesson-label">Lesson 3</span><h3>Use a clue to support the verdict</h3><p>After a Credit Detective case, I asked an individual to explain which clue supported the verdict. In a future lesson I would give one student the job of finding a clue and another the job of explaining it.</p></article>
+              <article class="lesson-card l4"><span class="lesson-label">Lesson 4</span><h3>Explain the right being protected</h3><p>Students corrected false statements or explained true ones. Knock Knock’s spoken dialogue helped students who needed reading support follow the visitor’s request and consider a safe reply.</p></article>
+            </div>
+          </section>
+          <section class="topic" id="classroom-evidence"><h2>Classroom recordings</h2><div id="classroom-media" class="recording-grid"></div></section>
+          <section class="topic" id="exhibition-video"><h2>Exhibition montage</h2><div id="montage-media"></div></section>
+          <div class="pager"><a class="button" href="#chapter-3">← Design of Project</a><a class="button" href="#chapter-5">Next · Conclusion →</a></div>
+        </div>
+        <aside class="sidebar" aria-label="Chapter sections"><h2>Chapter sections</h2><a href="#reflective-teaching">Reflective teaching</a><a href="#supervisor-feedback">Supervisor feedback</a><a href="#lesson-reflections">Lesson reflections</a><a href="#classroom-evidence">Classroom recordings</a><a href="#exhibition-video">Exhibition montage</a></aside>
+      </div>
+    </section>
+
+    <section id="chapter-5" data-page>
+      <header class="page-head"><div class="wrap"><a href="#chapters" class="crumb">← All chapters</a><p class="eyebrow">Chapter 5</p><h1>Conclusion</h1><p>What Grade 7A demonstrated, what I learned and how I would develop the materials.</p></div></header>
+      <div class="wrap chapter-body">
+        <div class="article">
+          <section class="topic" id="lesson-evaluations"><h2>What the lesson evaluations showed</h2><p>Students explained safe choices, identified warning signs in messages, considered permission and credit, and connected digital rights with actions that protect them. Individual explanations gave me evidence of how students applied the ideas.</p></section>
+          <section class="topic" id="oral-followup"><h2>Oral follow-up at Skeldon High School</h2><p>After the scheduled practicum lessons, I revisited the topics with the same class. Students recalled key terms and explained how they would respond to familiar situations. Listening to their explanations gave students who needed reading support a way to show what they remembered.</p></section>
+          <section class="topic" id="recommendations"><h2>5.1 Recommendations</h2><ul><li>Give individuals time to think and answer in their own words alongside team activities.</li><li>Use short scenarios, illustrations and spoken prompts, including brief recaps for students who miss a lesson.</li><li>Give the rest of the class a question to consider while one student plays.</li><li>Ask each learner to explain a choice in a new situation at the end of the lesson.</li></ul></section>
+          <section class="topic" id="benefits"><h2>5.2 Benefits of the study</h2><p>Building the games helped me start with the decision I wanted students to make. I used PowerPoint examples, printed materials and questions to give students practice explaining their reasons in different ways.</p></section>
+          <section class="topic" id="next-development"><h2>5.3 Proposed use and further development</h2><p>I plan to continue using the materials and develop versions students can practise with on phones and tablets at home. A private teacher view could show completed activities and common areas of difficulty so I can plan a follow-up lesson.</p></section>
+          <section class="topic" id="full-report"><h2>Individual study report</h2><div id="report-media"></div></section>
+          <div class="pager"><a class="button" href="#chapter-4">← Reflective Analysis</a><a class="button" href="#references">References →</a></div>
+        </div>
+        <aside class="sidebar" aria-label="Chapter sections"><h2>Chapter sections</h2><a href="#lesson-evaluations">Lesson evaluations</a><a href="#oral-followup">Oral follow-up</a><a href="#recommendations">Recommendations</a><a href="#benefits">Benefits</a><a href="#next-development">Further development</a><a href="#full-report">Full report</a></aside>
+      </div>
+    </section>
+
+    <section id="references" data-page>
+      <header class="page-head"><div class="wrap"><a href="#chapters" class="crumb">← All chapters</a><h1>References</h1><p>Sources cited in the Individual Study Report.</p></div></header>
+      <div class="wrap chapter-body"><div class="article">
+        <ul class="references">
+          <li>Brookfield, S. D. (2017). <em>Becoming a critically reflective teacher</em> (2nd ed.). Jossey-Bass.</li>
+          <li>Caribbean Examinations Council. (2019). <em>Caribbean Certificate of Secondary Level Competence: Digital literacy syllabus</em> (CCSLC/DL/09/19).</li>
+          <li>Clark, D. B., Tanner-Smith, E. E., &amp; Killingsworth, S. S. (2016). Digital games, design, and learning: A systematic review and meta-analysis. <em>Review of Educational Research, 86</em>(1), 79–122.</li>
+          <li>Education Endowment Foundation. (2021, July). <em>Collaborative learning approaches.</em></li>
+          <li>Jaramillo-Mediavilla, L., Basantes-Andrade, A., Cabezas-González, M., &amp; Casillas-Martín, S. (2024). Impact of gamification on motivation and academic performance: A systematic review. <em>Education Sciences, 14</em>(6), Article 639.</li>
+          <li>Lazarus, A. (2024, December 10). <em>Phishing scams can be hard to spot.</em> Military Consumer.</li>
+          <li>Mayer, R. E. (2009). <em>Multimedia learning</em> (2nd ed.). Cambridge University Press.</li>
+          <li>National Academies of Sciences, Engineering, and Medicine. (2019). <em>The promise of adolescence: Realizing opportunity for all youth.</em> The National Academies Press.</li>
+          <li>Rosenshine, B. (2012). Principles of instruction: Research-based strategies that all teachers should know. <em>American Educator, 36</em>(1), 12–19, 39.</li>
+          <li>Schön, D. A. (1983). <em>The reflective practitioner: How professionals think in action.</em> Basic Books.</li>
+        </ul>
+        <div class="pager"><a class="button" href="#chapter-5">← Conclusion</a></div>
+      </div></div>
+    </section>
+
+    <section id="miscellaneous" data-page>
+      <header class="page-head">
+        <div class="wrap">
+          <h1>My Individual Study Kit Display</h1>
+          <p>Select a photo to enlarge it and browse the kit display.</p>
+        </div>
+      </header>
+      <div class="wrap kit-gallery">
+        <div class="kit-gallery-row kit-gallery-lead">
+          <figure class="kit-photo">
+            <a href="assets/kit-gallery/presenting-the-kit.jpg" target="_blank" rel="noopener">
+              <img src="assets/kit-gallery/presenting-the-kit.jpg" width="1600" height="1200" loading="lazy" decoding="async" alt="Kelvin Sooknanan gestures toward the lesson objectives and teaching materials at his Practicum II display.">
+            </a>
+            <figcaption>Presenting the lesson objectives</figcaption>
+          </figure>
+          <figure class="kit-photo">
+            <a href="assets/kit-gallery/exhibition-portrait.jpg" target="_blank" rel="noopener">
+              <img src="assets/kit-gallery/exhibition-portrait.jpg" width="960" height="1280" loading="lazy" decoding="async" alt="Kelvin Sooknanan sits beside his kit display, with the study banner and lesson objectives behind him.">
+            </a>
+            <figcaption>At the Practicum II exhibition</figcaption>
+          </figure>
+        </div>
+        <div class="kit-gallery-row kit-gallery-details">
+          <figure class="kit-photo">
+            <a href="assets/kit-gallery/full-exhibition-display.jpg" target="_blank" rel="noopener">
+              <img src="assets/kit-gallery/full-exhibition-display.jpg" width="1600" height="1200" loading="lazy" decoding="async" alt="Wide view of the study banner, four lesson objectives, projection and activity materials arranged on mats.">
+            </a>
+            <figcaption>The four-lesson exhibition layout</figcaption>
+          </figure>
+          <figure class="kit-photo">
+            <a href="assets/kit-gallery/teaching-materials.jpg" target="_blank" rel="noopener">
+              <img src="assets/kit-gallery/teaching-materials.jpg" width="2048" height="1536" loading="lazy" decoding="async" alt="Close view of the printed objectives, lesson folders, handouts, activity cards, coloured containers and dice.">
+            </a>
+            <figcaption>Printed objectives and hands-on materials</figcaption>
+          </figure>
+        </div>
+        <div class="kit-gallery-row kit-gallery-demonstrations">
+          <figure class="kit-photo">
+            <a href="assets/kit-gallery/classquest-display.jpg" target="_blank" rel="noopener">
+              <img src="assets/kit-gallery/classquest-display.jpg" width="1600" height="1200" loading="lazy" decoding="async" alt="Kelvin Sooknanan stands beside the exhibition materials and a monitor displaying ClassQuest.">
+            </a>
+            <figcaption>ClassQuest at the display</figcaption>
+          </figure>
+          <figure class="kit-photo">
+            <a href="assets/kit-gallery/projected-recording.jpg" target="_blank" rel="noopener">
+              <img src="assets/kit-gallery/projected-recording.jpg" width="1600" height="1200" loading="lazy" decoding="async" alt="A recording is projected above the lesson posters and physical teaching kit.">
+            </a>
+            <figcaption>The projected classroom recording</figcaption>
+          </figure>
+          <figure class="kit-photo">
+            <a href="assets/kit-gallery/digital-game-setup.webp" target="_blank" rel="noopener">
+              <img src="assets/kit-gallery/digital-game-setup.webp" width="1536" height="2048" loading="lazy" decoding="async" alt="A laptop, projector and controller beside a monitor displaying Credit Detective.">
+            </a>
+            <figcaption>The digital game setup</figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <dialog class="kit-viewer" id="kit-photo-viewer" aria-labelledby="kit-photo-title">
+    <div class="kit-viewer-header">
+      <h2 id="kit-photo-title"></h2>
+      <button class="action-button" type="button" data-photo-close autofocus>Close</button>
+    </div>
+    <img class="kit-viewer-image" alt="" decoding="async">
+    <div class="kit-viewer-controls">
+      <button class="action-button" type="button" data-photo-step="-1">← Previous</button>
+      <span class="photo-count" role="status"></span>
+      <button class="action-button" type="button" data-photo-step="1">Next →</button>
+      <a class="original-link" target="_blank" rel="noopener">Open original ↗</a>
+    </div>
+  </dialog>
+
+  <footer class="site-footer">
+    <div class="wrap footer-inner"><p><strong>Kelvin Sooknanan</strong><br>Secondary TVET – Information Technology</p><p>Practicum II · Skeldon High School</p></div>
+  </footer>
+
+  <noscript><p class="wrap">Enable JavaScript in your browser to use the embedded materials and games.</p></noscript>
+  <script src="assets/catalog.js"></script>
+  <script src="assets/supplement.js"></script>
+  <script src="assets/site.js"></script>
+  <script>
+    if (!document.getElementById('lesson-resources').childElementCount) {
+      document.getElementById('archive-warning').hidden = false;
+    }
+  </script>
+</body>
+</html>

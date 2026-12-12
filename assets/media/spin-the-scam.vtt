@@ -1,0 +1,587 @@
+WEBVTT
+
+00:00.350 --> 00:02.450
+Hi, I’m KelloBot.
+
+00:02.570 --> 00:06.195
+I’ll be taking over the narration from
+Kelvin from now on.
+
+00:08.083 --> 00:12.158
+The wheel lands on pink, so a student goes
+to the pink container.
+
+00:12.278 --> 00:15.703
+There’s a message inside to read aloud and
+discuss.
+
+00:15.823 --> 00:19.398
+What does the sender want, and how should
+the student respond?
+
+00:19.638 --> 00:24.638
+That’s the idea behind Spin the Scam,
+which Kelvin prepared for Grade 7A.
+
+00:27.070 --> 00:30.295
+The wheel tells students which container
+to open.
+
+00:30.415 --> 00:33.265
+The card gives them a decision to make.
+
+00:33.385 --> 00:36.765
+I’ll start with how Kelvin prepared the
+cards and matched the
+
+00:36.765 --> 00:38.760
+containers to the colours on screen.
+
+00:38.880 --> 00:42.105
+Then I’ll show you how we built and tested
+the wheel.
+
+00:43.980 --> 00:48.280
+For Lesson 2, the plan was to have
+students work in teams of five.
+
+00:48.400 --> 00:51.995
+One student would spin the wheel, draw a
+card from the matching
+
+00:51.995 --> 00:53.650
+container, and read it aloud.
+
+00:53.770 --> 00:58.845
+Then the team would decide what kind of
+message it was and say how they would
+respond.
+
+01:00.420 --> 01:05.270
+Kelvin wrote sixteen scenarios, four for
+each category in his answer key.
+
+01:05.390 --> 01:08.765
+Each one was short enough for a student to
+read aloud.
+
+01:08.885 --> 01:12.635
+Some messages asked for a password or
+offered a prize.
+
+01:12.755 --> 01:16.630
+Others showed what cyberbullying or a safe
+choice might look like.
+
+01:18.203 --> 01:22.653
+After printing the scenarios, Kelvin cut
+them into individual cards.
+
+01:22.743 --> 01:25.893
+A full sheet is easy to prepare at a desk.
+
+01:25.983 --> 01:30.273
+Individual cards let students draw one at
+a time without seeing an
+
+01:30.273 --> 01:31.833
+entire page of examples.
+
+01:31.923 --> 01:36.123
+The short messages also make it practical
+to pass a card around.
+
+01:37.670 --> 01:41.145
+These were the containers Kelvin prepared
+for the draw.
+
+01:41.235 --> 01:45.435
+Each needed a distinct colour students
+could quickly match to the board.
+
+01:45.525 --> 01:49.238
+That gave him a physical place to put the
+cards and a simple way to
+
+01:49.238 --> 01:52.175
+move from the shared screen back to the
+lesson table.
+
+01:53.720 --> 01:57.945
+Kelvin placed the cards he wrote and cut
+into the containers himself.
+
+01:58.035 --> 02:02.760
+Here you can see the printed sheet, the
+cut pieces and the lids during assembly.
+
+02:02.850 --> 02:06.738
+Once the cards were packed, a student
+could open the right container
+
+02:06.738 --> 02:08.225
+and take out one scenario.
+
+02:09.770 --> 02:13.845
+Kelvin used the same four colours on the
+wheel and the containers.
+
+02:13.965 --> 02:16.765
+Orange, yellow green, pink and green.
+
+02:16.885 --> 02:21.135
+The labels help students tell the colours
+apart from the back of the room.
+
+02:21.255 --> 02:24.995
+Once they have the right container, they
+still have to read the card
+
+02:24.995 --> 02:27.030
+to decide what kind of message it is.
+
+02:29.170 --> 02:31.220
+Here’s one of the cards.
+
+02:31.340 --> 02:34.515
+It says, “Your bank says, confirm your PIN
+now.”
+
+02:34.635 --> 02:36.760
+Give yourself a moment.
+
+02:37.800 --> 02:40.275
+What is the sender asking for?
+
+02:40.515 --> 02:43.365
+Which word is meant to make the reader
+hurry?
+
+02:43.605 --> 02:48.105
+That’s the kind of question Kelvin could
+ask before giving the class the answer.
+
+02:50.137 --> 02:53.362
+The answer key labels that message as
+phishing.
+
+02:53.482 --> 02:56.557
+The request for a PIN is the warning sign.
+
+02:56.677 --> 03:00.598
+A safe response is to keep the PIN
+private, tell a trusted adult,
+
+03:00.598 --> 03:03.977
+and contact the bank using a number you
+know is genuine.
+
+03:04.097 --> 03:07.122
+The student should explain why that is
+safer.
+
+03:08.687 --> 03:12.537
+A card about paying a fee to claim a prize
+points to a scam.
+
+03:12.627 --> 03:17.727
+A card that mocks somebody over a photo
+gives the class a cyberbullying example.
+
+03:17.817 --> 03:21.930
+A card that asks them to keep a strong
+password private gives them a
+
+03:21.930 --> 03:23.442
+safe choice to recognise.
+
+03:24.987 --> 03:27.612
+Kelvin also prepared a handout.
+
+03:27.732 --> 03:32.482
+It puts the key terms, warning signs and
+safe responses in one place.
+
+03:32.602 --> 03:36.473
+Students can refer to it during the
+activity and use those terms to
+
+03:36.473 --> 03:38.727
+explain the message they’ve just heard.
+
+03:41.280 --> 03:44.855
+The wheel opens as a single HTML file.
+
+03:44.945 --> 03:48.495
+The markup supplies the disc, the pointer
+and the button.
+
+03:48.585 --> 03:52.535
+The style rules draw the wheel and give it
+its size and colours.
+
+03:52.625 --> 03:55.925
+The script handles movement, sound and the
+result.
+
+03:56.015 --> 03:58.640
+The browser can load it offline.
+
+04:00.187 --> 04:03.312
+Here’s the colour rule from the actual
+file.
+
+04:03.432 --> 04:07.482
+The first section starts at zero degrees
+and ends at ninety.
+
+04:07.602 --> 04:10.752
+The other three sections are the same
+size.
+
+04:10.872 --> 04:16.072
+Each one also has a label, so students can
+read the colour name from across the room.
+
+04:17.637 --> 04:20.637
+The disc rotates inside its own layer.
+
+04:20.727 --> 04:25.452
+The pointer sits outside that rotating
+layer, so it stays at twelve o’clock.
+
+04:25.542 --> 04:29.017
+A separate counter rotation keeps the
+words upright.
+
+04:29.107 --> 04:33.246
+Watch the label move around the hub as the
+pointer continues to mark
+
+04:33.246 --> 04:34.707
+the same spot on screen.
+
+04:36.253 --> 04:39.584
+A student might drag around the rim or
+slide a finger in a
+
+04:39.584 --> 04:41.478
+straighter line across the board.
+
+04:41.568 --> 04:45.993
+The code looks at the direction of the
+movement and supports both gestures.
+
+04:46.083 --> 04:49.830
+It softens the angle change near the
+centre, where a small move
+
+04:49.830 --> 04:52.208
+could otherwise swing the wheel too far.
+
+04:53.753 --> 04:58.303
+The code stores recent samples of the
+wheel angle as the student moves it.
+
+04:58.393 --> 05:03.193
+When they let go, it compares the change
+in angle with the time between samples.
+
+05:03.283 --> 05:07.783
+That gives an estimate of how quickly the
+hand was moving just before release.
+
+05:09.320 --> 05:11.870
+A gentle drag should look gentle.
+
+05:11.960 --> 05:15.960
+The release code turns the speed of the
+hand into a strength value.
+
+05:16.050 --> 05:20.525
+A lighter gesture rises to a lower peak
+speed and gets more braking.
+
+05:20.615 --> 05:24.340
+A firmer flick reaches a higher speed and
+coasts longer.
+
+05:25.887 --> 05:30.512
+The wheel uses the elapsed time to find
+how far it should have turned on each
+frame.
+
+05:30.602 --> 05:34.402
+Early in the spin there is a larger change
+between frames.
+
+05:34.492 --> 05:37.392
+Near the end that change becomes smaller.
+
+05:37.482 --> 05:41.357
+That lets the class see the wheel settle
+before they look for a box.
+
+05:43.900 --> 05:47.550
+These two tests start coasting at the same
+point in the picture.
+
+05:47.640 --> 05:51.090
+The gentle drag stops after about four
+seconds.
+
+05:51.180 --> 05:53.755
+The firm flick takes about ten.
+
+05:53.845 --> 05:57.195
+Those are the times for these particular
+releases.
+
+05:57.285 --> 06:01.685
+Watch how long the faster wheel keeps
+moving after the first one has settled.
+
+06:03.737 --> 06:07.037
+The clicks follow the small markers around
+the edge.
+
+06:07.127 --> 06:10.727
+Near the end of the spin there is more
+space between clicks.
+
+06:10.817 --> 06:13.517
+The browser makes the sounds locally.
+
+06:13.607 --> 06:17.347
+At the landing, the chime, a bright
+outline and a short shake draw
+
+06:17.347 --> 06:18.707
+attention to the result.
+
+06:18.797 --> 06:21.322
+Listen to the final few turns.
+
+06:27.987 --> 06:31.481
+When the wheel stops, the script converts
+the rotation into the
+
+06:31.481 --> 06:32.812
+angle below the pointer.
+
+06:32.902 --> 06:37.152
+Dividing that value by the size of one
+section gives the position in
+
+06:37.152 --> 06:38.402
+the list of colours.
+
+06:38.492 --> 06:42.162
+The programme then highlights that label
+and gets the Spin button
+
+06:42.162 --> 06:43.517
+ready for the next turn.
+
+06:45.053 --> 06:49.428
+The Spin button gives the teacher a way to
+run the activity with a click.
+
+06:49.518 --> 06:54.943
+The code picks an extra distance within a
+full turn, on top of a set number of
+turns.
+
+06:55.033 --> 06:58.734
+The four equally sized sections can all
+come under the pointer,
+
+06:58.734 --> 07:01.083
+regardless of where the last spin ended.
+
+07:02.620 --> 07:06.545
+The same activity could be run with a
+mouse or a touch input.
+
+07:06.635 --> 07:10.335
+The timed checks sent both kinds of input
+through the wheel code.
+
+07:10.425 --> 07:14.125
+They also checked that a mouse event
+following a touch at the same
+
+07:14.125 --> 07:16.200
+spot would not start a second action.
+
+07:17.737 --> 07:20.712
+When the wheel is moving, Spin becomes
+Stop.
+
+07:20.802 --> 07:26.152
+Pressing Stop settles the wheel where it
+is and applies the same colour
+calculation.
+
+07:26.242 --> 07:29.638
+In this timed test we can see the selected
+word, the button
+
+07:29.638 --> 07:33.092
+returning to Spin, and a new turn starting
+from that result.
+
+07:34.637 --> 07:38.412
+A large wheel and one button are what the
+class needs to see.
+
+07:38.502 --> 07:42.632
+The browser resizes the wheel to fit the
+available space and leaves
+
+07:42.632 --> 07:43.927
+room for the control.
+
+07:44.017 --> 07:47.930
+The page also suppresses the right click
+menu, so a stray mouse
+
+07:47.930 --> 07:50.042
+press does not cover the activity.
+
+07:52.383 --> 07:54.558
+Let’s follow one turn.
+
+07:54.678 --> 07:57.128
+The pointer settles on pink.
+
+07:57.248 --> 08:01.523
+A student takes a card from the pink
+container and reads it aloud.
+
+08:01.643 --> 08:05.406
+As they listen, the rest of the class
+thinks about what the sender
+
+08:05.406 --> 08:08.143
+is asking for and what a safe response
+would be.
+
+08:09.720 --> 08:14.395
+If a student says it’s a scam, Kelvin can
+ask which words gave it away.
+
+08:14.515 --> 08:18.354
+If a message is hurtful, he can ask what
+evidence the student would
+
+08:18.354 --> 08:20.015
+save and who they could tell.
+
+08:20.135 --> 08:24.185
+Those answers show whether students can
+explain what to do and why.
+
+08:26.750 --> 08:29.825
+Lesson 2 also included Hallway Dash.
+
+08:29.915 --> 08:34.140
+Its short run leads to a message that
+someone in the game needs help with.
+
+08:34.230 --> 08:36.880
+The movement gets the turn going.
+
+08:36.970 --> 08:40.635
+The learning task begins when the student
+stops running and has to
+
+08:40.635 --> 08:42.745
+work out how to deal with the message.
+
+08:44.287 --> 08:48.489
+The game changes from the run to a rescue
+and handoff before opening
+
+08:48.489 --> 08:49.787
+the message activity.
+
+08:49.907 --> 08:53.432
+The code here shows how the handoff calls
+the scenario.
+
+08:53.552 --> 08:58.777
+Separating those stages gives the class
+time to read and answer once the action
+stops.
+
+09:00.353 --> 09:05.253
+In this example a message says an account
+is locked and asks for a password.
+
+09:05.343 --> 09:09.127
+The class can inspect the sender, decide
+what the warning signs are,
+
+09:09.127 --> 09:10.518
+and choose a safe action.
+
+09:10.608 --> 09:14.314
+The lesson plan asks students to make the
+correct choice at all
+
+09:14.314 --> 09:16.608
+three steps for at least one situation.
+
+09:18.153 --> 09:22.028
+The code test opened the message and tried
+an unsafe reply.
+
+09:22.118 --> 09:25.743
+The game held the student on that step and
+showed feedback.
+
+09:25.833 --> 09:30.408
+Then the test checked the sender, used the
+usual app and reported phishing.
+
+09:30.498 --> 09:33.573
+Three safe choices brought up the outcome
+screen.
+
+09:36.217 --> 09:40.442
+These classroom shots come from the Grade
+7A practicum archive.
+
+09:40.562 --> 09:43.912
+They show the shared screen Kelvin used
+for teaching.
+
+09:44.032 --> 09:47.982
+In Lesson 2, that screen let the class
+follow each spin together.
+
+09:48.102 --> 09:51.952
+Once the wheel stopped, the cards gave
+them something to discuss.
+
+09:54.217 --> 09:57.142
+Every turn comes back to the same steps.
+
+09:57.262 --> 10:00.695
+Spin the wheel, find the matching
+container, read the card, and
+
+10:00.695 --> 10:02.112
+explain what you would do.
+
+10:02.232 --> 10:06.257
+Kelvin wrote, cut and packed sixteen
+scenarios for those turns.
+
+10:06.377 --> 10:10.177
+The offline wheel took the class from one
+message to the next.
+
+10:10.297 --> 10:12.172
+Thanks for watching.

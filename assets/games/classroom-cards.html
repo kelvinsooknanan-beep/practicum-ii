@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Classroom Card Games</title>
+<style>
+:root { color-scheme:dark; font-family:system-ui,sans-serif; background:#160f24; color:#f6f0ff; }
+*{ box-sizing:border-box; } body{ margin:0; background:radial-gradient(ellipse at 72% 5%,#342452,transparent 68%),#160f24; }
+main{ width:min(880px,calc(100% - 36px)); margin:auto; padding-block:26px 40px; }
+h1,h2,p{margin:0} h1{font-family:Georgia,serif;font-size:clamp(2rem,6vw,3.5rem);line-height:1.08}
+.intro{color:#d9cce7;max-width:60ch;margin-block:8px 22px}
+.controls,.answers{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button{font:inherit;font-weight:700;cursor:pointer;color:#f6f0ff;background:#312348;border:1px solid #8a70ad;border-radius:8px;padding:8px 14px;min-height:44px}
+button:focus-visible{outline:3px solid #fff0ae;outline-offset:3px}
+button:hover:not(:disabled){background:#513b75} button:disabled{cursor:default;opacity:.7} .primary{background:#e5d8fd;color:#221736;border-color:#e5d8fd}
+.primary:hover:not(:disabled){background:#f2eafd} .score,.tag{color:#d6c6ee;font-size:.88rem}.score{margin-left:auto}.tag{margin-bottom:6px;color:#e4c98c}
+section{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;background:#211834;border:1px solid #664e82;border-radius:14px;padding:17px;margin-top:16px}
+section:has(img:not([hidden])){grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);align-items:center} [hidden]{display:none!important}
+img{width:100%;max-height:310px;object-fit:contain;border-radius:8px;display:block} h2{font-size:clamp(1.1rem,3vw,1.45rem);line-height:1.32}
+.answers{margin-top:14px} .feedback{min-height:36px;color:#f7e6af;margin-top:12px;line-height:1.55}
+@media(max-width:570px){section:has(img:not([hidden])){grid-template-columns:1fr}img{max-height:235px}.score{margin-left:0}}
+@media(prefers-reduced-motion:no-preference){@keyframes turn { from{opacity:.38;transform:translateY(12px) scale(.985)}to{opacity:1;transform:none} } .dealt{animation:turn 440ms cubic-bezier(.2,.75,.28,1)}}
+</style>
+</head>
+<body>
+<main>
+<h1 id="title"></h1>
+<p class="intro" id="intro"></p>
+<div class="controls"><button id="draw" class="primary" type="button"></button><p id="score" class="score" aria-live="polite"></p></div>
+<section id="card" hidden aria-labelledby="prompt">
+  <img id="picture" alt="" hidden>
+  <div>
+    <p class="tag" id="label"></p>
+    <h2 id="prompt" tabindex="-1"></h2>
+    <div class="answers" id="answers"></div>
+    <p class="feedback" id="feedback" role="status"></p>
+  </div>
+</section>
+</main>
+<script src="card-sets.js"></script>
+<script>
+const id = new URLSearchParams(location.search).get('game') || 'roll';
+const game = cardSets[id] || cardSets.roll;
+const title = document.getElementById('title');
+const draw = document.getElementById('draw');
+const card = document.getElementById('card');
+const picture = document.getElementById('picture');
+const prompt = document.getElementById('prompt');
+const answers = document.getElementById('answers');
+const feedback = document.getElementById('feedback');
+const score = document.getElementById('score');
+let current, remaining = [], total = 0, correct = 0;
+
+title.textContent = document.title = game.title;
+document.getElementById('intro').textContent = game.intro;
+draw.textContent = game.draw;
+
+function newRound() {
+  remaining = game.cards.map((entry, index) => ({entry,index}));
+  total = correct = 0;
+}
+
+function answer(choice) {
+  const right = choice === current.answer;
+  correct += Number(right);
+  total += 1;
+  for (const button of answers.children) button.disabled = true;
+  feedback.textContent = `${right ? 'Correct.' : `Answer: ${current.answer}.`} ${current.response}`;
+  score.textContent = `${correct} correct out of ${total}`;
+  draw.disabled = false;
+  draw.textContent = remaining.length ? game.draw : 'Start a new round';
+  draw.focus({preventScroll:true});
+}
+
+draw.addEventListener('click', () => {
+  if (!remaining.length) newRound();
+  const selected = remaining.splice(Math.floor(Math.random() * remaining.length), 1)[0];
+  current = selected.entry;
+  const n = selected.index + 1;
+  document.getElementById('label').textContent = id === 'roll'
+    ? `Dice: ${(n - 1) % 6 + 1} + ${n > 6 ? 6 : 0} · Picture ${n}`
+    : id === 'mystery' ? current.work : `Card ${n}`;
+  picture.hidden = !current.image;
+  if (current.image) picture.src = current.image;
+  prompt.textContent = current.prompt;
+  feedback.textContent = '';
+  score.textContent = `${correct} correct out of ${total}`;
+  answers.replaceChildren(...game.options.map(choice => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = choice;
+    button.addEventListener('click', () => answer(choice), {once:true});
+    return button;
+  }));
+  card.hidden = false;
+  card.classList.remove('dealt');
+  void card.offsetWidth;
+  card.classList.add('dealt');
+  draw.disabled = true;
+  prompt.focus({preventScroll:true});
+});
+</script>
+</body>
+</html>

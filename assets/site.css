@@ -1,0 +1,146 @@
+:root { --header-height: 80px; --surface: #201731; --soft-border: #503e69; }
+body { background: radial-gradient(ellipse 70% 340px at 90% 1%,#271a39,transparent),var(--bg); }
+figure { margin: 0; }
+button { font: inherit; }
+.site-header { position: sticky; top: 0; z-index: 8; background: #15101ef5; backdrop-filter: blur(12px); }
+.skip { z-index: 20; }
+.reading-progress { position: absolute; inset: auto 0 0; height: 2px; background: linear-gradient(90deg,#9e7bea,#dcbdff 60%,#f1cd9f); transform: scaleX(0); transform-origin: left; opacity: .75; pointer-events: none; }
+main [id] { scroll-margin-top: calc(var(--header-height) + 18px); }
+.hero-inner { grid-template-columns: minmax(0,1.45fr) minmax(0, .94fr); gap: clamp(26px, 6vw, 78px); padding-block: clamp(45px, 6vw, 92px); }
+.hero h1 { font-size: clamp(2.5rem, 4.38vw, 4.48rem); }
+.exhibition-portrait { position: relative; max-width: 425px; width: 100%; margin-inline: auto; }
+.portrait-frame { overflow: hidden; border-radius: 18px 18px 34px 18px; border: 1px solid #a98bce; box-shadow: 0 22px 62px #10091aa3; background: var(--panel); }
+.portrait-frame img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 4.72; object-fit: cover; object-position: 48% 39%; }
+.exhibition-portrait figcaption { position: absolute; right: -14px; bottom: -13px; display: grid; gap: 3px; width: min(88%, 290px); padding: 12px 16px; background: #21172ff4; border: 1px solid #775d94; border-radius: 12px 12px 7px 12px; box-shadow: 0 9px 24px #130d20a0; font-size: .91rem; }
+.exhibition-portrait figcaption span { color: var(--muted); line-height: 1.35; font-size: .75rem; }
+.lesson-overview { padding-top: 57px; }
+.lesson-overview h2 { margin-bottom: 16px; font: 600 clamp(1.8rem, 3vw, 2.45rem)/1.15 Georgia,serif; letter-spacing: -.035em; }
+.lesson-overview .map-grid { grid-template-columns: repeat(4,minmax(0,1fr)); }
+.lesson-overview .map-link { justify-content: start; gap: 8px; padding: 13px; border-top: 2px solid var(--tile); min-height: 0; }
+.map-link strong { font-size: 1rem; }
+.map-description { font-size: .78rem; color: var(--muted); }
+.home-chapters { padding-top: 47px; }
+.chapter-body .sidebar { position: sticky; top: calc(var(--header-height) + 18px); }
+.lesson-jump { display: flex; gap: 8px; flex-wrap: wrap; margin: 18px 0 25px; }
+.lesson-jump a { display:inline-flex; align-items: center; min-height: 39px; padding: 6px 12px; border-radius: 7px; border: 1px solid var(--line); background: var(--panel); text-decoration: none; font-size: .85rem; font-weight: 650; }
+.lesson-jump a:is(:hover,:focus-visible) { border-color: var(--accent); }
+.resource-jump { display: flex; flex-wrap: wrap; gap: 7px 16px; margin-top: 13px; font-size: .84rem; color: var(--accent); }
+.resource-jump a { text-underline-offset: 4px; }
+.lesson-resources { display: grid; gap: 28px; }
+.resource-lesson { position: relative; border: 1px solid var(--soft-border); border-top: 3px solid var(--tile,var(--accent)); border-radius: 16px; padding: clamp(13px, 3vw, 24px); background: linear-gradient(135deg,#231933,#181121 65%); }
+.resource-head p:first-child { margin-bottom: 6px; }
+.resource-head h3 { font: 600 clamp(1.5rem,3vw,2.1rem)/1.13 Georgia,serif; margin-bottom: 8px; }
+.resource-head .lesson-label { color: var(--tile); font-weight: 750; font-size: .8rem; }
+.resource-block { margin-top: 24px; }
+.resource-block > h4 { margin: 0 0 10px; font-size: .94rem; font-weight: 700; }
+.media-card { min-width: 0; }
+.media-card figcaption { font-weight: 650; font-size: .88rem; margin: 0 0 8px; color: var(--text); }
+.media-card video { width: 100%; display: block; aspect-ratio: 16/9; object-fit: contain; background: #0c0912; border: 1px solid var(--line); border-radius: 10px; }
+.original-link { display: inline-block; color: var(--accent); text-underline-offset: 4px; font-size: .83rem; margin-top: 7px; }
+.recording-grid,.clips-grid { display: grid; gap: 15px; grid-template-columns: repeat(2, minmax(0,1fr)); }
+.recording-grid { grid-template-columns: 1fr; }
+.clip-list { margin-top: 17px; }
+.clip-list[open] > summary { margin-bottom: 14px; }
+.clips-grid .media-card video { aspect-ratio: 4/3; }
+.game-list,.document-list { display: grid; gap: 8px; }
+.game-card { padding: 12px; background: #211930; border: 1px solid var(--line); border-radius: 10px; }
+.game-card h5 { margin: 0; font-size: 1rem; }
+.game-card header { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.game-card header p { font-size: .85rem; margin-top: 3px; }
+.game-card .game-edition { color: var(--accent); font-size: .75rem; }
+.action-button { min-height: 39px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; line-height: 1.2; padding: 7px 10px; border-radius: 7px; background: #2f2241; color: var(--text); border: 1px solid #6a5288; font-size: .83rem; font-weight: 650; text-decoration: none; }
+.action-button:hover { border-color: var(--accent); background: #403056; }
+.action-button.primary { background: #e2d3fb; color: #20152d; border-color: #e2d3fb; }
+.action-button.primary:hover { background: #f5ebff; }
+.action-button:disabled { opacity: .45; cursor: default; }
+.game-stage,.reader { min-width: 0; background: #100b19; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; margin-top: 10px; }
+.game-stage iframe,.external-recording iframe { width: 100%; border: none; display: block; }
+.game-stage iframe { height: clamp(435px, 76vh, 810px); background: #11111d; }
+.viewer-tools { display: flex; align-items:center; flex-wrap: wrap; gap: 7px; padding: 10px; background: #21182d; color: var(--muted); }
+.viewer-tools .count { flex: 1; min-width: 85px; text-align: center; font-variant-numeric: tabular-nums; font-size: .85rem; }
+.game-stage .viewer-tools .original-link { margin-top: 0; }
+.file-viewer { border: 1px solid var(--line); background: #21182f; border-radius: 8px; }
+.file-viewer summary,.clip-list summary,.external-recording summary { cursor: pointer; }
+.file-viewer summary { padding: 9px 12px; color: var(--text); font-size: .9rem; font-weight: 640; }
+.file-viewer summary span { margin-left: .35em; }
+.file-kind { font-size: .75rem; font-weight: 500; color: var(--muted); }
+.file-viewer[open] .reader { margin: 0 8px 8px; }
+.preview-image { position: relative; display:grid; place-items:center; min-width: 0; background: #100b17; overflow: hidden; }
+.preview-image img { display:block; width: 100%; height: auto; max-height: 69vh; object-fit: contain; }
+.reader-meta { display: flex; gap: 10px 16px; flex-wrap: wrap; padding: 5px 10px 10px; }
+.reader-meta .original-link { margin: 0; }
+:is(.reader,.game-stage):is(:fullscreen,.full-window) { display:flex; flex-direction:column; width: 100%; height: 100%; border: 0; border-radius: 0; background: #120c1c; }
+.file-viewer[open] .reader:is(:fullscreen,.full-window), .game-stage:is(:fullscreen,.full-window) { margin: 0; }
+.reader:is(:fullscreen,.full-window) .preview-image { flex: 1; min-height: 0; }
+.reader:is(:fullscreen,.full-window) img { max-height: 100%; width: 100%; height: 100%; }
+.game-stage:is(:fullscreen,.full-window) iframe { flex: 1; min-height: 0; height: auto; }
+.full-window { position: fixed; inset: 0; z-index: 20; }
+html:has(.full-window, .kit-viewer[open]) { overflow: hidden; }
+.external-recording { margin-top: 7px; }
+.external-recording iframe { aspect-ratio: 16/9; background:#110d19; margin-top: 8px; }
+.external-recording summary { color: var(--accent); font-size: .86rem; }
+.player-error { margin: 6px 0; color: #ffcfaf; font-size: .9rem; }
+.kit-gallery { display: grid; gap: clamp(16px, 2.4vw, 27px); padding-block: clamp(23px, 4vw, 43px) clamp(36px, 6vw, 65px); }
+.kit-gallery-row { display: grid; gap: clamp(16px, 2.4vw, 27px); }
+.kit-gallery-lead { grid-template-columns: minmax(0, 16fr) minmax(0, 9fr); }
+.kit-gallery-details { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.kit-gallery-demonstrations { grid-template-columns: minmax(0, 16fr) minmax(0, 16fr) minmax(0, 9fr); }
+.kit-photo { min-width: 0; display: flex; flex-direction: column; border: 1px solid var(--soft-border); border-radius: 14px; background: var(--surface); }
+.kit-photo a { display: block; border-radius: 13px 13px 0 0; background: var(--panel); cursor: zoom-in; }
+.kit-photo img { display: block; width: 100%; height: auto; border-radius: inherit; }
+.kit-photo figcaption { padding: 11px 14px 12px; color: var(--muted); line-height: 1.35; font-size: .86rem; font-weight: 600; }
+.kit-photo:is(:hover, :focus-within) { border-color: var(--accent); }
+.kit-viewer { width: min(1120px, calc(100% - 24px)); height: min(850px, calc(100% - 24px)); max-width: none; max-height: none; padding: 0; margin: auto; border: 1px solid #8063a1; border-radius: 14px; background: #1a1325; color: var(--text); }
+.kit-viewer[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+.kit-viewer::backdrop { background: #0a0711e6; }
+.kit-viewer-header, .kit-viewer-controls { display: flex; align-items: center; gap: 8px 14px; padding: clamp(9px, 2vw, 16px); }
+.kit-viewer-header { justify-content: space-between; }
+.kit-viewer-header h2 { font-size: clamp(1rem, 2vw, 1.3rem); }
+.kit-viewer-image { width: 100%; height: 100%; min-height: 0; display: block; object-fit: contain; background: #100c17; }
+.kit-viewer-controls { flex-wrap: wrap; }
+.kit-viewer-controls .original-link { margin: 0 0 0 auto; }
+.photo-count { color: var(--muted); min-width: 4ch; text-align: center; font-size: .84rem; font-variant-numeric: tabular-nums; }
+@media(max-width:950px){
+  .exhibition-portrait figcaption { right: -4px; }
+  .lesson-overview .map-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:670px){
+  .hero-inner{grid-template-columns:minmax(0,1fr);gap:29px;padding-block:32px 47px}
+  .hero h1{font-size:clamp(2.23rem,8.8vw,3.46rem)}
+  .exhibition-portrait{width:min(100%,380px);margin-inline:0}
+  .portrait-frame img{aspect-ratio:4/4.6}
+  .exhibition-portrait figcaption{width: min(92%,260px); right: -5px;}
+  .lesson-overview{padding-top:35px}
+  .home-chapters{padding-top:35px}
+  .chapter-body .sidebar{position:static}
+  .game-card header{gap:8px}
+  .clips-grid{grid-template-columns:1fr}
+  .kit-gallery-row { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 420px) {
+  .nav { grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(66px, 1.12fr) minmax(88px, 1.35fr); }
+  .nav a { font-size: .75rem; }
+}
+@media (max-width: 950px) and (max-height: 540px) {
+  .site-header { position: relative; }
+  .chapter-body .sidebar { position: static; }
+  main [id] { scroll-margin-top: 18px; }
+}
+@media(prefers-reduced-motion:no-preference){
+  @keyframes portrait-in { from { opacity: .22; transform: translateX(30px) scale(.966); clip-path: inset(7% 11% 8% 0 round 18px); } to { opacity: 1; transform: none; clip-path: inset(0 round 18px); } }
+  @keyframes appear { from { opacity: .3; transform: translateY(var(--reveal-distance,24px)); } to { opacity: 1; transform: translateY(0); } }
+  @keyframes portrait-caption { from { opacity:.28; transform: translate(12px,12px); } to { opacity:1; transform:none; } }
+  @keyframes open-panel { from { opacity:.42; transform: translateY(9px); } to { opacity:1; transform: none; } }
+  @keyframes change-slide { from { opacity:.54; transform: translateX(var(--preview-direction,14px)); } to { opacity:1; transform:none; } }
+  #home.is-entering .portrait-frame { animation: portrait-in 940ms var(--ease-out) 130ms backwards; }
+  #home.is-entering .exhibition-portrait figcaption { animation: portrait-caption 780ms var(--ease-out) 360ms backwards; }
+  .will-reveal { opacity: .62; transform: translateY(12px); }
+  .has-revealed { animation: appear 740ms var(--ease-out) var(--reveal-delay,0ms) backwards; }
+  .has-revealed:focus-within { animation-delay:0ms; }
+  :is(.is-entering > .chapter-body, .will-reveal, .has-revealed):has(.full-window) { animation: none; opacity: 1; transform: none; }
+  .resource-lesson:target { animation: 1200ms ease-out lesson-highlight; }
+  .document-list details[open] .reader:not(.full-window), .game-stage:not([hidden], .full-window), .clip-list[open] .clips-grid, .kit-viewer[open] { animation: open-panel 380ms var(--ease-out); }
+  .preview-image img.changing-page { animation: change-slide 350ms var(--ease-out); }
+  .kit-photo { transition: border-color 180ms ease; }
+  .reading-progress { transition: transform 110ms linear; }
+}
