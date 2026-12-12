@@ -588,6 +588,7 @@ function playLandingChime() {
 function clearWinner() {
   winner?.classList.remove("is-selected");
   winner = null;
+  if (window.parent !== window && location.search.includes('pick=1')) window.parent.postMessage({activity:'wheel-ticket',index:-1},'*');
   dial.classList.remove("has-winner");
   spinner.classList.remove("play-landing-shake");
   spinStatus.textContent = "";
@@ -629,6 +630,7 @@ function finishSpin(endAngle, { quiet = false } = {}) {
   // The pointer stays at twelve o'clock as the colored sections rotate below it.
   const index = Math.floor(normalizeAngle(-angle) / sectionAngle);
   winner = segments[index];
+  if (window.parent !== window && location.search.includes('pick=1')) window.parent.postMessage({activity:'wheel-ticket',index},'*');
   winner.classList.add("is-selected");
   dial.style.setProperty("--winner-angle", `${index * sectionAngle}rad`);
   dial.classList.add("has-winner");

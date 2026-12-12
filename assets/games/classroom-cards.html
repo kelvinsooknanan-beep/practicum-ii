@@ -3,92 +3,315 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Classroom Card Games</title>
+<title>Classroom activities</title>
 <style>
-:root{color-scheme:dark;--glow:#61f5dc;background:#090820;color:#fbfaff;font:16px/1.45 system-ui,sans-serif}
-*{box-sizing:border-box}body,h1,h2,p{margin:0}body{min-height:100vh;min-height:100dvh;display:grid;align-items:center;background:radial-gradient(ellipse at 21% 48%,#343181 0%,transparent 54%),radial-gradient(ellipse at 98% 0,#28144a,transparent 60%),linear-gradient(115deg,#0c102a,#100b21)}
-main{margin:auto;width:min(1080px,94%);padding:clamp(12px,3vh,36px) 0}
-header,.heading,.controls,.answers{display:flex;align-items:center;flex-wrap:wrap;gap:10px}header{justify-content:space-between;padding-bottom:14px;border-bottom:1px solid #a89df442}
-h1{font-size:clamp(1.45rem,3.8vw,2.65rem);line-height:1.1;letter-spacing:-.04em}
-.score{font-weight:700;color:var(--glow)}.track{height:4px;width:100%;background:#615b8a;border-radius:6px;overflow:hidden;margin-top:7px}.track i{display:block;transition:width .4s;width:0;background:var(--glow);height:100%}
-section{display:grid;grid-template-columns:minmax(0,47fr) minmax(0,53fr);align-items:center;gap:5%;margin-top:clamp(10px,3vh,32px)}
-.face{position:relative;display:grid;place-items:center;isolation:isolate;perspective:1300px}
-.face:before{content:'';position:absolute;width:79%;aspect-ratio:1;border-radius:50%;border:1px dashed #9f9ffc70;box-shadow:0 0 0 1.5em #9f9ffc0a;z-index:-1}
-img{display:block;max-width:96%;height:min(68vh,570px);min-height:230px;object-fit:contain;filter:drop-shadow(0 18px 17px #08042188);border-radius:10px}
-#label{font:700 .85rem/1.5 system-ui;letter-spacing:.095em;text-transform:uppercase;color:var(--glow);margin-bottom:12px}
-h2:focus{outline:none}h2{font-size:clamp(1.3rem,2.15vw,2rem);letter-spacing:-.025em;line-height:1.23;text-wrap:balance}
-button{font:inherit;cursor:pointer;font-weight:700;background:#28244b;border:1px solid #8a82c6;border-radius:12px;min-height:46px;padding:10px 18px;color:inherit;transition:transform .22s,background .22s}
-button:hover:enabled{transform:translateY(-2px);background:#55469a}
-button:focus-visible{outline:3px solid #ffc852;outline-offset:3px}
-button:disabled{cursor:default;color:#cac6db;border-color:#50476c}
-button.right,#draw{background:var(--glow);border-color:transparent;color:#08182b}
-button.wrong{background:#672844;color:#ffe0e6;border-color:#f98ea3}
-#draw:hover{background:#b6fff0}
-.answers{margin:18px 0 10px}.answers:empty{display:none}.answers button{flex:1 1 42%;white-space:normal}
-.feedback{color:#f3e1b8;font-weight:500;font-size:1.08rem;margin-block:12px}
-.controls{margin-top:18px}#listen{font-weight:500;background:transparent}
+:root{color-scheme:dark;--glow:#68f5e2;--navy:#09112b;background:#0a0c21;color:#fbfaff;font:16px/1.43 "Segoe UI",system-ui,sans-serif}
+:root[data-kind="scam"]{--glow:#ffc879}:root[data-kind="mystery"]{--glow:#cbb0ff}:root[data-kind="true-false"]{--glow:#fface0}
+*{box-sizing:border-box}body,h1,h2,p{margin:0}
 [hidden]{display:none!important}
-@media(max-width:630px) and (orientation:portrait){
- main{width:90%}header{padding-bottom:8px}.score{font-size:.86rem}section{grid-template-columns:1fr;gap:16px}img{height:min(41vh,385px);min-height:160px}.face:before{width:auto;height:85%}h2{font-size:1.15rem}#label{margin-bottom:5px}.feedback{font-size:1rem}.answers,.controls{margin-top:10px}button{font-size:.92rem;padding:8px 11px}.answers{gap:7px}
-}
-@media(max-height:510px) and (orientation:landscape){header{padding-bottom:6px}h1{font-size:1.2rem}h2{font-size:1rem}section{grid-template-columns:36fr 64fr;gap:3%}img{min-height:125px;height:66vh}.controls,.answers,.feedback{margin-top:6px;font-size:.9rem}button{min-height:36px;font-size:.88rem;padding:4px 8px}#label{margin-bottom:4px}}
+body{min-height:100vh;min-height:100dvh;display:grid;align-items:center;background:radial-gradient(ellipse at 18% 50%,#313080 0%,transparent 55%),radial-gradient(ellipse at 98% 0,#2b174e,transparent 60%),linear-gradient(115deg,#0a102a,#110b21)}
+main{margin:auto;width:min(1080px,93%);padding:clamp(12px,3vh,32px) 0}
+header,.controls,.answers,.wheel-title,.wheel-foot{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header,.wheel-title,.wheel-foot{justify-content:space-between}
+header{padding-bottom:clamp(8px,2vh,16px);border-bottom:1px solid #a89df449}
+h1{font-size:clamp(1.55rem,3.3vw,2.45rem);line-height:1.14;letter-spacing:-.04em}
+#tag,#label{font:750 .8rem/1.4 system-ui;letter-spacing:.105em;text-transform:uppercase;color:var(--glow)}
+#tag{font-size:.72rem;margin-bottom:4px}
+.score{font-weight:680;color:var(--glow);font-variant-numeric:tabular-nums}
+.track{height:5px;width:100%;background:#47456c;border-radius:6px;overflow:hidden;margin-top:7px}
+.track i{display:block;transition:width .35s;width:0;background:var(--glow);height:100%}
+section{display:grid;grid-template-columns:minmax(0,46fr) minmax(0,54fr);align-items:center;gap:5%;margin-top:clamp(12px,3vh,30px)}
+.face{display:grid;position:relative;place-items:center;isolation:isolate;perspective:1400px}
+.orbit{position:absolute;width:92%;aspect-ratio:1;border-radius:50%;border:1px dashed #9f9ffc85;box-shadow:0 0 0 1.3em #9f9ffc0a,0 0 0 2.6em #a494fd0a;z-index:-1}
+#picture,.ghost{display:block;max-width:97%;height:min(70vh,585px);min-height:210px;object-fit:contain;filter:drop-shadow(0 15px 15px #08042177);border-radius:10px}
 .ghost{position:absolute;pointer-events:none;z-index:2}
-html[data-motion="full"] .turn{animation:deal .62s cubic-bezier(.12,.72,.21,1) .31s backwards}
-@keyframes deal{from{transform:translateY(-8px) rotateY(-90deg)}72%{transform:rotateY(9deg)}to{transform:none}}
-html[data-motion="full"] .answers button{animation:choices .46s ease-out .34s backwards}
+#label{margin:2px 0 8px}
+h2{font-size:clamp(1.24rem,2vw,1.85rem);line-height:1.25;letter-spacing:-.023em;text-wrap:pretty}h2:focus{outline:none}
+button{display:inline-flex;align-items:center;justify-content:center;gap:9px;font:inherit;cursor:pointer;font-weight:680;background:#28284e;border:1px solid #837cbd;border-radius:13px;min-height:46px;padding:10px 18px;color:inherit;transition:transform .2s,background .2s}
+button:hover:enabled{transform:translateY(-2px);background:#4f4790}
+button:focus-visible,.read-check input:focus-visible+.toggle{outline:3px solid #ffc852;outline-offset:3px}
+button:disabled{cursor:default;color:#c6c6dc;border-color:#50476c}
+#draw,#take:enabled{background:var(--glow);border-color:transparent;color:var(--navy);box-shadow:0 5px 17px #0b0a2440}
+#draw:disabled{opacity:.68}
+#draw:hover:enabled,#take:hover:enabled{filter:brightness(1.09)}
+.answers{margin:15px 0 10px}.answers:empty,.feedback:empty{display:none}
+.answers button{flex:1 1 42%;white-space:normal}
+button.right{background:#175445;border-color:#74efd2;color:#ddfff3}button.wrong{background:#622a45;color:#ffe0e6;border-color:#f98ea3}
+.feedback{font-size:1.04rem;color:#f5eddd;font-weight:500;line-height:1.48;margin-top:10px}
+.controls{margin-top:17px}
+#listen{font-weight:650;background:#15142f;border-color:#6c679a}
+#listen[aria-pressed=true]{color:var(--glow);border-color:var(--glow)}
+#listen svg{width:20px;height:20px}
+#listen:hover{border-color:var(--glow)}
+.read-check{display:inline-flex;position:relative;gap:9px;align-items:center;color:#d6d6ed;font-size:.87rem;padding:12px 6px 7px 0;cursor:pointer}
+.read-check input{position:absolute;opacity:0;width:1px}
+.toggle{width:32px;height:18px;border-radius:13px;background:#595a7b;display:flex;align-items:center;padding-inline:3px}
+.toggle:before{content:"";width:12px;height:12px;border-radius:50%;background:#fff;transition:transform .24s}
+.read-check input:checked+.toggle{background:var(--glow)}
+.read-check input:checked+.toggle:before{transform:translateX(14px);background:#111632}
+#audio-note{font-size:.83rem;color:#ffd298}
+#tray{--d:clamp(49px,min(6.1vw,10.2vh),78px);position:relative;isolation:isolate;display:grid;place-items:center;padding:calc(.38 * var(--d)) 6px 9px;margin-bottom:clamp(12px,2.3vh,22px);border:1px solid #8d8ae05c;border-radius:21px;background:radial-gradient(ellipse at 48% 80%,#34467990,transparent 67%),linear-gradient(146deg,#201f48b8,#0e122df2);box-shadow:0 12px 24px #08071c2b,inset 0 0 0 5px #1c204230}
+#tray:before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;background-image:radial-gradient(#8e97f632 1px,transparent 1px);background-size:16px 16px;mask-image:linear-gradient(100deg,#000,transparent 36%,transparent 65%,#000)}
+.formula{display:flex;align-items:center;gap:calc(.21 * var(--d));justify-content:center}
+.seat{position:relative;width:calc(1.43 * var(--d));height:calc(1.34 * var(--d));display:grid;place-items:center;perspective:600px}
+.seat:before{content:"";position:absolute;width:108%;height:32%;bottom:-2%;border-radius:50%;background:#030313b3;filter:blur(6px)}
+.seat canvas{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:calc(var(--d) * 2.5);height:auto;pointer-events:none}
+.operator{font-size:calc(.46 * var(--d));font-weight:500;color:#c8c6ee}
+.total{width:var(--d);height:var(--d);display:grid;place-items:center;border:1px solid #6ff7e6;border-radius:23%;font-size:calc(.54 * var(--d));line-height:1;font-weight:800;color:var(--glow);background:#102e43;box-shadow:0 0 28px #58d8ec25}
+#sum{font-weight:650;color:#e2ebff;font-size:.9rem;margin:11px 0 0;text-align:center;min-height:21px}
+#spinbox{margin:auto;padding:0;width:min(900px,96vw);height:94vh;height:94dvh;max-width:100vw;max-height:100dvh;border-radius:20px;overflow:auto;border:1px solid #918ade;background:#121533;color:#fff}
+#spinbox::backdrop{background:#050523d9}.wheel-screen{display:flex;height:100%;flex-direction:column}
+.wheel-title,.wheel-foot,#available{padding:9px 16px}
+.wheel-title h2{font-size:1.2rem}
+.wheel-title button{min-height:36px;padding:5px 12px}
+#wheel-holder{flex:1;min-height:190px}#wheel-holder iframe{border:none;display:block;width:100%;height:100%}
+.wheel-foot p{flex:1 1 140px;font-weight:600;font-size:.95rem}
+#available button{margin:3px;font-size:.89rem;min-height:35px;padding:5px 8px}
+html[data-motion=full] .turn{animation:deal .53s cubic-bezier(.12,.72,.21,1) .23s backwards}
+@keyframes deal{from{transform:rotateY(-90deg)}70%{transform:rotateY(8deg)}to{transform:none}}
+html[data-motion=full] .answers button{animation:choices .38s ease-out .24s backwards}
 @keyframes choices{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:none}}
-html[data-motion="less"] *{transition:none}
+html[data-motion=less] *{transition:none!important}
+html[data-motion=less] button:hover{transform:none}
+@media(max-width:680px) and (orientation:portrait){
+ main{width:91%;padding:10px 0}section{grid-template-columns:minmax(0,1fr);gap:12px}
+ header{padding-bottom:9px;gap:6px}.score{font-size:.81rem}h1{font-size:1.3rem}#tag{font-size:.61rem}
+ #picture,.ghost{height:min(37vh,337px);min-height:120px}
+ html[data-kind=roll] :is(#picture,.ghost){height:min(31vh,305px)}
+ .orbit{width:auto;height:82%}
+ #tray{--d:clamp(40px,11vw,56px);padding-top:15px;padding-bottom:6px;border-radius:15px;margin-bottom:9px}
+ #sum{font-size:.79rem;margin-top:6px;min-height:16px}
+ #label{margin-bottom:4px;font-size:.71rem}h2{font-size:1.09rem}
+ .controls,.answers,.feedback{margin-top:9px;gap:8px}
+ .feedback{font-size:.93rem}.answers{margin-bottom:0}
+ button{min-height:40px;font-size:.9rem;padding:8px 12px}
+ .read-check{font-size:.82rem;padding-top:8px}
+ .wheel-title,.wheel-foot{padding:8px}.wheel-foot p{font-size:.82rem}
+}
+@media(max-height:540px) and (orientation:landscape){
+ main{width:95%;padding:6px 0}header{padding-bottom:6px}h1{font-size:1.15rem}#tag{display:none}.score{font-size:.8rem}
+ section{grid-template-columns:36fr 64fr;gap:3%;margin-top:8px}#picture,.ghost{height:67vh;min-height:130px}
+ #tray{--d:clamp(35px,min(7vw,10vh),49px);margin-bottom:7px;padding:9px 4px 4px}#sum{font-size:.73rem;min-height:15px;margin-top:4px}h2{font-size:1rem}
+ button{min-height:33px;padding:5px 10px;font-size:.88rem}.read-check{padding-block:4px;font-size:.8rem}
+ #label,.feedback,.answers,.controls{font-size:.85rem;margin:5px 0 0;gap:7px}.desk{position:relative}
+ .controls{display:inline-flex}.read-check{margin-left:8px}
+}
+@media(max-width:360px){header{align-items:end}.score{font-size:.7rem}h1{font-size:1.11rem}.track{margin-top:4px}}
+@media(forced-colors:active){.seat canvas{forced-color-adjust:none}.toggle{border:1px solid}}
+
+
 </style>
 </head>
 <body>
 <main>
-<header><h1 id="title"></h1><div><p class="score" id="score" role="status"></p><div class="track"><i id="progress"></i></div></div></header>
+<header>
+ <div><div id="tag"></div><h1 id="title"></h1></div>
+ <div class="board"><p class="score" id="score" role="status"></p><div class="track"><i id="progress"></i></div></div>
+</header>
 <section aria-labelledby="prompt">
-<div class="face"><img id="picture" alt=""></div>
-<div>
-<p id="label"></p><h2 id="prompt" tabindex="-1"></h2>
-<div class="answers" id="answers"></div>
-<p class="feedback" id="feedback" role="status"></p>
-<div class="controls"><button id="draw"></button><button id="listen" hidden>Listen</button></div>
-</div>
+ <div class="face"><div class="orbit"></div><img id="picture" alt=""></div>
+ <div class="desk">
+  <div id="tray" hidden>
+   <div class="formula" aria-hidden="true">
+    <div class="seat" id="dot-die"></div>
+    <span class="operator">+</span>
+    <div class="seat" id="num-die"></div>
+    <span class="operator">=</span><div class="total" id="total">?</div>
+   </div>
+   <div id="sum" role="status">Dots 1–6 &nbsp; + &nbsp; 0 or 6</div>
+  </div>
+  <p id="label"></p><h2 id="prompt" tabindex="-1"></h2>
+  <div class="answers" id="answers"></div>
+  <p class="feedback" id="feedback" role="status"></p>
+  <div class="controls">
+   <button id="draw" type="button"></button>
+   <button id="listen" type="button" aria-pressed="false">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3zM16 8q4 4 0 8m3-11q7 7 0 14"/></svg><span id="speak-label">Listen</span>
+   </button>
+  </div>
+  <label class="read-check"><input type="checkbox" id="auto"><span class="toggle" aria-hidden="true"></span> KelloBot auto-read</label>
+  <div role="status" id="audio-note"></div>
+ </div>
 </section>
 </main>
-<script src="card-sets.js?v=4"></script>
+<dialog id="spinbox" aria-labelledby="spin-head">
+ <div class="wheel-screen">
+  <div class="wheel-title"><h2 id="spin-head">Spin the wheel</h2><button type="button" id="leave">Close ×</button></div>
+  <div id="wheel-holder"></div>
+  <div class="wheel-foot"><p id="spin-result" role="status">The colour tells you which container to open.</p><button id="take" disabled>Draw a ticket</button></div>
+  <div id="available" hidden></div>
+ </div>
+</dialog>
+<script src="card-sets.js?v=8"></script>
 <script>
 'use strict';
-const choiceMotion=new URLSearchParams(location.search).get('motion');
-document.documentElement.dataset.motion=choiceMotion||(matchMedia('(prefers-reduced-motion:reduce)').matches?'less':'full');
-const key=new URLSearchParams(location.search).get('game');
+const params=new URLSearchParams(location.search);
+const root=document.documentElement;
+root.dataset.motion=params.get('motion')||(matchMedia('(prefers-reduced-motion:reduce)').matches?'less':'full');
+const moving=()=>root.dataset.motion==='full'&&typeof Element.prototype.animate==='function';
+const key=params.get('game');
 const id=Object.prototype.hasOwnProperty.call(cardSets,key)?key:'roll';
-const game=cardSets[id], get=id=>document.getElementById(id);
-const draw=get('draw'),listen=get('listen'),picture=get('picture'),label=get('label'),question=get('prompt'),answers=get('answers'),feedback=get('feedback');
-const deck=game.cards;
-let current,remaining=[],total=0,correct=0,waiting=false;
+root.dataset.kind=id;
+const game=cardSets[id],deck=game.cards,get=s=>document.getElementById(s);
+const draw=get('draw'),listen=get('listen'),auto=get('auto'),picture=get('picture'),label=get('label'),question=get('prompt'),answers=get('answers'),feedback=get('feedback');
+const wheel=get('spinbox'),take=get('take'),result=get('spin-result'),available=get('available');
+const colours=['Orange','Yellow-green','Pink','Green'];
+const action=id==='scam'?'Spin the wheel':game.draw;
+let correct=0,total=0,remaining=[],waiting=false,busy=false,containers=[],selected=-1,frame=null,current;
+const shuffled=items=>{
+ const order=items.slice();
+ for(let i=order.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]]}
+ return order;
+};
+get('tag').textContent='Lesson 0'+({roll:1,scam:2,mystery:3,'true-false':4})[id]+'  /  Digital Literacy';
 document.title=get('title').textContent=game.title;
-draw.textContent=game.draw;
-question.textContent=game.intro;
+question.textContent=id==='scam'?'Spin the wheel, then draw a ticket from the matching container. What kind of message is it? How would you respond?':game.intro;
+draw.textContent=action;
 label.textContent=deck.length+' '+({scam:'tickets',roll:'pictures'}[id]||'cards');
-picture.src=id==='true-false'?'cards/truth-13.png':deck[0].image;
-picture.alt=id==='true-false'?'True or False card back':'Example card from '+game.title;
+picture.src=id==='true-false'?'cards/truth-13.png':id==='roll'?'../print/picture-board/1.webp':deck[0].image;
+picture.alt=id==='true-false'?'True or False card back':id==='roll'?'Roll and Decide board with twelve numbered pictures':'Example from '+game.title;
 function score(){
  get('score').textContent=correct+' correct · '+total+' of '+deck.length;
  get('progress').style.width=(100*total/deck.length)+'%';
 }
 score();
-function stopReading(){if(window.speechSynthesis?.speaking||window.speechSynthesis?.pending)window.speechSynthesis.cancel();listen.textContent='Listen'}
+
+// One local voice channel for prompts, choices and feedback. Cancel stale callbacks on navigation.
+const reader=new Audio();
+let token=0,playlist=[id==='scam'?'pick':id+'-intro'];
+function stopReading(){
+ token++;reader.onended=reader.onerror=null;reader.pause();
+ listen.setAttribute('aria-pressed','false');get('speak-label').textContent='Listen';
+ get('audio-note').textContent='';
+}
+function readAloud(list=playlist){
+ stopReading();
+ if(busy||!list.length)return;
+ const stamp=token;
+ listen.setAttribute('aria-pressed','true');get('speak-label').textContent='Stop';
+ function fail(){
+  if(token!==stamp)return;
+  stopReading();get('audio-note').textContent='Audio paused. Tap Listen to try again.';
+ }
+ function next(i){
+  if(token!==stamp)return;
+  if(i===list.length){stopReading();return}
+  reader.onended=()=>next(i+1);reader.onerror=fail;
+  reader.src='../kellobot/'+list[i]+'.mp3';
+  const promise=reader.play();if(promise)promise.catch(fail);
+ }
+ next(0);
+}
+listen.onclick=()=>listen.getAttribute('aria-pressed')==='true'?stopReading():readAloud();
+auto.onchange=()=>auto.checked?readAloud():stopReading();
 window.addEventListener('pagehide',stopReading);
-if(window.speechSynthesis&&window.SpeechSynthesisUtterance){
- listen.hidden=false;
- listen.onclick=()=>{
-  if(listen.textContent==='Stop'){stopReading();return}
-  const speech=new SpeechSynthesisUtterance(question.textContent+'. '+feedback.textContent);
-  speech.lang='en';speech.rate=.93;
-  speech.onend=speech.onerror=()=>{listen.textContent='Listen'};
-  listen.textContent='Stop';window.speechSynthesis.speak(speech);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stopReading()});
+
+// The two printed nets, in order: front, back, top, bottom, left, right.
+const turns=[[0,0],[0,180],[90,0],[-90,0],[0,-90],[0,90]];
+const pips=[[],[4],[2,6],[2,4,6],[0,2,6,8],[0,2,4,6,8],[0,2,3,5,6,8]];
+const radians=Math.PI/180;
+function rot([x,y,z],pitch,yaw,roll=0){
+ const a=pitch*radians,b=yaw*radians,c=roll*radians;
+ const u=x*Math.cos(b)+z*Math.sin(b),v=z*Math.cos(b)-x*Math.sin(b);
+ const h=y*Math.cos(a)-v*Math.sin(a),d=y*Math.sin(a)+v*Math.cos(a);
+ return [u*Math.cos(c)-h*Math.sin(c),u*Math.sin(c)+h*Math.cos(c),d];
+}
+const bases=turns.map(([x,y])=>[[1,0,0],[0,1,0],[0,0,1]].map(axis=>rot(axis,x,y)));
+function makeDie(seat,values,numeral){
+ const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
+ canvas.width=canvas.height=480;seat.append(canvas);
+ const dir=numeral?-1:1;
+ let pose=[0,0];
+ // Draw the projected faces directly so the cubes also work without GPU compositing.
+ function paint([rx,ry],dx=0,dy=0,rz=0){
+  ctx.resetTransform();ctx.clearRect(0,0,480,480);
+  const project=axis=>rot(rot(axis,rx,ry),-14,-17*dir,rz);
+  const planes=bases.map((basis,i)=>({axes:basis.map(project),value:values[i],index:i}))
+   .filter(f=>f.axes[2][2]>.00001).sort((a,b)=>a.axes[2][2]-b.axes[2][2]);
+  for(const {axes:[u,v,n],value} of planes){
+   const x=240+192*dx+96*n[0],y=240+192*dy+96*n[1];
+   ctx.setTransform(1.92*u[0],1.92*u[1],1.92*v[0],1.92*v[1],x,y);
+   const outline=radius=>{
+    ctx.beginPath();
+    const r=radius,m=50;
+    ctx.moveTo(r-m,-m);ctx.arcTo(m,-m,m,m,r);ctx.arcTo(m,m,-m,m,r);
+    ctx.arcTo(-m,m,-m,-m,r);ctx.arcTo(-m,-m,m,-m,r);ctx.closePath();
+   };
+   ctx.fillStyle=numeral?'#c5d5de':'#acb4cb';outline(5);ctx.fill();
+   ctx.lineWidth=1.2;ctx.strokeStyle=ctx.fillStyle;ctx.stroke();
+   const grad=ctx.createLinearGradient(-34,-49,21,52);
+   grad.addColorStop(0,'#fff');
+   grad.addColorStop(1,numeral?(value?'#d0f9e7':'#ffe4e8'):'#e9edff');
+   outline(11);ctx.fillStyle=grad;ctx.fill();ctx.strokeStyle='#ffffff';ctx.stroke();
+   if(numeral){
+    ctx.font='bold 69px "Segoe UI",sans-serif';ctx.fillStyle=value?'#008156':'#ce2943';
+    ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(String(value),0,value?-2:1);
+    if(value)ctx.fillRect(-17,31,34,3.5);
+   }else{
+    for(const pt of pips[value]){
+     const x=26*(pt%3-1),y=26*(Math.floor(pt/3)-1);
+     ctx.beginPath();ctx.arc(x,y,8.5,0,Math.PI*2);ctx.fillStyle='#161b37';ctx.fill();
+    }
+   }
+   const shade=Math.max(0,.31*(1-n[2])+.09*n[1]);
+   outline(5);ctx.fillStyle='rgba(17,21,57,'+shade+')';ctx.fill();
+  }
+  seat.dataset.value=planes[planes.length-1].value;
+ }
+ paint(pose);
+ return function roll(value){
+  const target=shuffled(values.map((v,i)=>v===value?i:-1).filter(i=>i>=0))[0];
+  const [x,y]=turns[target],from=pose;
+  pose=[-x,-y];
+  if(!moving()){paint(pose);return Promise.resolve()}
+  const duration=numeral?1270:1090;
+  return new Promise(resolve=>{
+   const start=performance.now();
+   function tick(now){
+    const t=Math.max(0,Math.min(1,(now-start)/duration));
+    if(t===1){paint(pose);resolve();return}
+    const f=1-Math.pow(1-t,2.45);
+    const [a,b,peak]=t<.56?[0,.56,.39]:t<.83?[.56,.83,.139]:[.83,1,.04];
+    const s=(t-a)/(b-a),up=4*peak*s*(1-s);
+    const wobble=Math.sin(t*Math.PI*3)*(1-t)*dir;
+    paint([from[0]+(pose[0]+720*dir-from[0])*f,
+           from[1]+(pose[1]-360*dir-from[1])*f],-.17*wobble,-up,20*wobble);
+    requestAnimationFrame(tick);
+   }
+   requestAnimationFrame(tick);
+  });
  };
 }
+let rollDot,rollNumber;
+if(id==='roll'){
+ get('tray').hidden=false;
+ rollDot=makeDie(get('dot-die'),[2,5,1,6,3,4],false);
+ rollNumber=makeDie(get('num-die'),[6,0,0,6,0,6],true);
+}
+function nextRound(){
+ remaining=shuffled(deck.map((_,i)=>i));
+ if(id==='scam'){
+  // Each container gets one of each ticket type, in a new order each round.
+  containers=[];
+  for(const type of game.options){
+   const order=shuffled([0,1,2,3]);
+   remaining.filter(i=>deck[i].answer===type).forEach((index,n)=>containers[index]=order[n]);
+  }
+ }
+}
+function showCard(n){
+ if(moving()&&picture.complete&&picture.naturalWidth){
+  const ghost=picture.cloneNode(false);ghost.removeAttribute('id');ghost.className='ghost';ghost.alt='';picture.before(ghost);
+  const exit=ghost.animate([{transform:'rotateY(0deg)'},{transform:'translateY(-6px) rotateY(90deg)'}],{duration:285,easing:'ease-in',fill:'forwards'});
+  exit.onfinish=exit.oncancel=()=>ghost.remove();
+ }
+ picture.classList.remove('turn');void picture.offsetWidth;
+ picture.src=current.image;picture.alt=current.work||game.title+' · '+n;
+ picture.classList.add('turn');
+}
 function answer(choice){
- if(!waiting)return;
+ if(!waiting||busy)return;
  waiting=false;stopReading();
  const right=choice===current.answer;
  total++;correct+=Number(right);
@@ -97,37 +320,96 @@ function answer(choice){
   if(b.textContent===current.answer)b.className='right';
   else if(b.textContent===choice)b.className='wrong';
  }
- feedback.textContent=(right?'Correct. ':'Answer: '+current.answer+'. ')+current.response;
- if(!remaining.length)feedback.textContent+=' Round complete. You scored '+correct+' out of '+total+'.';
- score();
- draw.textContent=remaining.length?game.draw:'Start a new round';
- draw.hidden=false;
- draw.focus({preventScroll:true});
-}
-draw.onclick=()=>{
- if(waiting)return;
- stopReading();
- if(!remaining.length){remaining=deck.map((_,i)=>i);total=correct=0}
- waiting=true;
- const index=remaining.splice(Math.floor(Math.random()*remaining.length),1)[0],n=index+1;
- current=deck[index];
- label.textContent=id==='roll'?'Dice  '+((n-1)%6+1)+' + '+(n>6?6:0)+' · Picture '+n:id==='mystery'?current.work:(id==='scam'?'Ticket ':'Card ')+n;
- if(document.documentElement.dataset.motion==='full'&&picture.animate){
-  const ghost=picture.cloneNode(false);ghost.removeAttribute('id');ghost.className='ghost';ghost.alt='';
-  picture.before(ghost);
-  const exit=ghost.animate([{transform:'rotateY(0)'},{transform:'translateY(-8px) rotateY(90deg)'}],{duration:320,easing:'ease-in',fill:'forwards'});
-  exit.onfinish=()=>ghost.remove();
+ const explanation=(id==='mystery'?'':current.answer+'. ')+current.response;
+ feedback.textContent=(right?'Correct. ':'Take another look. ')+explanation;
+ playlist=[right?'correct':'incorrect',id+'-'+(deck.indexOf(current)+1)+'-explain'];
+ if(!remaining.length){
+  feedback.textContent+=' Round complete. You scored '+correct+' out of '+total+'.';
+  playlist.push('end','score-'+correct+'-'+total);
  }
- picture.src=current.image;picture.alt=(id==='mystery'?current.work:game.title+' · '+n);
- picture.classList.remove('turn');void picture.offsetWidth;picture.classList.add('turn');
+ score();
+ draw.textContent=remaining.length?action:'Start a new round';
+ draw.hidden=false;draw.disabled=false;
+ draw.focus({preventScroll:true});
+ if(auto.checked)readAloud();
+}
+async function deal(index){
+ if(busy||waiting||!remaining.includes(index))return;
+ busy=true;stopReading();listen.disabled=draw.disabled=auto.disabled=true;
+ if(total===deck.length){total=correct=0;score()}
+ remaining.splice(remaining.indexOf(index),1);
+ const n=index+1;current=deck[index];
+ const warm=new Image();warm.src=current.image;
+ answers.replaceChildren();feedback.textContent='';
+ if(id==='roll'){
+  const dots=index%6+1,num=n>6?6:0;
+  get('sum').textContent='Rolling both dice…';get('total').textContent='?';
+  label.textContent='Roll and Decide';question.textContent='Which picture will the dice choose?';
+  await Promise.all([rollDot(dots),rollNumber(num)]);
+  get('sum').textContent=dots+' + '+num+' = '+n;get('total').textContent=n;
+ }
+ showCard(n);
+ label.textContent=id==='roll'?'Picture '+n:id==='mystery'?current.work:id==='scam'?colours[containers[index]]+' container · Ticket '+n:'Card '+n;
  question.textContent=current.prompt;
- feedback.textContent='';score();draw.hidden=true;
- answers.replaceChildren(...game.options.map(choice=>{
-  const b=document.createElement('button');b.textContent=choice;
-  b.onclick=()=>answer(choice);return b;
- }));
+ for(const option of game.options){
+  const button=document.createElement('button');button.type='button';button.textContent=option;
+  button.onclick=()=>answer(option);answers.append(button);
+ }
+ playlist=[id+'-'+n,id+'-ask'];
+ if(id==='roll')playlist.unshift('rollsum-'+n);
+ if(id==='scam')playlist.unshift('color-'+containers[index]);
+ draw.hidden=true;waiting=true;busy=false;listen.disabled=auto.disabled=false;
  question.focus({preventScroll:true});
+ if(auto.checked)readAloud();
+}
+// The standalone classroom wheel only reports results when embedded here.
+function selectColour(i){
+ selected=i;take.disabled=true;available.replaceChildren();available.hidden=true;
+ if(i<0){result.textContent='Spinning…';return}
+ const count=remaining.filter(n=>containers[n]===i).length;
+ take.disabled=!count;
+ if(count){
+  result.textContent=colours[i]+' container · '+count+' ticket'+(count===1?'':'s')+' left';
+ }else{
+  result.textContent=colours[i]+' is empty. Spin again or choose a remaining container.';
+  for(const other of new Set(remaining.map(n=>containers[n]))){
+   const b=document.createElement('button');b.textContent=colours[other];b.onclick=()=>selectColour(other);
+   available.append(b);
+  }
+  available.hidden=false;
+ }
+}
+window.addEventListener('message',event=>{
+ if(!frame||!wheel.open||event.source!==frame.contentWindow||event.data?.activity!=='wheel-ticket')return;
+ const i=event.data.index;
+ if(Number.isInteger(i)&&i>=-1&&i<colours.length)selectColour(i);
+});
+function openWheel(){
+ selectColour(-1);result.textContent='Spin to choose a colour, then draw your ticket.';
+ frame=document.createElement('iframe');frame.title='Four-colour classroom wheel';
+ frame.src='colour-wheel.html?pick=1&v=8';get('wheel-holder').replaceChildren(frame);
+ wheel.showModal();
+}
+function closeWheel(){
+ if(frame)frame.remove();frame=null;
+ if(wheel.open)wheel.close();
+}
+get('leave').onclick=closeWheel;
+wheel.oncancel=event=>{event.preventDefault();closeWheel()};
+take.onclick=()=>{
+ if(take.disabled||!wheel.open)return;
+ const index=remaining.find(n=>containers[n]===selected);
+ if(index===undefined)return;
+ closeWheel();deal(index);
 };
+draw.onclick=()=>{
+ if(busy||waiting||wheel.open)return;
+ stopReading();
+ if(!remaining.length)nextRound();
+ if(id==='scam')openWheel();else deal(remaining[0]);
+};
+document.addEventListener('contextmenu',e=>e.preventDefault());
+
 </script>
 </body>
 </html>

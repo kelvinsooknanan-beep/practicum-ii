@@ -1,7 +1,7 @@
 window.cardSets = {
   "roll": {
     "title": "Roll and Decide",
-    "intro": "Roll the two dice, look at the picture and decide whether the behaviour is safe or unsafe.",
+    "intro": "Roll both dice. Add the dots to zero or six, then decide whether the action in the matching picture is safe or unsafe.",
     "draw": "Roll the dice",
     "options": [
       "Safe",
@@ -9,7 +9,7 @@ window.cardSets = {
     ],
     "cards": [
       {
-        "prompt": "A friend asks you for your password. You refuse.",
+        "prompt": "Someone asks for your password. You refuse.",
         "answer": "Safe",
         "response": "Keep your password secret, including with friends.",
         "image": "cards/roll-1.webp"
@@ -84,7 +84,7 @@ window.cardSets = {
   },
   "scam": {
     "title": "Spin the Scam",
-    "intro": "Draw one of the classroom tickets, name the type of message and explain what you would do.",
+    "intro": "Draw a ticket from the classroom set. Identify the type of message and explain what you would do.",
     "draw": "Draw a ticket",
     "options": [
       "Cyberbullying",
@@ -193,7 +193,7 @@ window.cardSets = {
   },
   "mystery": {
     "title": "Mystery Box",
-    "intro": "Pick a card from the Mystery Box. Read the scenario and decide what the person should do.",
+    "intro": "Pick a card from the Mystery Box. Decide what the person should do before using the work.",
     "draw": "Pick a card",
     "options": [
       "Ask permission",
@@ -293,7 +293,7 @@ window.cardSets = {
       {
         "prompt": "I should ask permission before posting someone's photo.",
         "answer": "True",
-        "response": "Asking permission is called consent. Everyone has a right to privacy.",
+        "response": "Ask first and wait for the person to agree. Everyone has a right to privacy.",
         "work": "Privacy",
         "image": "cards/truth-3.png"
       },
@@ -342,7 +342,7 @@ window.cardSets = {
       {
         "prompt": "I should never share the code sent to my phone.",
         "answer": "True",
-        "response": "The code is a second lock on my account (multi factor authentication).",
+        "response": "A sign-in code is a second lock on your account. Keep it private.",
         "work": "Online safety",
         "image": "cards/truth-10.png"
       },

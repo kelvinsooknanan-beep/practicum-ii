@@ -27,6 +27,7 @@ function setLabels(){
  root.style.setProperty('--reading-size',(1.16*(1+textStep*.10)).toFixed(3)+'rem');
 }
 function openSettings(){
+ silenceKello();
  showMenu(false);
  setLabels();
  settings.showModal();gear.setAttribute('aria-expanded','true');cycle();
@@ -49,6 +50,7 @@ function preservePlace(update){
  updateScroll();requestMeasure();
 }
 function applyAppearance(asReader){
+ silenceKello();
  const changedLayout=readingMode!==asReader;
  localExit?.();leaving?.();
  if(running){running.cancel();running=null}
@@ -70,6 +72,7 @@ function applyAppearance(asReader){
  revealOnScroll(activePage);
 }
 function setupAppearance(){
+ setupReading();
  gear.onclick=openSettings;
  el('pref-close').onclick=()=>settings.close();
  settings.addEventListener('click',e=>{if(e.target===settings)settings.close()});
@@ -132,7 +135,7 @@ function depart(old,sign){
  const offset=document.createElement('div');
  offset.style.cssText='position:absolute;width:100%;top:'+startTop+'px';
  curtain.append(offset);offset.append(old);
- const timing={duration:1680,easing:curve,fill:'both'};
+ const timing={duration:840,easing:curve,fill:'both'};
  const wipe=curtain.animate([{transform:'translateX(0)'},{transform:'translateX('+(-sign*105)+'%)'}],timing);
  const slideBack=offset.animate([{transform:'none',opacity:1},{transform:'translateX('+(sign*65)+'%)',opacity:.55}],timing);
  edge.style.left=sign>0?'100%':'0%';
@@ -146,7 +149,7 @@ function depart(old,sign){
 }
 function arrive(page,sign){
  if(reducedMotion.matches||!page.animate)return;
- return page.animate([{transform:'translate3d('+(sign*37)+'vw,0,0)'},{transform:'translate3d(0,0,0)'}],{duration:1680,easing:curve});
+ return page.animate([{transform:'translate3d('+(sign*37)+'vw,0,0)'},{transform:'translate3d(0,0,0)'}],{duration:840,easing:curve});
 }
 // Use a visual copy only for the outgoing lesson. Remove all interactive content
 // and video sources so no media is loaded twice or played in the background.
@@ -200,7 +203,7 @@ function illuminate(){
   const gap=Math.min(62,it.height*.22);
   if(it.on||it.top>bottom-gap||it.top+it.height<top+gap)continue;
   const n=it.node;it.on=true;
-  const wait=(firstReveal&&leaving?685:0)+Math.min(i++,4)*64;
+  const wait=(firstReveal&&leaving?340:0)+Math.min(i++,4)*64;
   n.style.setProperty('--wait',wait+'ms');
   n.style.setProperty('--travel',(direction*58)+'px');
   n.style.setProperty('--tilt',(-direction*22)+'deg');
@@ -234,6 +237,7 @@ let activePage;
 let navigationRequest;
 let photoIndex = 0;
 
+const lessonSpeech=["ClassQuest helped me give individual students a turn to answer or play. I used it to track participation across all four lessons.", "Roll both dice, decide whether the action in the picture is safe, then use the same reasoning to help a friend in CyberTown.", "Spin the wheel, pick a ticket from the matching container and explain your response. Then look for warning signs in Hallway Dash.", "Choose a card from the Mystery Box and decide how to respect the creator’s work. Then follow the clues in Credit Detective.", "Correct false statements about your digital rights. In Knock Knock, listen to each visitor before choosing your reply."];
 const lessons = [
   {name:'Safe Online Behaviour', description:'Use pictured situations to explain safe choices before applying the same reasoning in CyberTown.'},
   {name:'Online Dangers', description:'Examine messages for signs of cyberbullying, phishing or scams, then choose a safe response.'},
@@ -312,10 +316,11 @@ function lessonPlan(d){
   <p class="eyebrow">Grade 7A · 70 minutes · ${d.pages} pages</p>
   <h4>Lesson ${d.lesson} plan</h4>
   <p>${summary[d.lesson-1]}</p>
+   ${d.lesson===3?'<p class="note-box">The plan calls this activity “Mystery Bag”. I used a box for the finished set of cards.</p>':''}
   <div class="actions">
    <button type="button" class="button primary" data-doc="${docs.indexOf(d)}" aria-haspopup="dialog">Preview plan <span class="out-arrow" aria-hidden="true"></span></button>
    <a class="button" href="${d.path}/${d.original}" download="${escapeHTML(d.download)}">Download Word</a>
-   <a class="text-link" href="${d.path}/preview.pdf" download="Lesson-${d.lesson}-plan.pdf">PDF ↓</a>
+   <a class="text-link" href="${d.path}/preview.pdf" download="Lesson-${d.lesson}-plan.pdf">PDF ↓</a>${kbutton("plan-"+d.lesson,"the plan summary")}
   </div>
  </div></article>`;
 }
@@ -356,13 +361,58 @@ function addEmblems(){
  }
 }
 
+// A single track moves between the resources available for each lesson.
+const artwork={
+ games:'<path d="M9 5h6c4 0 5 3 6 8l.5 3c.5 3-2 4-4 2l-2.6-3H9l-2.5 3c-2 2-4.5 1-4-2L3 13c1-5 2-8 6-8Z"/><path d="M6.5 10.5h4m-2-2v4"/><circle cx="15" cy="11.5" r=".65"/><circle cx="17.5" cy="9" r=".65"/>',
+ film:'<rect x="2" y="4" width="20" height="16" rx="4"/><path fill="currentColor" stroke-width="1.2" d="m10 8.6 5.6 3.4-5.6 3.4Z"/>',
+ slides:'<path d="M2 3h20M4 3v13h16V3M12 16v5m-4 0h8"/><path d="m7 12 3-3 3 2 4-4"/>',
+ handouts:'<path d="M7 16V4a2 2 0 0 1 2-2h7l5 5v9a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2ZM3 7v13a2 2 0 0 0 2 2h11M15 2v6h6M11 11h6m-6 3h4"/>',
+ plan:'<rect x="4" y="4" width="16" height="18" rx="3"/><rect x="8" y="2" width="8" height="4" rx="1.4" fill="var(--paper-colour,#141934)"/><path d="m8 13 2.6 2.6L16 10"/>'
+};
+function resourceRail(n,keys,name){
+ const links=keys.map((k,i)=>'<a href="#'+k+'-'+n+'" aria-controls="'+k+'-'+n+'" data-slot="'+i+'"><span class="rail-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">'+artwork[k]+'</svg></span><span>'+types[k]+'</span></a>');
+ return '<nav class="resource-jump" aria-label="'+name+' resources" style="--items:'+keys.length+'"><span class="rail-light" aria-hidden="true"><i></i></span>'+links.join('')+'</nav>';
+}
+function kbutton(key,subject){
+ return '<button type="button" class="kello-listen" aria-label="Listen to '+subject+' with KelloBot" data-narration="'+key+'" aria-pressed="false"><span class="levels" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span>Listen</span></button>';
+}
+const kelReader=new Audio();let kelActive=null;
+function silenceKello(){
+ kelReader.onended=kelReader.onerror=null;
+ kelReader.pause();
+ if(kelActive){kelActive.setAttribute('aria-pressed','false');kelActive.lastElementChild.textContent='Listen'}
+ kelActive=null;
+}
+function playKello(btn){
+ const same=kelActive===btn;
+ silenceKello();if(same)return;
+ pauseVideos(main);stopExternal();
+ kelActive=btn;
+ btn.setAttribute('aria-pressed','true');btn.lastElementChild.textContent='Stop';
+ const fail=()=>{if(kelActive===btn){silenceKello();btn.lastElementChild.textContent='Retry'}};
+ kelReader.src='assets/kellobot/'+btn.dataset.narration+'.mp3';
+ kelReader.onended=silenceKello;kelReader.onerror=fail;
+ kelReader.play().catch(fail);
+}
+function setupReading(){
+ for(const id of ['plan-of-approach','classroom-setup','construction','construction-timeline']){
+  const section=el(id);
+  $('h2',section).insertAdjacentHTML('afterend',kbutton(id,$('h2',section).textContent));
+ }
+ document.addEventListener('click',e=>{const btn=e.target.closest('[data-narration]');if(btn)playKello(btn)});
+ document.addEventListener('play',e=>{if(e.target.tagName==='VIDEO')silenceKello()},true);
+ window.addEventListener('pagehide',silenceKello);
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)silenceKello()});
+}
+
+
 function renderMaterials(){
  el('lesson-resources').innerHTML=[1,2,3,4,0].map(n=>{
   const l=lessons[n-1]||{name:'ClassQuest',description:'The participation tracker organised speaking and playing turns across all four lessons.'};
   const list=byLesson(docs,n),videos=byLesson(catalog.videos,n);
   const extras=videos.filter(v=>v.supporting),film=videos.filter(v=>!v.supporting);
   const tabs={
-    games:grid(byLesson(games,n),gameCard,'game-grid'),
+    games:grid(byLesson(games,n).sort((a,b)=>Number(!!sets[b.id])-Number(!!sets[a.id])),gameCard,'game-grid'),
     film:grid(film,mediaPlayer,'films')+(extras.length?`<details class="clip-list"><summary>Construction footage · ${extras.length} clips</summary>${grid(extras,mediaPlayer,'clips')}</details>`:''),
     slides:grid(list.filter(d=>d.type==='PowerPoint'),fileCard,'slides'),
     handouts:grid(list.filter(d=>d.type!=='PowerPoint'&&d.type!=='Lesson plan'),fileCard,'printables'),
@@ -370,8 +420,8 @@ function renderMaterials(){
   };
   const keys=Object.keys(types).slice(0,n?5:2);
   return `<article class="resource-lesson l${n}" id="${n?'lesson-'+n:'classquest'}" data-lesson="${n}" ${n===1?'':'hidden'}>
-     <header class="resource-head"><h3>${l.name}</h3><p>${l.description}</p></header>
-     <nav class="resource-jump" aria-label="${l.name} resources">${keys.map(k=>`<a href="#${k}-${n}">${types[k]}</a>`).join('')}</nav>
+     <header class="resource-head"><h3>${l.name}</h3>${kbutton("lesson-"+n,l.name)}<p>${lessonSpeech[n]}</p></header>
+     ${resourceRail(n,keys,l.name)}
      ${keys.map(k=>`<section class="resource-block" id="${k}-${n}" aria-label="${types[k]}" ${k==='games'?'':'hidden'}>${tabs[k]}</section>`).join('')}
    </article>`;
  }).join('');
@@ -395,13 +445,14 @@ function selectLesson(lesson,tab,animate){
  box.dataset.selected=lesson.dataset.lesson;
  for(const link of $$('.lesson-jump a,.resource-jump a',box)){
    const active=link.hash==='#'+lesson.id||link.hash==='#'+target.id;
+   if(active&&link.dataset.slot!==undefined)link.closest('nav').style.setProperty('--slot',link.dataset.slot);
    if(active)link.setAttribute('aria-current','true');else link.removeAttribute('aria-current');
  }
  requestMeasure();
  if(animate&&before!==target)softFade(target);
  loadPosters(target);
 }
-const lineup=['credit-detective','hallway-dash','true-false-web','cybertown','knock-knock-game','classquest-game','colour-wheel','roll-web','mystery-web','scam-web','safe-unsafe'].map(gameById);
+const lineup=['credit-detective','hallway-dash','true-false-web','cybertown','knock-knock-game','classquest-game','colour-wheel','roll-web','mystery-web','scam-web'].map(gameById).filter(Boolean);
 let position=0,timer,rotate=!reducedMotion.matches,visible=false,hold=false;
 const toggle=$('[data-rotate]');
 function cycle(){
@@ -461,11 +512,13 @@ function makeShelf(){
 }
 let documentRecord,pageNo,opener;
 function openPlayer(record,game,source){
+ silenceKello();
  if(player.open)return;
  pauseVideos(main);stopExternal();
  opener=source;
  $('#player-title').textContent=record.title;
- $('.pop',stage).href=game?record.src:record.path+'/preview.pdf';
+ const gameURL=game?record.src+(record.src.includes('?')?'&':'?')+'v=8'+(sets[record.id]?'&motion='+document.documentElement.dataset.motion:''):'';
+ $('.pop',stage).href=game?gameURL:record.path+'/preview.pdf';
  $('.pop',stage).innerHTML=(game?'New tab':'PDF')+' <span class="out-arrow" aria-hidden="true"></span>';
  content.replaceChildren();
  stage.classList.toggle('reading',!game);
@@ -480,7 +533,7 @@ function openPlayer(record,game,source){
   frame.addEventListener('load',()=>{
     if(player.open&&frame.isConnected)frame.focus({preventScroll:true});
   },{once:true});
-  frame.src=record.src+(sets[record.id]?'&v=5&motion='+document.documentElement.dataset.motion:'');
+  frame.src=gameURL;
   content.append(frame);
  }else{
   content.innerHTML=`<div class="preview-image"><img alt=""></div>
@@ -615,7 +668,7 @@ function circuit(){
   [28,299,'M600 342 H242 L199 299 H28'],
   [405,311,'M461 275 L425 311 H405']
  ];
- const paths=traces.map(([x,y,d],i)=>`<g class="wire w${i%3}" style="--lag:-${(i*3.54).toFixed(2)}s;--rate:${5.6+i%4*.96}s"><path d="${d}"/><path d="${d}" class="pulse" pathLength="100"/><circle cx="${x}" cy="${y}" r="5"/><circle cx="${x}" cy="${y}" r="2.2" class="diode"/></g>`).join('');
+ const paths=traces.map(([x,y,d],i)=>`<g class="wire w${i%3}" style="--lag:-${(i*1.77).toFixed(2)}s;--rate:${2.8+i%4*.48}s"><path d="${d}"/><path d="${d}" class="pulse" pathLength="100"/><circle cx="${x}" cy="${y}" r="5"/><circle cx="${x}" cy="${y}" r="2.2" class="diode"/></g>`).join('');
  return `<svg class="circuit" aria-hidden="true" viewBox="0 0 600 360" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round">${paths}</svg>`;
 }
 function addReflections(){
@@ -668,7 +721,7 @@ function decorate(){
     for(const part of node.nodeValue.split(/(\s+)/)){
       if(!part.trim()){f.append(part);continue}
       const w=document.createElement('span');w.className='word';w.textContent=part;
-      w.style.setProperty('--delay',Math.min(i++,15)*(h.closest('.hero,.page-head')?120:65)+'ms');f.append(w);
+      w.style.setProperty('--delay',Math.min(i++,15)*65+'ms');f.append(w);
     }
     node.replaceWith(f);
    }
@@ -702,6 +755,7 @@ function showMenu(open){
 menu.onclick=()=>showMenu(menu.getAttribute('aria-expanded')!=='true');
 let running;
 function showPage(){
+ silenceKello();
  if(settings.open)settings.close();
  localExit?.();leaving?.();
  const id=location.hash==='#full-report'?'chapter-5':location.hash.slice(1)||'home';
@@ -747,7 +801,7 @@ function showPage(){
  const dest=toTop?title:target;
  if(location.hash){dest.tabIndex=-1;dest.focus({preventScroll:true})}
  const top=toTop?0:Math.max(0,scrollY+target.getBoundingClientRect().top-mainHeader.offsetHeight-18);
- window.scrollTo({top,behavior:!changed&&motion&&requested?'smooth':'instant'});
+ window.scrollTo({top,behavior:!changed&&motion&&requested&&!lesson?'smooth':'instant'});
  if(changed&&!motion&&previous){running=softFade(view)}
  if(changed&&motion){
    running=arrive(view,sign);
@@ -784,8 +838,11 @@ document.addEventListener('click',event=>{
  if(a&&!event.ctrlKey&&!event.metaKey&&!event.altKey&&!event.shiftKey){
   event.preventDefault();
   let id=a.hash.slice(1);
-  // Let readers compare plans by moving directly between lessons.
-  if(a.closest('.lesson-jump')&&/^lesson-[1-4]$/.test(id)&&$('.resource-lesson:not([hidden]) .resource-block:not([hidden])',box)?.id.startsWith('plan-'))id='plan-'+id.slice(-1);
+  // Keep the selected resource when moving between lessons.
+  if(a.closest('.lesson-jump')&&/^lesson-[1-4]$/.test(id)){
+   const key=$('.resource-lesson:not([hidden]) .resource-block:not([hidden])',box)?.id.split('-')[0];
+   if(key&&key!=='games'&&el(key+'-'+id.slice(-1)))id=key+'-'+id.slice(-1);
+  }
   if(id==='main'){main.focus();return}
   navigationRequest=id;
   if(location.hash!=='#'+id){

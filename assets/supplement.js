@@ -38,7 +38,7 @@ window.portfolioSupplement = {
       "lesson": 1,
       "id": "roll-web",
       "title": "Roll and Decide",
-      "desc": "Roll the two dice, study one of the 12 pictures and make a safe or unsafe decision.",
+      "desc": "Roll the dot die and the 0 or 6 die. Add the two values to find the picture, then decide whether the action is safe.",
       "src": "assets/games/classroom-cards.html?game=roll",
       "edition": "Playable adaptation of the classroom activity"
     },
@@ -46,7 +46,7 @@ window.portfolioSupplement = {
       "lesson": 2,
       "id": "scam-web",
       "title": "Spin the Scam",
-      "desc": "Draw a classroom ticket and identify the kind of message it contains.",
+      "desc": "Spin the wheel and open the matching container. Listen to a ticket, identify the message and explain how to respond.",
       "src": "assets/games/classroom-cards.html?game=scam",
       "edition": "Playable adaptation of the classroom activity"
     },
@@ -62,7 +62,7 @@ window.portfolioSupplement = {
       "lesson": 4,
       "id": "true-false-web",
       "title": "True or False",
-      "desc": "Turn over a statement and explain which digital right it protects.",
+      "desc": "Listen to a statement, decide if it is true or false and explain the right or responsibility behind it.",
       "src": "assets/games/classroom-cards.html?game=true-false",
       "edition": "Playable adaptation of the classroom activity"
     }

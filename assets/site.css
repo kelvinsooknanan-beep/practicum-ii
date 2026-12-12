@@ -427,29 +427,29 @@ dialog::backdrop{background:rgba(3,4,17,.9);backdrop-filter:blur(9px)}
 @keyframes pushCards{from{transform:translateX(-50%) rotate(-3deg) scale(.77);opacity:.5}}
 @keyframes cascade{from{opacity:0;transform:translateX(55px)}}
 @keyframes menuIn{from{transform:translateY(-10%);opacity:.1}}
-html[data-motion=full] :is(.aurora){animation:flow 13.2s ease-in-out infinite alternate}
-html[data-motion=full] :is(.discharge){animation:fault 7.2s linear infinite}
-html[data-motion=full] :is(.bus i){animation:energize 7.8s linear infinite}
-html[data-motion=full] :is(.bus i:nth-child(2)){animation-delay:-4.5s;animation-duration:9.2s}
-html[data-motion=full] :is(.bus i:nth-child(3)){animation-delay:-2.9s;animation-duration:11.2s}
-html[data-motion=full] :is(.badge){animation:hoverBadge 7.6s ease-in-out infinite}
+html[data-motion=full] :is(.aurora){animation:flow 6.6s ease-in-out infinite alternate}
+html[data-motion=full] :is(.discharge){animation:fault 3.6s linear infinite}
+html[data-motion=full] :is(.bus i){animation:energize 3.9s linear infinite}
+html[data-motion=full] :is(.bus i:nth-child(2)){animation-delay:-2.25s;animation-duration:4.6s}
+html[data-motion=full] :is(.bus i:nth-child(3)){animation-delay:-1.45s;animation-duration:5.6s}
+html[data-motion=full] :is(.badge){animation:hoverBadge 3.8s ease-in-out infinite}
 html[data-motion=full] :is(.badge-1){animation-delay:-1.65s}html[data-motion=full] :is(.badge-2){animation-delay:-2.9s}
-html[data-motion=full] :is(.dial i){animation:rotateDial 24s linear infinite}
-html[data-motion=full] :is(.dial i:nth-child(2)){animation-direction:reverse;animation-duration:50s}
-html[data-motion=full] :is(.dial i:nth-child(3)){animation-duration:10.8s}
-html[data-motion=full] :is(.dial i:nth-child(4)){animation-direction:reverse;animation-duration:17.6s}
-html[data-motion=full] .portrait-frame:after{animation:sweepPhoto 14.8s ease-in-out .75s infinite}
+html[data-motion=full] :is(.dial i){animation:rotateDial 12s linear infinite}
+html[data-motion=full] :is(.dial i:nth-child(2)){animation-direction:reverse;animation-duration:25s}
+html[data-motion=full] :is(.dial i:nth-child(3)){animation-duration:5.4s}
+html[data-motion=full] :is(.dial i:nth-child(4)){animation-direction:reverse;animation-duration:8.8s}
+html[data-motion=full] .portrait-frame:after{animation:sweepPhoto 7.4s ease-in-out .75s infinite}
 html[data-motion=full] :is(.rising .word){animation:typeIn .85s cubic-bezier(.17,.74,.21,1) calc(var(--wait,0ms) + var(--delay,0ms)) backwards;transform-origin:50% 90%}
-html[data-motion=full] :is(.hero .rising b .word){animation-name:typeIn,titleLight;animation-duration:1.84s,10.2s;animation-delay:calc(var(--delay) + var(--wait)),1.4s;animation-iteration-count:1,infinite;animation-timing-function:var(--ease),ease-in-out;animation-fill-mode:backwards,none}
+html[data-motion=full] :is(.hero .rising b .word){animation-name:typeIn,titleLight;animation-duration:.92s,5.1s;animation-delay:calc(var(--delay) + var(--wait)),1.4s;animation-iteration-count:1,infinite;animation-timing-function:var(--ease),ease-in-out;animation-fill-mode:backwards,none}
 html[data-motion=full] :is(.hero .rising b~b .word){animation-delay:calc(var(--delay) + var(--wait)),2.2s}
 html[data-motion=full] :is(.story.rising span){display:inline-block;animation:lineIn .65s var(--ease) calc(var(--offset,0ms) + var(--wait,0ms)) backwards}
 html[data-motion=full] :is(.rising:is(.chapter-card,.map-link,.kit-photo,.lesson-card,.tile,.media-card,.feature)){animation:dealIn 1s var(--ease) var(--wait,0ms) backwards}
 html[data-motion=full] :is(.rising:is(.actions,.resource-jump,.lesson-jump,.covers,.pager,.table-scroll,li,.topic>h3)){animation:riseIn .84s var(--ease) var(--wait,0ms) backwards}
 html[data-motion=full] :is(.sidebar .rising){animation:cascade .7s var(--ease) var(--wait,0ms) backwards}
 html[data-motion=full] :is(.rising.eyebrow){animation:bannerIn .76s var(--ease) var(--wait,0ms) backwards}
-html[data-motion=full] :is(.rising.exhibition-portrait){animation:portraitIn 2.52s var(--ease) var(--wait,0ms) backwards}
+html[data-motion=full] :is(.rising.exhibition-portrait){animation:portraitIn 1.26s var(--ease) var(--wait,0ms) backwards}
 html[data-motion=full] :is(.rising.exhibition-portrait figcaption){animation:bannerIn .78s var(--ease) calc(var(--wait,0ms) + .55s) backwards}
-html[data-motion=full] :is(.chip.rising){animation:chipReveal 2.08s var(--ease) var(--wait,0ms) backwards}
+html[data-motion=full] :is(.chip.rising){animation:chipReveal 1.04s var(--ease) var(--wait,0ms) backwards}
 html[data-motion=full] :is(.rising.game-tile .stack img,.feature-slide:not(.retired) .stack img){animation:pushCards .82s var(--ease) .36s backwards}
 html[data-motion=full] :is(dialog[open],.clip-list[open] .tiles){animation:openWindow .49s var(--ease)}
 html[data-motion=full] :is(.nav-open .nav){animation:menuIn .38s var(--ease)}
@@ -509,25 +509,20 @@ html[data-motion=less] .pulse,html[data-motion=less] .diode{opacity:.45}
 .page-head h1{color:var(--main-a)}
 :where(main) :is(.topic>h2,.section-head h2,.lesson-overview h2){color:var(--sub-a)}
 html[data-motion=full] :is(.nav a[aria-current],.chip span,.page-head .eyebrow,.hero h1 .subtitle){animation:headingColour 12s ease-in-out infinite}
-html[data-motion=full] .page-head .eyebrow.rising{animation:bannerIn 1.52s var(--ease) var(--wait,0ms) backwards,headingColour 12s ease-in-out infinite}
+html[data-motion=full] .page-head .eyebrow.rising{animation:bannerIn .76s var(--ease) var(--wait,0ms) backwards,headingColour 12s ease-in-out infinite}
 html[data-motion=full] :is(.topic>h2,.section-head h2,.lesson-overview h2,.resource-head h3,.lesson-card h3,.feature-copy h3,.chapter-card h3,.map-link strong,.plan-text h4){animation:subColour 10s ease-in-out infinite}
 html[data-motion=full] :is(.resource-head h3,.feature-copy h3,.map-link strong,.lesson-card h3){--sub-a:#f6f6ff;--sub-b:var(--tone,var(--main-b))}
 html[data-motion=full] .topic>h3.rising{animation:riseIn .84s var(--ease) var(--wait,0ms) backwards,subColour 10s ease-in-out infinite}
-html[data-motion=full] :is(.hero,.page-head) h1.rising .word{animation-duration:1.7s}
-html[data-motion=full] :is(.hero,.page-head) .story.rising span{animation-duration:1.24s}
-html[data-motion=full] :is(.hero,.page-head) .actions.rising{animation-duration:1.56s}
-html[data-motion=full] .hero .eyebrow.rising{animation-duration:1.52s}
 @supports ((background-clip:text) or (-webkit-background-clip:text)){
  .page-head h1 .word{background:linear-gradient(108deg,var(--main-a) 5%,#fff 23%,var(--main-b) 40%,var(--main-a) 64%,#fff 84%,var(--main-b));background-size:315% 100%;color:transparent;background-clip:text;-webkit-background-clip:text;padding:.08em .055em .17em;margin:-.08em -.055em -.17em}
- html[data-motion=full] .page-head h1.rising .word{animation:typeIn 1.7s var(--ease) calc(var(--wait,0ms) + var(--delay,0ms)) backwards,headlineColour 10s ease-in-out var(--delay,0ms) infinite}
- html[data-motion=full] .hero h1.rising b .word{animation-duration:1.84s,10.2s}
+ html[data-motion=full] .page-head h1.rising .word{animation:typeIn .85s cubic-bezier(.17,.74,.21,1) calc(var(--wait,0ms) + var(--delay,0ms)) backwards,headlineColour 10s ease-in-out var(--delay,0ms) infinite}
 }
 .hero h1 .subtitle{color:#d6e1ff}
 html[data-motion=full] .hero .subtitle{--main-a:#e6e6ff;--main-b:#acdcff}
 .hero .exhibition-portrait figcaption{position:absolute;left:3px;right:3px;bottom:3px;text-align:center;padding:clamp(36px,4vw,60px) 8px 21px;border:0;box-shadow:none;border-radius:0 0 17px 63px;background:linear-gradient(0deg,#090b24 0%,#0b102bec 42%,#0d12368a 68%,transparent);backdrop-filter:none;pointer-events:none}
 .hero .exhibition-portrait figcaption strong{font-size:clamp(1.12rem,1.6vw,1.39rem);line-height:1.25;letter-spacing:-.02em}
 .hero .exhibition-portrait figcaption span{font-weight:500;font-size:clamp(.68rem,.9vw,.8rem);line-height:1.4;margin:5px 4px 0;color:#cae3fc}
-html[data-motion=full] .hero .rising.exhibition-portrait figcaption{animation:captionIn 1.25s ease-out calc(var(--wait,0ms) + .58s) backwards}
+html[data-motion=full] .hero .rising.exhibition-portrait figcaption{animation:captionIn .78s ease-out calc(var(--wait,0ms) + .55s) backwards}
 @keyframes captionIn{from{opacity:0}to{opacity:1}}
 .map-link,.chapter-card{position:relative;isolation:isolate}
 .chapter-grid .chapter-card{--tone:var(--main-a);border-top:2px solid var(--main-a);background:radial-gradient(ellipse at 95% 0%,rgba(var(--aura),.27),transparent 73%),#13152f}
@@ -537,7 +532,7 @@ html[data-motion=full] .hero .rising.exhibition-portrait figcaption{animation:ca
 .emblem{width:43px;height:43px;display:grid;place-items:center;color:var(--tone);background:linear-gradient(125deg,#2d285e,#121332);border:1.4px solid currentColor;box-shadow:0 6px 12px #02071888,0 0 17px rgba(var(--aura),.25);border-radius:13px;flex-shrink:0;transform:rotate(calc(var(--sign)*7deg))}
 .emblem svg{width:61%;height:61%}
 @keyframes floatEmblem{0%,100%{transform:translateY(-5px) rotate(calc(var(--sign)*-10deg))}50%{transform:translateY(6px) rotate(calc(var(--sign)*10deg))}}
-html[data-motion=full] .emblem{animation:floatEmblem 6s ease-in-out var(--phase) infinite}
+html[data-motion=full] .emblem{animation:floatEmblem 3.8s ease-in-out var(--phase) infinite}
 .emblem svg{transition:transform .3s var(--ease)}
 html[data-motion=full] :is(.chapter-card,.map-link):is(:hover,:focus-visible) .emblem svg{transform:scale(1.18)}
 /* A compact appearance menu stays accessible even at phone widths. */
@@ -717,3 +712,81 @@ html[data-appearance=read] :is(.hero,.page-head)::before{display:none}
 html[data-appearance=read]::-webkit-scrollbar-thumb{background:#49756f padding-box}
 html[data-appearance=read]::-webkit-scrollbar-thumb:hover{background:#114f48 padding-box}
 @media(max-width:1090px){html[data-appearance=read] .nav{max-height:calc(100dvh - var(--header-height,116px))}}
+
+/* Resource selector. The light moves a whole tab width each time. */
+#materials{--tint:color-mix(in srgb,var(--tone) 22%,#151936);--ray:color-mix(in srgb,var(--tone) 30%,transparent)}
+#materials .resource-head{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 20px;padding:26px 0 21px;align-items:center}
+#materials .resource-head p{grid-column:1/-1;margin:0;max-width:87ch}
+html[data-appearance=standard] #materials{background:radial-gradient(ellipse 65% 350px at 6% -125px,var(--ray),transparent),linear-gradient(135deg,#1a1c43,#10132c 74%);border-color:color-mix(in srgb,var(--tone) 20%,#3b365e)}
+#materials .lesson-jump a{position:relative;transition:background .2s,color .2s}
+html[data-appearance=standard] .lesson-jump a[aria-current]{background:linear-gradient(112deg,color-mix(in srgb,white 21%,var(--tone)),var(--tone));box-shadow:0 0 20px var(--ray),inset 0 1px 0 #ffffff7a}
+html[data-appearance=standard] .lesson-jump{padding:6px;border:1px solid #8b9be128;border-radius:16px}
+html[data-appearance=standard] .resource-jump{
+ --pad:6px;--slot:0;position:relative;isolation:isolate;display:grid;grid-template-columns:repeat(var(--items),minmax(0,1fr));gap:0;
+ border-radius:20px;background:linear-gradient(110deg,#090c26,#121433 44%,#090c27);padding:var(--pad);
+ box-shadow:0 9px 30px #06072133,inset 0 1px 5px #0004;border:1px solid #8186cc4a;
+ text-transform:none;font:660 clamp(.85rem,1.22vw,1.02rem)/1.2 "Segoe UI",system-ui,sans-serif;letter-spacing:-.005em;margin-bottom:24px
+}
+html[data-appearance=standard] .resource-jump a{
+ position:relative;padding:12px 2px;gap:clamp(6px,1vw,13px);border:0;min-height:61px;border-radius:14px;white-space:nowrap;
+ text-align:center;color:#c9cce5;transition:background .2s,color .2s;min-width:0
+}
+.resource-jump a:not([aria-current]):hover{background:#b3c4ff10}
+html[data-appearance=standard] .resource-jump a:hover{color:white}
+html[data-appearance=standard] .resource-jump a[aria-current]{color:var(--tone)}
+.rail-icon{display:grid;place-items:center;width:32px;height:32px;position:relative;transition:transform .32s var(--ease),background .3s;flex-shrink:0;color:var(--icon);border-radius:10px}
+.rail-icon svg{width:24px;height:24px}
+a[href^="#games-"]{--icon:#6af9e1}a[href^="#film-"]{--icon:#ff92c5}a[href^="#slides-"]{--icon:#ffc887}a[href^="#handouts-"]{--icon:#9dbaff}a[href^="#plan-"]{--icon:#c6a9ff}
+.resource-jump a:not([aria-current]):is(:hover,:focus-visible) .rail-icon{transform:translateY(-3px) rotate(-7deg)}
+.resource-jump [aria-current] .rail-icon{background:var(--tone);--paper-colour:var(--tone);color:#0b1530;box-shadow:0 0 16px var(--ray)}
+.resource-jump [aria-current] .rail-icon svg{width:22px;height:22px}
+.rail-light{display:block;position:absolute;left:var(--pad);width:calc((100% - 2 * var(--pad)) / var(--items));top:var(--pad);bottom:var(--pad);border-radius:14px;background:var(--tint,#263854);background-image:linear-gradient(120deg,#ffffff17,transparent 60%,#03062638);border:1px solid var(--tone);box-shadow:0 2px 16px var(--ray),inset 0 0 0 1px #ffffff12;transform:translateX(calc(100% * var(--slot)));transition:transform .4s cubic-bezier(.18,.75,.23,1);pointer-events:none}
+.rail-light i{position:absolute;inset:0;overflow:hidden;border-radius:inherit}
+.rail-light i:before{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 32%,#fff3 48%,transparent 65%);transform:translateX(-110%)}
+.rail-light:before{content:"";position:absolute;width:36%;height:3px;border-radius:4px;bottom:-2px;left:32%;background:var(--tone);box-shadow:0 1px 10px var(--tone)}
+.rail-light:after{content:"";position:absolute;bottom:-4px;left:calc(50% - 4px);width:8px;height:8px;border-radius:50%;background:#fff;box-shadow:0 0 8px var(--tone)}
+@keyframes gleam{0%{transform:translateX(-110%)}30%,100%{transform:translateX(110%)}}
+html[data-motion=full] .rail-light i:before{animation:gleam 6s ease-in-out infinite}
+@keyframes railPop{0%{transform:scale(.8) rotate(-12deg)}60%{transform:scale(1.12) rotate(4deg)}100%{transform:none}}
+html[data-motion=full] .resource-jump [aria-current] .rail-icon{animation:railPop .42s var(--ease)}
+.kello-listen{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:38px;padding:7px 14px;border:1px solid #8b8abb72;border-radius:30px;font:650 .83rem/1.2 system-ui;color:#e9ebff;background:#161833;cursor:pointer;white-space:nowrap;vertical-align:middle}
+.kello-listen:hover,.kello-listen[aria-pressed=true]{border-color:var(--tone,var(--accent));color:var(--tone,var(--accent))}
+.levels{display:flex;gap:2px;align-items:center;height:19px;color:var(--tone,var(--accent))}
+.levels i{background:currentColor;width:3px;height:7px;border-radius:8px}
+.levels i:nth-child(2){height:13px;animation-delay:-.38s!important}.levels i:nth-child(3){height:18px;animation-delay:-.12s!important}.levels i:nth-child(4){height:10px;animation-delay:-.25s!important}
+@keyframes voiceMeter{from{transform:scaleY(.36)}to{transform:scaleY(1.08)}}
+html[data-motion=full] .kello-listen[aria-pressed=true] i{animation:voiceMeter .5s ease-in-out infinite alternate}
+#chapter-3 .topic>h2:has(+.kello-listen){display:inline-block;margin-right:14px;vertical-align:middle;margin-bottom:8px}
+#chapter-3 .topic>.kello-listen{margin:0 0 8px 0}
+#chapter-3 .topic>.kello-listen+p{margin-top:4px}
+#materials .plan-text .kello-listen{align-self:start}
+#materials .plan-text .note-box{font-size:.95rem;line-height:1.5;color:var(--muted);padding:0 0 0 13px;border-left:2px solid var(--tone)}
+#materials .resource-jump[style*="--items:2"]{max-width:530px}
+html[data-appearance=read] :is(.rail-light,.rail-icon){display:none}
+html[data-appearance=read] .kello-listen{color:#11554d;background:#e4f0e9;border-color:#a7bdb4}
+html[data-appearance=read] .levels{color:#145953}
+html[data-appearance=read] #materials .plan-text .note-box{color:#374c50;border-color:#226359}
+@media(max-width:890px){
+ html[data-appearance=standard] .resource-jump{--pad:5px;font-size:.79rem}
+ html[data-appearance=standard] .resource-jump a{flex-direction:column;gap:6px;padding:8px 0;min-height:70px}
+ .rail-icon{width:29px;height:29px;border-radius:9px}.rail-icon svg{width:22px;height:22px}
+}
+@media(max-width:650px){
+ #materials .resource-head{gap:10px;padding:17px 2px 16px}
+ #materials .resource-head p{font-size:.92rem}
+ #materials .resource-head h3{font-size:1.33rem}
+ html[data-appearance=standard] .resource-jump{--pad:3px;font-size:clamp(.64rem,2.6vw,.79rem);letter-spacing:-.025em;margin-inline:-5px;border-radius:14px;margin-bottom:17px}
+ html[data-appearance=standard] .resource-jump a{min-height:58px;gap:4px;border-radius:11px;padding:6px 0}
+ .rail-light{border-radius:11px}
+ .rail-icon{width:26px;height:26px;border-radius:8px}.rail-icon svg,.resource-jump [aria-current] .rail-icon svg{width:19px;height:19px}
+ .kello-listen{padding:7px 10px;gap:6px;font-size:.77rem}
+ #materials .resource-head .kello-listen{min-height:38px}
+}
+@media(max-width:385px){
+ html[data-appearance=standard] .resource-jump a{white-space:normal}
+ .resource-jump a>span:last-child{display:flex;align-items:center;min-height:2.4em;max-width:100%;justify-content:center}
+ html[data-appearance=standard] .resource-jump{font-size:.64rem}
+ #materials .resource-head .kello-listen{padding-inline:8px}
+}
+@media(forced-colors:active){.resource-jump a[aria-current]{outline:2px solid Highlight}.rail-light{display:none}}
+

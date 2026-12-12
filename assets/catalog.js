@@ -563,13 +563,13 @@ window.portfolioAssets = {
       "title": "CyberTown",
       "desc": "Explore the town and decide how to respond to online situations.",
       "src": "assets/games/cybertown.html",
-      "edition": "Original digital game"
+      "edition": "Classroom game with KelloBot audio"
     },
     {
       "lesson": 2,
       "id": "colour-wheel",
       "title": "Spin the Wheel",
-      "desc": "Drag or swipe to select one of the four coloured containers.",
+      "desc": "Use the standalone wheel with the printed tickets and four coloured containers. For the complete online activity, play Spin the Scam.",
       "src": "assets/games/colour-wheel.html",
       "edition": "Original digital game"
     },
@@ -579,7 +579,7 @@ window.portfolioAssets = {
       "title": "Hallway Dash",
       "desc": "Read the message, spot the warning sign and choose a safe response.",
       "src": "assets/games/hallway-dash.html",
-      "edition": "Original digital game"
+      "edition": "Classroom game with KelloBot audio"
     },
     {
       "lesson": 3,
@@ -587,7 +587,7 @@ window.portfolioAssets = {
       "title": "Credit Detective",
       "desc": "Examine the clues and decide who should receive credit.",
       "src": "assets/games/credit-detective.html",
-      "edition": "Original digital game"
+      "edition": "Classroom game with KelloBot audio"
     },
     {
       "lesson": 4,
@@ -595,7 +595,7 @@ window.portfolioAssets = {
       "title": "Knock Knock",
       "desc": "Listen to a visitor’s request and choose how to protect your information.",
       "src": "assets/games/knock-knock-game.html",
-      "edition": "Original digital game"
+      "edition": "Classroom game with KelloBot audio"
     },
     {
       "lesson": 0,
@@ -604,14 +604,6 @@ window.portfolioAssets = {
       "desc": "Choose a student for a turn and record Grade 7A participation.",
       "src": "assets/games/classquest-game.html",
       "edition": "Original digital game"
-    },
-    {
-      "lesson": 1,
-      "id": "safe-unsafe",
-      "title": "Safe or Unsafe Showdown",
-      "desc": "Sort the online behaviours into safe and unsafe choices.",
-      "src": "assets/games/safe-unsafe.html",
-      "edition": "Additional digital activity from the lesson kit"
     }
   ]
 };
