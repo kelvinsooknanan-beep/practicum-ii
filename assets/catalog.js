@@ -156,50 +156,6 @@ window.portfolioAssets = {
     },
     {
       "lesson": 1,
-      "id": "objectives-1",
-      "type": "Objectives",
-      "title": "Lesson 1 specific objectives",
-      "pages": 1,
-      "ratio": 0.7727,
-      "path": "assets/print/objectives-1",
-      "original": "original.docx",
-      "download": "Lesson 1 Specific Objectives.docx"
-    },
-    {
-      "lesson": 2,
-      "id": "objectives-2",
-      "type": "Objectives",
-      "title": "Lesson 2 specific objectives",
-      "pages": 1,
-      "ratio": 0.7727,
-      "path": "assets/print/objectives-2",
-      "original": "original.docx",
-      "download": "Lesson 2 Specific Objectives.docx"
-    },
-    {
-      "lesson": 3,
-      "id": "objectives-3",
-      "type": "Objectives",
-      "title": "Lesson 3 specific objectives",
-      "pages": 1,
-      "ratio": 0.7727,
-      "path": "assets/print/objectives-3",
-      "original": "original.docx",
-      "download": "Lesson 3 Specific Objectives(1).docx"
-    },
-    {
-      "lesson": 4,
-      "id": "objectives-4",
-      "type": "Objectives",
-      "title": "Lesson 4 specific objectives",
-      "pages": 1,
-      "ratio": 0.7727,
-      "path": "assets/print/objectives-4",
-      "original": "original.docx",
-      "download": "Lesson 4 Specific Objectives-LAPTOP-H440DCUN.docx"
-    },
-    {
-      "lesson": 1,
       "id": "picture-cards",
       "type": "Printables",
       "title": "Roll and Decide picture cards",
@@ -296,17 +252,6 @@ window.portfolioAssets = {
       "path": "assets/print/true-false-cards",
       "original": "original.docx",
       "download": "True_or_False_Cards.docx"
-    },
-    {
-      "lesson": 0,
-      "id": "study-report",
-      "type": "Study report",
-      "title": "Individual study report · Chapters 1–5",
-      "pages": 26,
-      "ratio": 0.7727,
-      "path": "assets/print/study-report",
-      "original": "original.docx",
-      "download": "Individual_Study_Report_Chapters_1-5_Revised.docx"
     }
   ],
   "videos": [

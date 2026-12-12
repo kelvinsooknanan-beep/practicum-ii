@@ -4,23 +4,98 @@ const catalog = window.portfolioAssets;
 const supplement = window.portfolioSupplement;
 const pages = [...document.querySelectorAll('[data-page]')];
 const navigation = [...document.querySelectorAll('.nav a')];
-/* Motion preferences follow the browser unless a reader chooses otherwise. */
-const systemMotion=matchMedia('(prefers-reduced-motion: reduce)');
-const motionChoice=document.getElementById('motion-setting');
-try{motionChoice.value=localStorage.getItem('practicum.motion')||'auto'}catch{}
-const reducedMotion={get matches(){return motionChoice.value==='less'||(motionChoice.value!=='full'&&systemMotion.matches)}};
-document.documentElement.dataset.motion=reducedMotion.matches?'less':'full';
-function applyMotion(){
- document.documentElement.dataset.motion=reducedMotion.matches?'less':'full';
- localExit?.();leaving?.();if(running){running.cancel();running=null}
- rotate=!reducedMotion.matches;
- cycle();revealOnScroll(activePage);
+/* On each fresh load, start with the full exhibition. Settings follow the
+   visitor through chapters and back/forward navigation in this document. */
+const root=document.documentElement;
+let motion='full', readingMode=false, textStep=0;
+const reducedMotion={get matches(){return readingMode||motion!=='full'}};
+const settings=document.getElementById('appearance');
+const gear=document.getElementById('appearance-trigger');
+const settingsCopy={
+ full:'Moving circuits, floating icons and chapter transitions.',
+ reduced:'Short fades only. The circuits and game gallery stay still.',
+ off:'Pages and lessons change instantly. The gallery stays still.'
+};
+function setLabels(){
+ el('motion-options').disabled=readingMode;
+ el('motion-description').textContent=readingMode?'Animations pause while you read.':settingsCopy[motion];
+ el('read-mode').setAttribute('aria-pressed',String(readingMode));
+ el('reader-bar').hidden=!readingMode;
+ el('text-down').disabled=textStep<=-1;
+ el('text-up').disabled=textStep>=3;
+ el('reader-percent').textContent=(100+textStep*10)+'%';
+ root.style.setProperty('--reading-size',(1.16*(1+textStep*.10)).toFixed(3)+'rem');
 }
-motionChoice.addEventListener('change',()=>{
- try{localStorage.setItem('practicum.motion',motionChoice.value)}catch{}
- applyMotion();
-});
-systemMotion.addEventListener('change',applyMotion);
+function openSettings(){
+ showMenu(false);
+ setLabels();
+ settings.showModal();gear.setAttribute('aria-expanded','true');cycle();
+}
+// Keep the nearest paragraph or resource in place as the two layouts reflow.
+function preservePlace(update){
+ const top=mainHeader.offsetHeight;
+ const sections=$$('.hero,.page-head,.library,.lesson-overview,.home-chapters,.topic,.topic>p,.lesson-card,#materials,.table-scroll,.references li,.kit-photo',activePage);
+ const anchor=sections.filter(n=>n.offsetHeight&&n.getBoundingClientRect().bottom>top).sort((a,b)=>Math.abs(a.getBoundingClientRect().top-top)-Math.abs(b.getBoundingClientRect().top-top))[0];
+ const delta=anchor?anchor.getBoundingClientRect().top-top:0;
+ const atStart=scrollY<8;
+ const atEnd=root.scrollHeight-scrollY-innerHeight<8;
+ update();setLabels();updateHeaderLayout();
+ if(atStart)window.scrollTo({top:0,behavior:'instant'});
+ else if(atEnd)window.scrollTo({top:root.scrollHeight,behavior:'instant'});
+ else if(anchor&&anchor.offsetHeight){
+   const offset=Math.max(-anchor.offsetHeight+44,Math.min(delta,innerHeight*.45));
+   window.scrollTo({top:scrollY+anchor.getBoundingClientRect().top-mainHeader.offsetHeight-offset,behavior:'instant'});
+ }
+ updateScroll();requestMeasure();
+}
+function applyAppearance(asReader){
+ const changedLayout=readingMode!==asReader;
+ localExit?.();leaving?.();
+ if(running){running.cancel();running=null}
+ for(const item of $$('.retired',feature))item.remove();
+ // Stop any remaining Web Animations without touching the embedded games.
+ if(main.getAnimations)for(const a of main.getAnimations({subtree:true})){
+   if(!('animationName' in a)&&!('transitionProperty' in a))a.cancel();
+ }
+ if(changedLayout){pauseVideos(main);stopExternal()}
+ const render=()=>{
+   readingMode=asReader;
+   root.dataset.motion=reducedMotion.matches?'less':'full';
+   root.dataset.appearance=readingMode?'read':'standard';
+   if(readingMode)for(const btn of $$('.film-visible .film-toggle'))btn.click();
+ };
+ if(changedLayout)preservePlace(render);
+ else{render();setLabels();updateScroll();requestMeasure()}
+ rotate=!reducedMotion.matches;hold=false;cycle();
+ revealOnScroll(activePage);
+}
+function setupAppearance(){
+ gear.onclick=openSettings;
+ el('pref-close').onclick=()=>settings.close();
+ settings.addEventListener('click',e=>{if(e.target===settings)settings.close()});
+ settings.addEventListener('close',()=>{gear.setAttribute('aria-expanded','false');cycle()});
+ settings.addEventListener('change',e=>{
+  if(e.target.name!=='motion')return;
+  motion=e.target.value;applyAppearance(false);
+ });
+ el('read-mode').onclick=()=>{
+  settings.close();applyAppearance(!readingMode);
+  if(readingMode)el('exit-reading').focus({preventScroll:true});
+ };
+ el('exit-reading').onclick=()=>{applyAppearance(false);gear.focus({preventScroll:true})};
+ el('reset-appearance').onclick=()=>{
+  settings.close();motion='full';textStep=0;
+  $('input[value="full"]',settings).checked=true;
+  applyAppearance(false);gear.focus({preventScroll:true});
+ };
+ for(const [id,step] of [['text-down',-1],['text-up',1]])el(id).onclick=()=>preservePlace(()=>{textStep=Math.min(3,Math.max(-1,textStep+step))});
+ setLabels();
+}
+function softFade(node){
+ if(motion==='reduced'&&!readingMode&&node?.animate)
+   return node.animate([{opacity:.56},{opacity:1}],{duration:230,easing:'ease-out'});
+}
+
 let leaving=null,localExit=null;
 function initVisuals(){
  const ring='<div class="dial" aria-hidden="true"><i><svg viewBox="0 0 400 400" fill="none" stroke-width="3.4"><path d="M28.527 101.0 A198 198 0 0 1 80.841 41.87" stroke="#6afafa"/><path d="M89.28 35.851 A198 198 0 0 1 98.022 30.281" stroke="#b9a0ff"/><path d="M251.246 8.747 A198 198 0 0 1 377.961 113.203" stroke="#8865ff"/><path d="M394.992 234.382 A198 198 0 0 1 335.036 344.808" stroke="#fda6ff"/><path d="M316.381 360.185 A198 198 0 0 1 274.172 383.582" stroke="#5df6ed"/><path d="M64.964 344.808 A198 198 0 0 1 3.085 220.697" stroke="#b488f9"/></svg></i><i><svg viewBox="0 0 400 400" fill="none"><circle cx="200" cy="200" r="195" stroke="#ac97ff" stroke-opacity=".75" stroke-width="7" stroke-dasharray="1.25 8.9602"/></svg></i><i></i><i></i></div>';
@@ -57,7 +132,7 @@ function depart(old,sign){
  const offset=document.createElement('div');
  offset.style.cssText='position:absolute;width:100%;top:'+startTop+'px';
  curtain.append(offset);offset.append(old);
- const timing={duration:840,easing:curve,fill:'both'};
+ const timing={duration:1680,easing:curve,fill:'both'};
  const wipe=curtain.animate([{transform:'translateX(0)'},{transform:'translateX('+(-sign*105)+'%)'}],timing);
  const slideBack=offset.animate([{transform:'none',opacity:1},{transform:'translateX('+(sign*65)+'%)',opacity:.55}],timing);
  edge.style.left=sign>0?'100%':'0%';
@@ -71,7 +146,7 @@ function depart(old,sign){
 }
 function arrive(page,sign){
  if(reducedMotion.matches||!page.animate)return;
- return page.animate([{transform:'translate3d('+(sign*37)+'vw,0,0)'},{transform:'translate3d(0,0,0)'}],{duration:840,easing:curve});
+ return page.animate([{transform:'translate3d('+(sign*37)+'vw,0,0)'},{transform:'translate3d(0,0,0)'}],{duration:1680,easing:curve});
 }
 // Use a visual copy only for the outgoing lesson. Remove all interactive content
 // and video sources so no media is loaded twice or played in the background.
@@ -125,7 +200,7 @@ function illuminate(){
   const gap=Math.min(62,it.height*.22);
   if(it.on||it.top>bottom-gap||it.top+it.height<top+gap)continue;
   const n=it.node;it.on=true;
-  const wait=(firstReveal&&leaving?340:0)+Math.min(i++,4)*64;
+  const wait=(firstReveal&&leaving?685:0)+Math.min(i++,4)*64;
   n.style.setProperty('--wait',wait+'ms');
   n.style.setProperty('--travel',(direction*58)+'px');
   n.style.setProperty('--tilt',(-direction*22)+'deg');
@@ -221,7 +296,66 @@ function fileCard(d) {
 }
 function grid(list,fn,style='') {return `<div class="tiles ${style}">${list.map(fn).join('')}</div>`}
 const box=el('materials');
-const types={games:'Games',film:'Videos',slides:'Slides',handouts:'Handouts'};
+const types={games:'Games',film:'Videos',slides:'Slides',handouts:'Handouts',plan:'Lesson Plan'};
+function lessonPlan(d){
+ const summary=[
+ 'Students sort safe and unsafe choices in Roll and Decide, then explain how they would help a character in CyberTown.',
+ 'Students identify cyberbullying, phishing and scams, then practise a safe response in Hallway Dash.',
+ 'Students examine work from the Mystery Box and use clues in Credit Detective to identify and credit its creator.',
+ 'Students correct false statements about digital rights and decide how to respond to visitors in Knock Knock.'
+ ];
+ return `<article class="plan-view">
+ <button class="plan-paper" type="button" data-doc="${docs.indexOf(d)}" aria-haspopup="dialog" aria-label="Preview ${d.title}">
+  <img loading="lazy" src="${d.path}/1.webp" alt="">
+ </button>
+ <div class="plan-text">
+  <p class="eyebrow">Grade 7A · 70 minutes · ${d.pages} pages</p>
+  <h4>Lesson ${d.lesson} plan</h4>
+  <p>${summary[d.lesson-1]}</p>
+  <div class="actions">
+   <button type="button" class="button primary" data-doc="${docs.indexOf(d)}" aria-haspopup="dialog">Preview plan <span class="out-arrow" aria-hidden="true"></span></button>
+   <a class="button" href="${d.path}/${d.original}" download="${escapeHTML(d.download)}">Download Word</a>
+   <a class="text-link" href="${d.path}/preview.pdf" download="Lesson-${d.lesson}-plan.pdf">PDF ↓</a>
+  </div>
+ </div></article>`;
+}
+function addEmblems(){
+ const paths=[
+ 'M12 2 21 6v5c0 6-5 10-9 11-4-1-9-5-9-11V6Z M8 12l3 3 5-6',
+ 'M10.3 4a2 2 0 0 1 3.4 0l8 14A2 2 0 0 1 20 21H4a2 2 0 0 1-1.7-3Z M12 9v4m0 4v.1',
+ 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M15.5 9a4.5 4.5 0 1 0 0 6',
+ 'M6 10h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2Z M7 10V7a5 5 0 0 1 10 0v3 M12 15v2.5',
+ 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M16.5 7.5 14 14l-6.5 2.5L10 10Z',
+ 'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5Q17 3 12 6v14 M5 9l4 1m6 0 4-1',
+ 'M12 2 2 7l10 5 10-5Z M2 12l10 5 10-5 M2 17l10 5 10-5',
+ 'M6 4h12a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-7l-5 4v-4a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3Z M8 9h8m-8 4h5',
+ 'M5 22V3m0 1c7-6 7 5 15 0v10c-8 5-8-6-15 0'
+ ];
+ $$('.map-link,.chapter-card').forEach((a,i)=>{
+  const badge=$('.map-glyph,.arrow',a);
+  badge.className='emblem';
+  badge.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round" stroke-linecap="round"><path d="'+paths[i]+'"/></svg>';
+  badge.style.setProperty('--phase',(-1.42*i)+'s');
+  badge.style.setProperty('--sign',i%2?-1:1);
+ });
+ const list=document.createElement('div');
+ list.className='simple-games reader-only';
+ list.innerHTML=lineup.map(g=>'<button type="button" data-play="'+g.id+'" aria-haspopup="dialog">'+escapeHTML(g.title)+'<span>Play ↗</span></button>').join('');
+ library.append(list);
+ for(const figure of $$('.media-card')){
+  const toggle=document.createElement('button');
+  toggle.type='button';toggle.className='film-toggle reader-only';toggle.textContent='Show video';
+  toggle.setAttribute('aria-expanded','false');
+  toggle.onclick=()=>{
+   const visible=figure.classList.toggle('film-visible');
+   toggle.setAttribute('aria-expanded',String(visible));
+   toggle.textContent=visible?'Hide video':'Show video';
+   if(!visible)pauseVideos(figure);
+  };
+  $('figcaption',figure).after(toggle);
+ }
+}
+
 function renderMaterials(){
  el('lesson-resources').innerHTML=[1,2,3,4,0].map(n=>{
   const l=lessons[n-1]||{name:'ClassQuest',description:'The participation tracker organised speaking and playing turns across all four lessons.'};
@@ -231,9 +365,10 @@ function renderMaterials(){
     games:grid(byLesson(games,n),gameCard,'game-grid'),
     film:grid(film,mediaPlayer,'films')+(extras.length?`<details class="clip-list"><summary>Construction footage · ${extras.length} clips</summary>${grid(extras,mediaPlayer,'clips')}</details>`:''),
     slides:grid(list.filter(d=>d.type==='PowerPoint'),fileCard,'slides'),
-    handouts:grid(list.filter(d=>d.type!=='PowerPoint'),fileCard,'printables')
+    handouts:grid(list.filter(d=>d.type!=='PowerPoint'&&d.type!=='Lesson plan'),fileCard,'printables'),
+    plan:n?lessonPlan(list.find(d=>d.type==='Lesson plan')):''
   };
-  const keys=Object.keys(types).slice(0,n?4:2);
+  const keys=Object.keys(types).slice(0,n?5:2);
   return `<article class="resource-lesson l${n}" id="${n?'lesson-'+n:'classquest'}" data-lesson="${n}" ${n===1?'':'hidden'}>
      <header class="resource-head"><h3>${l.name}</h3><p>${l.description}</p></header>
      <nav class="resource-jump" aria-label="${l.name} resources">${keys.map(k=>`<a href="#${k}-${n}">${types[k]}</a>`).join('')}</nav>
@@ -242,7 +377,7 @@ function renderMaterials(){
  }).join('');
  el('classroom-media').innerHTML=supplement.classroom.map(mediaPlayer).join('');
  el('montage-media').innerHTML=mediaPlayer(supplement.montage);
- el('report-media').innerHTML=grid(byLesson(docs,0),fileCard,'printables');
+ 
 }
 function selectLesson(lesson,tab,animate){
  localExit?.();
@@ -263,6 +398,7 @@ function selectLesson(lesson,tab,animate){
    if(active)link.setAttribute('aria-current','true');else link.removeAttribute('aria-current');
  }
  requestMeasure();
+ if(animate&&before!==target)softFade(target);
  loadPosters(target);
 }
 const lineup=['credit-detective','hallway-dash','true-false-web','cybertown','knock-knock-game','classquest-game','colour-wheel','roll-web','mystery-web','scam-web','safe-unsafe'].map(gameById);
@@ -272,7 +408,7 @@ function cycle(){
  clearTimeout(timer);
  toggle.setAttribute('aria-label',rotate?'Pause automatic slides':'Start automatic slides');
  toggle.innerHTML=rotate?'<span class="pause-icon" aria-hidden="true"></span>':playIcon;
- if(rotate&&!document.hidden&&visible&&!hold&&!player.open&&!photoViewer.open&&activePage===el('home')&&!feature.contains(document.activeElement)){
+ if(!settings.open&&!readingMode&&rotate&&!document.hidden&&visible&&!hold&&!player.open&&!photoViewer.open&&activePage===el('home')&&!feature.contains(document.activeElement)){
   timer=setTimeout(()=>slide(position+1,1),5000);
  }
 }
@@ -479,7 +615,7 @@ function circuit(){
   [28,299,'M600 342 H242 L199 299 H28'],
   [405,311,'M461 275 L425 311 H405']
  ];
- const paths=traces.map(([x,y,d],i)=>`<g class="wire w${i%3}" style="--lag:-${(i*1.77).toFixed(2)}s;--rate:${2.8+i%4*.48}s"><path d="${d}"/><path d="${d}" class="pulse" pathLength="100"/><circle cx="${x}" cy="${y}" r="5"/><circle cx="${x}" cy="${y}" r="2.2" class="diode"/></g>`).join('');
+ const paths=traces.map(([x,y,d],i)=>`<g class="wire w${i%3}" style="--lag:-${(i*3.54).toFixed(2)}s;--rate:${5.6+i%4*.96}s"><path d="${d}"/><path d="${d}" class="pulse" pathLength="100"/><circle cx="${x}" cy="${y}" r="5"/><circle cx="${x}" cy="${y}" r="2.2" class="diode"/></g>`).join('');
  return `<svg class="circuit" aria-hidden="true" viewBox="0 0 600 360" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round">${paths}</svg>`;
 }
 function addReflections(){
@@ -491,7 +627,7 @@ function addReflections(){
 }
 function animateCopy(){
  for(const p of $$('.topic>p,.hero-copy>p:not(.eyebrow),.page-head p:not(.eyebrow),.lesson-card p')){
-   if(p.childElementCount||p.textContent.length<40)continue;
+   if(p.classList.contains("reader-only")||p.childElementCount||p.textContent.length<40)continue;
    const text=p.textContent;
    // Animate short groups of words and let the browser wrap the text naturally.
    const groups=text.match(/\S+\s*/g);
@@ -532,7 +668,7 @@ function decorate(){
     for(const part of node.nodeValue.split(/(\s+)/)){
       if(!part.trim()){f.append(part);continue}
       const w=document.createElement('span');w.className='word';w.textContent=part;
-      w.style.setProperty('--delay',Math.min(i++,15)*65+'ms');f.append(w);
+      w.style.setProperty('--delay',Math.min(i++,15)*(h.closest('.hero,.page-head')?120:65)+'ms');f.append(w);
     }
     node.replaceWith(f);
    }
@@ -566,8 +702,9 @@ function showMenu(open){
 menu.onclick=()=>showMenu(menu.getAttribute('aria-expanded')!=='true');
 let running;
 function showPage(){
+ if(settings.open)settings.close();
  localExit?.();leaving?.();
- const id=location.hash.slice(1)||'home';
+ const id=location.hash==='#full-report'?'chapter-5':location.hash.slice(1)||'home';
  let target=el(id)||pages[0];
  const view=target.closest('[data-page]')||pages[0];
  if(!view.contains(target))target=view;
@@ -589,6 +726,7 @@ function showPage(){
  }
  for(const page of pages)if(page.parentElement===main)page.hidden=page!==view;
  activePage=view;
+ root.dataset.section=view.id;
  if(lesson){
    selectLesson(lesson,tab,!changed);
    target=box;
@@ -610,6 +748,7 @@ function showPage(){
  if(location.hash){dest.tabIndex=-1;dest.focus({preventScroll:true})}
  const top=toTop?0:Math.max(0,scrollY+target.getBoundingClientRect().top-mainHeader.offsetHeight-18);
  window.scrollTo({top,behavior:!changed&&motion&&requested?'smooth':'instant'});
+ if(changed&&!motion&&previous){running=softFade(view)}
  if(changed&&motion){
    running=arrive(view,sign);
  }else if(!changed&&!lesson&&!toTop){
@@ -620,7 +759,7 @@ function showPage(){
 if('scrollRestoration' in history)history.scrollRestoration='manual';
 renderMaterials();
 selectLesson(el('lesson-1'));
-decorate();initVisuals();makeShelf();
+decorate();initVisuals();makeShelf();addEmblems();setupAppearance();
 updateHeaderLayout();showPage();
 window.addEventListener('hashchange',showPage);
 window.addEventListener('scroll',scrollMotion,{passive:true});
@@ -644,11 +783,13 @@ document.addEventListener('click',event=>{
  const a=event.target.closest('a[href^="#"]');
  if(a&&!event.ctrlKey&&!event.metaKey&&!event.altKey&&!event.shiftKey){
   event.preventDefault();
-  const id=a.hash.slice(1);
+  let id=a.hash.slice(1);
+  // Let readers compare plans by moving directly between lessons.
+  if(a.closest('.lesson-jump')&&/^lesson-[1-4]$/.test(id)&&$('.resource-lesson:not([hidden]) .resource-block:not([hidden])',box)?.id.startsWith('plan-'))id='plan-'+id.slice(-1);
   if(id==='main'){main.focus();return}
   navigationRequest=id;
-  if(location.hash!==a.hash){
-   try{history.pushState(null,'',a.hash)}catch{location.hash=a.hash;return}
+  if(location.hash!=='#'+id){
+   try{history.pushState(null,'','#'+id)}catch{location.hash=id;return}
   }
   showPage();return;
  }
