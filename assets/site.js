@@ -4,7 +4,150 @@ const catalog = window.portfolioAssets;
 const supplement = window.portfolioSupplement;
 const pages = [...document.querySelectorAll('[data-page]')];
 const navigation = [...document.querySelectorAll('.nav a')];
-const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+/* Motion preferences follow the browser unless a reader chooses otherwise. */
+const systemMotion=matchMedia('(prefers-reduced-motion: reduce)');
+const motionChoice=document.getElementById('motion-setting');
+try{motionChoice.value=localStorage.getItem('practicum.motion')||'auto'}catch{}
+const reducedMotion={get matches(){return motionChoice.value==='less'||(motionChoice.value!=='full'&&systemMotion.matches)}};
+document.documentElement.dataset.motion=reducedMotion.matches?'less':'full';
+function applyMotion(){
+ document.documentElement.dataset.motion=reducedMotion.matches?'less':'full';
+ localExit?.();leaving?.();if(running){running.cancel();running=null}
+ rotate=!reducedMotion.matches;
+ cycle();revealOnScroll(activePage);
+}
+motionChoice.addEventListener('change',()=>{
+ try{localStorage.setItem('practicum.motion',motionChoice.value)}catch{}
+ applyMotion();
+});
+systemMotion.addEventListener('change',applyMotion);
+let leaving=null,localExit=null;
+function initVisuals(){
+ const ring='<div class="dial" aria-hidden="true"><i><svg viewBox="0 0 400 400" fill="none" stroke-width="3.4"><path d="M28.527 101.0 A198 198 0 0 1 80.841 41.87" stroke="#6afafa"/><path d="M89.28 35.851 A198 198 0 0 1 98.022 30.281" stroke="#b9a0ff"/><path d="M251.246 8.747 A198 198 0 0 1 377.961 113.203" stroke="#8865ff"/><path d="M394.992 234.382 A198 198 0 0 1 335.036 344.808" stroke="#fda6ff"/><path d="M316.381 360.185 A198 198 0 0 1 274.172 383.582" stroke="#5df6ed"/><path d="M64.964 344.808 A198 198 0 0 1 3.085 220.697" stroke="#b488f9"/></svg></i><i><svg viewBox="0 0 400 400" fill="none"><circle cx="200" cy="200" r="195" stroke="#ac97ff" stroke-opacity=".75" stroke-width="7" stroke-dasharray="1.25 8.9602"/></svg></i><i></i><i></i></div>';
+ const symbols=[
+  '<path d="M16 2 28 7v8c0 8-7 13-12 15C11 28 4 23 4 15V7Z"/><path d="m10 16 4 4 8-9"/>',
+  '<rect x="5" y="14" width="22" height="16" rx="4"/><path d="M9 14V9a7 7 0 1 1 14 0v5m-7 6v4"/>',
+  '<circle cx="16" cy="16" r="13"/><ellipse cx="16" cy="16" rx="6" ry="13"/><path d="M3 16h26M6 8.5h20M6 23.5h20"/>'
+ ];
+ const glyphs=symbols.map((d,i)=>'<div class="badge badge-'+i+'" aria-hidden="true"><svg viewBox="0 0 32 32" stroke="currentColor" stroke-width="2.1" fill="none" stroke-linecap="round" stroke-linejoin="round">'+d+'</svg></div>').join('');
+ $('.exhibition-portrait').insertAdjacentHTML('afterbegin',ring+glyphs);
+ for(const chip of $$('.chip'))chip.insertAdjacentHTML('afterbegin',ring);
+ for(const header of $$('.hero,.page-head')){
+   header.insertAdjacentHTML('afterbegin','<div class="aurora" aria-hidden="true"></div><div class="bus" aria-hidden="true"><i></i><i></i><i></i></div>');
+ }
+ // Spark branches only light up inside the artwork, away from the running text.
+ for(const area of $$('.hero,.page-head')){
+   area.insertAdjacentHTML('afterbegin','<svg class="discharge" aria-hidden="true" viewBox="0 0 280 125" fill="none" stroke-linejoin="round"><path d="M0 40H53L74 61H112L126 50 123 70 148 44 143 72 157 61H203L229 35H280"/><path d="M123 69 117 91 125 86 120 109M145 56 154 30 159 37 167 16"/></svg>');
+ }
+ for(const link of $$('.button,.text-link,.reader-meta a,.kit-viewer-controls a')){
+  if(link.innerHTML.includes('↗'))link.innerHTML=link.innerHTML.replaceAll('↗','<span class="out-arrow" aria-hidden="true"></span>');
+ }
+}
+const curve='cubic-bezier(.68,.03,.22,1)';
+// Hold the real outgoing chapter in place at its old scroll position.
+// The next chapter moves underneath a travelling seam; no empty intermediate page.
+function depart(old,sign){
+ if(!old||!old.animate||reducedMotion.matches)return;
+ const startTop=old.getBoundingClientRect().top;
+ const next=old.nextSibling;
+ const curtain=document.createElement('div'),edge=document.createElement('div');
+ curtain.className='departing';edge.className='edge';
+ curtain.setAttribute('aria-hidden','true');curtain.inert=true;
+ document.body.append(curtain,edge);
+ const offset=document.createElement('div');
+ offset.style.cssText='position:absolute;width:100%;top:'+startTop+'px';
+ curtain.append(offset);offset.append(old);
+ const timing={duration:840,easing:curve,fill:'both'};
+ const wipe=curtain.animate([{transform:'translateX(0)'},{transform:'translateX('+(-sign*105)+'%)'}],timing);
+ const slideBack=offset.animate([{transform:'none',opacity:1},{transform:'translateX('+(sign*65)+'%)',opacity:.55}],timing);
+ edge.style.left=sign>0?'100%':'0%';
+ const beam=edge.animate([{transform:'translateX(0) skewX(-9deg)',opacity:0},{opacity:1,offset:.13},{opacity:1,offset:.80},{transform:'translateX('+(-sign*105)+'vw) skewX(-9deg)',opacity:0}],timing);
+ function end(){
+   if(leaving!==end)return;
+   leaving=null;old.hidden=true;main.insertBefore(old,next);
+   curtain.remove();edge.remove();wipe.cancel();beam.cancel();slideBack.cancel();
+ }
+ leaving=end;wipe.onfinish=end;
+}
+function arrive(page,sign){
+ if(reducedMotion.matches||!page.animate)return;
+ return page.animate([{transform:'translate3d('+(sign*37)+'vw,0,0)'},{transform:'translate3d(0,0,0)'}],{duration:840,easing:curve});
+}
+// Use a visual copy only for the outgoing lesson. Remove all interactive content
+// and video sources so no media is loaded twice or played in the background.
+function slidePanel(outgoing,incoming,sign){
+ if(!outgoing||outgoing===incoming||!incoming.animate||reducedMotion.matches)return;
+ const parent=incoming.parentElement;
+ const proxy=outgoing.cloneNode(true);
+ for(const v of $$('video',proxy)){
+   const img=new Image();img.src=v.poster||v.dataset.poster;img.alt='';v.replaceWith(img);
+ }
+ for(const f of $$('iframe',proxy))f.remove();
+ for(const e of [proxy,...$$('[id]',proxy)])e.removeAttribute('id');
+ proxy.inert=true;proxy.hidden=false;proxy.setAttribute('aria-hidden','true');proxy.classList.add('push-out');
+ proxy.style.top=outgoing.offsetTop+'px';
+ parent.append(proxy);
+ const timing={duration:740,easing:'cubic-bezier(.63,.01,.21,1)',fill:'both'};
+ const a=proxy.animate([{transform:'translateX(0)',opacity:1},{transform:'translateX('+(-sign*107)+'%)',opacity:.62}],timing);
+ const b=incoming.animate([{transform:'translateX('+(sign*107)+'%)'},{transform:'translateX(0)'}],timing);
+ const end=()=>{if(localExit!==end)return;localExit=null;proxy.remove();a.cancel();b.cancel()};
+ localExit=end;a.onfinish=end;
+}
+// Independent layout measurements keep an animating element from re-triggering
+// itself at the bottom of the screen. Re-arm it only after a complete exit.
+let observed=[],pendingMeasure=0,scrollFrame=0,firstReveal=false;
+function measure(){
+ pendingMeasure=0;
+ if(!activePage||reducedMotion.matches)return;
+ for(const it of observed){
+   const n=it.node;
+   it.height=n.offsetHeight;
+   it.top=0;
+   if(!it.height){it.on=false;n.classList.remove('rising');continue}
+   let parent=n;
+   while(parent){it.top+=parent.offsetTop;parent=parent.offsetParent}
+ }
+ illuminate();
+}
+function requestMeasure(){
+ if(!pendingMeasure)pendingMeasure=requestAnimationFrame(measure);
+}
+function illuminate(){
+ if(reducedMotion.matches)return;
+ const bottom=scrollY+innerHeight,top=scrollY+mainHeader.offsetHeight;
+ let i=0;
+ for(const it of observed){
+  if(!it.height)continue;
+  if(it.top+it.height<top-4||it.top>bottom+4){
+    if(it.on){it.node.classList.remove('rising');it.on=false}
+    continue;
+  }
+  const gap=Math.min(62,it.height*.22);
+  if(it.on||it.top>bottom-gap||it.top+it.height<top+gap)continue;
+  const n=it.node;it.on=true;
+  const wait=(firstReveal&&leaving?340:0)+Math.min(i++,4)*64;
+  n.style.setProperty('--wait',wait+'ms');
+  n.style.setProperty('--travel',(direction*58)+'px');
+  n.style.setProperty('--tilt',(-direction*22)+'deg');
+  n.classList.add('rising');
+ }
+ firstReveal=false;
+}
+function revealOnScroll(page){
+ for(const n of $$('.rising',page))n.classList.remove('rising');
+ observed=[];
+ if(reducedMotion.matches)return;
+ const selectors='h1,.hero-copy>.eyebrow,.hero-copy>.story,.hero-copy>.actions,.exhibition-portrait,.page-head .eyebrow,.page-head .story,.page-head .actions,.topic>h2,.topic>h3,.topic>p,.topic li,.references li,.lesson-card,.lesson-card p,.table-scroll,.chapter-card,.map-link,.kit-photo,.resource-head h3,.resource-head p,.resource-jump,.lesson-jump,.tile,.media-card,.pager,.section-head h2,#map-heading,.feature,.covers,.sidebar a,.chip';
+ observed=$$(selectors,page).filter(n=>!n.closest('.push-out')).map(node=>({node,on:false,height:0,top:0}));
+ let i=0;for(const it of observed)it.node.style.setProperty('--side',i++%2?1:-1);
+ firstReveal=true;requestMeasure();
+}
+function scrollMotion(){
+ if(scrollFrame)return;
+ scrollFrame=requestAnimationFrame(()=>{scrollFrame=0;updateScroll();illuminate()});
+}
+
+
 const progress = document.querySelector('.reading-progress');
 const mainHeader = document.getElementById('site-header');
 const main = document.getElementById('main');
@@ -12,7 +155,7 @@ const photoViewer = document.getElementById('kit-photo-viewer');
 const photoLinks = [...document.querySelectorAll('.kit-photo a')];
 let activePage;
 
-let revealObserver;
+
 let navigationRequest;
 let photoIndex = 0;
 
@@ -33,7 +176,7 @@ function mediaPlayer(record) {
       <a href="${video}">Open video file</a>
     </video><button class="video-play" type="button" aria-label="Play ${escapeHTML(title)}">${playIcon}</button></div>
     <p class="player-error" hidden>Playback could not start. <a href="${video}">Open the video file</a>.</p>
-    ${watch ? `<div class="recording-links"><a class="original-link" href="https://www.youtube.com/watch?v=${watch}" target="_blank" rel="noopener noreferrer">Watch the full lesson on YouTube ↗</a>
+    ${watch ? `<div class="recording-links"><a class="original-link" href="https://www.youtube.com/watch?v=${watch}" target="_blank" rel="noopener noreferrer">Watch the full lesson on YouTube <span class="out-arrow" aria-hidden="true"></span></a>
       ${location.protocol !== 'file:' ? `<details class="external-recording"><summary>Play the full online recording here</summary><div data-youtube="${watch}" data-title="${escapeHTML(title)}"></div></details>` : ''}</div>` : ''}
   </figure>`;
 }
@@ -74,7 +217,7 @@ function fileCard(d) {
  return `<button type="button" class="tile doc-tile" data-doc="${docs.indexOf(d)}" aria-label="Preview ${escapeHTML(d.title)}" aria-haspopup="dialog">
  <span class="paper ${ppt?'wide':''}"><img loading="lazy" decoding="async" alt="" src="${d.path}/1.webp"></span>
  <span class="tile-row"><strong>${escapeHTML(d.title)}</strong></span>
- <span class="file-info"><span>${n} ${ppt?'slide':'page'}${n===1?'':'s'}</span><span>Preview ↗</span></span></button>`;
+ <span class="file-info"><span>${n} ${ppt?'slide':'page'}${n===1?'':'s'}</span><span>Preview <span class="out-arrow" aria-hidden="true"></span></span></span></button>`;
 }
 function grid(list,fn,style='') {return `<div class="tiles ${style}">${list.map(fn).join('')}</div>`}
 const box=el('materials');
@@ -102,21 +245,24 @@ function renderMaterials(){
  el('report-media').innerHTML=grid(byLesson(docs,0),fileCard,'printables');
 }
 function selectLesson(lesson,tab,animate){
+ localExit?.();
  const previous=$('.resource-lesson:not([hidden])',box);
  const target=tab||$('.resource-block',lesson);
  const before=$('.resource-block:not([hidden])',previous);
  if(before!==target)pauseVideos(before);
- for(const item of $$('.resource-lesson',box))item.hidden=item!==lesson;
- for(const panel of $$('.resource-block',lesson))panel.hidden=panel!==target;
+ if(animate&&before!==target){
+  const items=previous===lesson?$$('.resource-block',lesson):$$('.resource-lesson',box);
+  const from=previous===lesson?before:previous,to=previous===lesson?target:lesson;
+  slidePanel(from,to,items.indexOf(to)>items.indexOf(from)?1:-1);
+ }
+ for(const item of $$('.resource-lesson',box))if(!item.closest('.push-out'))item.hidden=item!==lesson;
+ for(const panel of $$('.resource-block',lesson))if(!panel.closest('.push-out'))panel.hidden=panel!==target;
  box.dataset.selected=lesson.dataset.lesson;
  for(const link of $$('.lesson-jump a,.resource-jump a',box)){
    const active=link.hash==='#'+lesson.id||link.hash==='#'+target.id;
    if(active)link.setAttribute('aria-current','true');else link.removeAttribute('aria-current');
  }
- if(animate&&before!==target){
-   const dir=(Number(lesson.dataset.lesson||0)-Number(previous.dataset.lesson||0))||($$('.resource-block').indexOf(target)-$$('.resource-block').indexOf(before));
-   sweep(previous===lesson?target:lesson,Math.sign(dir));
- }
+ requestMeasure();
  loadPosters(target);
 }
 const lineup=['credit-detective','hallway-dash','true-false-web','cybertown','knock-knock-game','classquest-game','colour-wheel','roll-web','mystery-web','scam-web','safe-unsafe'].map(gameById);
@@ -125,7 +271,7 @@ const toggle=$('[data-rotate]');
 function cycle(){
  clearTimeout(timer);
  toggle.setAttribute('aria-label',rotate?'Pause automatic slides':'Start automatic slides');
- toggle.innerHTML=rotate?'Ⅱ':playIcon;
+ toggle.innerHTML=rotate?'<span class="pause-icon" aria-hidden="true"></span>':playIcon;
  if(rotate&&!document.hidden&&visible&&!hold&&!player.open&&!photoViewer.open&&activePage===el('home')&&!feature.contains(document.activeElement)){
   timer=setTimeout(()=>slide(position+1,1),5000);
  }
@@ -139,13 +285,13 @@ function slide(next,dir){
   <div class="feature-copy"><p class="eyebrow">${g.lesson?'Lesson 0'+g.lesson:'All lessons'} · ${sets[g.id]?'Card game':g.id==='classquest-game'?'Participation':'Digital game'}</p>
   <h3>${title}</h3><p>${escapeHTML(g.desc)}</p>
   <div class="actions"><button class="button primary" data-play="${g.id}" aria-label="Play ${title}" aria-haspopup="dialog">${playIcon} Play</button>
-  <a class="text-link" href="#${g.lesson?'lesson-'+g.lesson:'classquest'}">View materials ↗</a></div></div>
+  <a class="text-link" href="#${g.lesson?'lesson-'+g.lesson:'classquest'}">View materials <span class="out-arrow" aria-hidden="true"></span></a></div></div>
   <button class="big-art" data-play="${g.id}" aria-label="Launch ${title}" aria-haspopup="dialog">${art(g,true)}</button></article>`);
  const fresh=feature.firstElementChild;
  if(last?.isConnected){
   if(!reducedMotion.matches&&fresh.animate){
     last.classList.add('retired');last.inert=true;
-    const anim=node=>node.animate([{transform:'translateX('+((node===last?0:100)*dir)+'%)'},{transform:'translateX('+((node===last?-100:0)*dir)+'%)'}],{duration:620,easing:'cubic-bezier(.25,.8,.22,1)',fill:'backwards'});
+    const anim=node=>node.animate([{transform:'translateX('+((node===last?0:100)*dir)+'%)'},{transform:'translateX('+((node===last?-100:0)*dir)+'%)'}],{duration:920,easing:'cubic-bezier(.25,.8,.22,1)',fill:'backwards'});
     anim(last).onfinish=()=>last.remove();anim(fresh);
   }else last.remove();
  }
@@ -184,7 +330,7 @@ function openPlayer(record,game,source){
  opener=source;
  $('#player-title').textContent=record.title;
  $('.pop',stage).href=game?record.src:record.path+'/preview.pdf';
- $('.pop',stage).textContent=game?'New tab ↗':'PDF ↗';
+ $('.pop',stage).innerHTML=(game?'New tab':'PDF')+' <span class="out-arrow" aria-hidden="true"></span>';
  content.replaceChildren();
  stage.classList.toggle('reading',!game);
  documentRecord=game?null:record;
@@ -198,7 +344,7 @@ function openPlayer(record,game,source){
   frame.addEventListener('load',()=>{
     if(player.open&&frame.isConnected)frame.focus({preventScroll:true});
   },{once:true});
-  frame.src=record.src+(sets[record.id]?'&v=4':'');
+  frame.src=record.src+(sets[record.id]?'&v=5&motion='+document.documentElement.dataset.motion:'');
   content.append(frame);
  }else{
   content.innerHTML=`<div class="preview-image"><img alt=""></div>
@@ -214,7 +360,7 @@ function changePage(n){
  const label=(d.type==='PowerPoint'?'Slide ':'Page ')+n+' of '+d.pages;
  const dir=n<pageNo?-1:1;
  pageNo=n;
- image.onload=()=>{if(n===pageNo)sweep(image,dir,23)};
+ image.onload=()=>{if(n===pageNo)sweep(image,dir,110)};
  image.src=d.path+'/'+n+'.webp';image.alt=d.title+' · '+label;
  $('.count',content).textContent=label;
  $('[data-step="-1"]',content).disabled=n===1;
@@ -264,6 +410,7 @@ function showPhoto(index) {
   const thumbnail = link.querySelector('img');
   const caption = link.parentElement.querySelector('figcaption').textContent;
   const image = photoViewer.querySelector('.kit-viewer-image');
+  image.onload=()=>sweep(image,1,100);
   image.src = link.href;
   image.alt = thumbnail.alt;
   photoViewer.querySelector('h2').textContent = caption;
@@ -332,7 +479,7 @@ function circuit(){
   [28,299,'M600 342 H242 L199 299 H28'],
   [405,311,'M461 275 L425 311 H405']
  ];
- const paths=traces.map(([x,y,d],i)=>`<g class="wire w${i%3}" style="--lag:-${(i*1.77).toFixed(2)}s;--rate:${4.8+i%4*.95}s"><path d="${d}"/><path d="${d}" class="pulse" pathLength="100"/><circle cx="${x}" cy="${y}" r="5"/><circle cx="${x}" cy="${y}" r="2.2" class="diode"/></g>`).join('');
+ const paths=traces.map(([x,y,d],i)=>`<g class="wire w${i%3}" style="--lag:-${(i*1.77).toFixed(2)}s;--rate:${2.8+i%4*.48}s"><path d="${d}"/><path d="${d}" class="pulse" pathLength="100"/><circle cx="${x}" cy="${y}" r="5"/><circle cx="${x}" cy="${y}" r="2.2" class="diode"/></g>`).join('');
  return `<svg class="circuit" aria-hidden="true" viewBox="0 0 600 360" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round">${paths}</svg>`;
 }
 function addReflections(){
@@ -347,14 +494,14 @@ function animateCopy(){
    if(p.childElementCount||p.textContent.length<40)continue;
    const text=p.textContent;
    // Animate short groups of words and let the browser wrap the text naturally.
-   const groups=text.match(/(?:\S+\s*){1,4}/g);
+   const groups=text.match(/\S+\s*/g);
    if(!groups)continue;
    p.replaceChildren(...groups.map((line,i)=>{
     const part=document.createElement('span');
-    part.textContent=line;
-    part.style.setProperty('--offset',Math.min(10,i)*36+'ms');
+    part.textContent=line.trim();
+    part.style.setProperty('--offset',Math.min(19,Math.floor(i/2))*39+'ms');
     return part;
-   }));
+   }).flatMap((n,i)=>i?[' ',n]:[n]));
    p.classList.add('story');
  }
 }
@@ -385,35 +532,17 @@ function decorate(){
     for(const part of node.nodeValue.split(/(\s+)/)){
       if(!part.trim()){f.append(part);continue}
       const w=document.createElement('span');w.className='word';w.textContent=part;
-      w.style.setProperty('--delay',Math.min(i++,12)*42+'ms');f.append(w);
+      w.style.setProperty('--delay',Math.min(i++,15)*65+'ms');f.append(w);
     }
     node.replaceWith(f);
    }
  }
 }
-function sweep(node,dir=1,dist=42){
+function sweep(node,dir=1,dist=90){
  if(!node||!node.animate||reducedMotion.matches)return;
  node.animate([{opacity:.43,transform:'translate3d('+(dir*dist)+'px,0,0)'},{opacity:1,transform:'none'}],{duration:530,easing:'cubic-bezier(.2,.8,.22,1)'});
 }
 let lastY=0,direction=1,currentSection;
-function revealOnScroll(page){
- revealObserver?.disconnect();
- for(const el of $$('.rising'))el.classList.remove('rising');
- if(reducedMotion.matches||!('IntersectionObserver' in window))return;
- const nodes=$$('h1,.eyebrow,.hero-copy>p,.hero-copy>.actions,.exhibition-portrait,.page-head p,.page-head .actions,.topic>h2,.topic>h3,.topic>p,.topic li,.references li,.lesson-card,.lesson-card p,.table-scroll,.chapter-card,.map-link,.kit-photo,.resource-head h3,.resource-head p,.tile,.media-card,.pager,.section-head h2,#map-heading,.feature,.covers',page);
- revealObserver=new IntersectionObserver(entries=>{
-   let stagger=0;
-   for(const item of entries){
-     const node=item.target;
-     if(!item.isIntersecting){node.classList.remove('rising');continue}
-     if(!node.getClientRects().length)continue;
-     node.style.setProperty('--travel',(direction*24)+'px');
-     node.style.setProperty('--wait',Math.min(4,stagger++)*45+'ms');
-     node.classList.add('rising');
-   }
- },{rootMargin:'-'+Math.round(mainHeader.offsetHeight-1)+'px 0px -6% 0px',threshold:0});
- nodes.forEach(n=>revealObserver.observe(n));
-}
 function updateScroll(){
  if(scrollY!==lastY){direction=scrollY>lastY?1:-1;lastY=scrollY}
  setReadingProgress();
@@ -435,9 +564,9 @@ function showMenu(open){
  mainHeader.classList.toggle('nav-open',open);
 }
 menu.onclick=()=>showMenu(menu.getAttribute('aria-expanded')!=='true');
-let running,transitionID=0;
-async function showPage(){
- const seq=++transitionID;
+let running;
+function showPage(){
+ localExit?.();leaving?.();
  const id=location.hash.slice(1)||'home';
  let target=el(id)||pages[0];
  const view=target.closest('[data-page]')||pages[0];
@@ -456,14 +585,9 @@ async function showPage(){
  if(running){running.cancel();running=null}
  if(changed&&previous){
    pauseVideos(previous);stopExternal();
-   if(motion){
-    running=previous.animate([{opacity:1,transform:'none'},{opacity:.58,transform:'translate3d('+(-sign*42)+'px,0,0)'}],{duration:155,easing:'ease-in',fill:'forwards'});
-    try{await running.finished}catch{}
-    if(seq!==transitionID)return;
-    running.cancel();running=null;
-   }
+   if(motion)depart(previous,sign);
  }
- for(const page of pages)page.hidden=page!==view;
+ for(const page of pages)if(page.parentElement===main)page.hidden=page!==view;
  activePage=view;
  if(lesson){
    selectLesson(lesson,tab,!changed);
@@ -487,24 +611,24 @@ async function showPage(){
  const top=toTop?0:Math.max(0,scrollY+target.getBoundingClientRect().top-mainHeader.offsetHeight-18);
  window.scrollTo({top,behavior:!changed&&motion&&requested?'smooth':'instant'});
  if(changed&&motion){
-   running=view.animate([{transform:'translate3d('+(sign*65)+'px,0,0)',opacity:.58},{transform:'none',opacity:1}],{duration:490,easing:'cubic-bezier(.18,.85,.2,1)'});
+   running=arrive(view,sign);
  }else if(!changed&&!lesson&&!toTop){
-   sweep($('h2',target)||target,sign,24);
+   sweep($('h2',target)||target,sign,64);
  }
- cycle();requestAnimationFrame(updateScroll);
+ cycle();requestAnimationFrame(updateScroll);requestMeasure();
 }
 if('scrollRestoration' in history)history.scrollRestoration='manual';
 renderMaterials();
 selectLesson(el('lesson-1'));
-decorate();makeShelf();
+decorate();initVisuals();makeShelf();
 updateHeaderLayout();showPage();
 window.addEventListener('hashchange',showPage);
-window.addEventListener('scroll',updateScroll,{passive:true});
+window.addEventListener('scroll',scrollMotion,{passive:true});
 window.addEventListener('resize',updateHeaderLayout);
-reducedMotion.addEventListener('change',()=>{rotate=!reducedMotion.matches;cycle();revealOnScroll(activePage)});
+window.addEventListener('resize',requestMeasure);window.addEventListener('load',requestMeasure);
 if('ResizeObserver' in window){
  new ResizeObserver(updateHeaderLayout).observe(mainHeader);
- new ResizeObserver(setReadingProgress).observe(main);
+ new ResizeObserver(()=>{setReadingProgress();requestMeasure()}).observe(main);
 }
 for(const video of $$('video')){
  const message=$('.player-error',video.closest('figure')),start=$('.video-play',video.parentElement);

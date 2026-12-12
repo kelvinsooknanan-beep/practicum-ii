@@ -32,7 +32,12 @@ button.wrong{background:#672844;color:#ffe0e6;border-color:#f98ea3}
  main{width:90%}header{padding-bottom:8px}.score{font-size:.86rem}section{grid-template-columns:1fr;gap:16px}img{height:min(41vh,385px);min-height:160px}.face:before{width:auto;height:85%}h2{font-size:1.15rem}#label{margin-bottom:5px}.feedback{font-size:1rem}.answers,.controls{margin-top:10px}button{font-size:.92rem;padding:8px 11px}.answers{gap:7px}
 }
 @media(max-height:510px) and (orientation:landscape){header{padding-bottom:6px}h1{font-size:1.2rem}h2{font-size:1rem}section{grid-template-columns:36fr 64fr;gap:3%}img{min-height:125px;height:66vh}.controls,.answers,.feedback{margin-top:6px;font-size:.9rem}button{min-height:36px;font-size:.88rem;padding:4px 8px}#label{margin-bottom:4px}}
-@media(prefers-reduced-motion:no-preference){.turn{animation:deal .6s cubic-bezier(.2,.75,.2,1)}@keyframes deal{0%{transform:rotate(-5deg) translateY(-13px) rotateY(-74deg);opacity:.4}70%{transform:rotateY(6deg)}100%{transform:none}}}
+.ghost{position:absolute;pointer-events:none;z-index:2}
+html[data-motion="full"] .turn{animation:deal .62s cubic-bezier(.12,.72,.21,1) .31s backwards}
+@keyframes deal{from{transform:translateY(-8px) rotateY(-90deg)}72%{transform:rotateY(9deg)}to{transform:none}}
+html[data-motion="full"] .answers button{animation:choices .46s ease-out .34s backwards}
+@keyframes choices{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:none}}
+html[data-motion="less"] *{transition:none}
 </style>
 </head>
 <body>
@@ -51,6 +56,8 @@ button.wrong{background:#672844;color:#ffe0e6;border-color:#f98ea3}
 <script src="card-sets.js?v=4"></script>
 <script>
 'use strict';
+const choiceMotion=new URLSearchParams(location.search).get('motion');
+document.documentElement.dataset.motion=choiceMotion||(matchMedia('(prefers-reduced-motion:reduce)').matches?'less':'full');
 const key=new URLSearchParams(location.search).get('game');
 const id=Object.prototype.hasOwnProperty.call(cardSets,key)?key:'roll';
 const game=cardSets[id], get=id=>document.getElementById(id);
@@ -105,6 +112,12 @@ draw.onclick=()=>{
  const index=remaining.splice(Math.floor(Math.random()*remaining.length),1)[0],n=index+1;
  current=deck[index];
  label.textContent=id==='roll'?'Dice  '+((n-1)%6+1)+' + '+(n>6?6:0)+' · Picture '+n:id==='mystery'?current.work:(id==='scam'?'Ticket ':'Card ')+n;
+ if(document.documentElement.dataset.motion==='full'&&picture.animate){
+  const ghost=picture.cloneNode(false);ghost.removeAttribute('id');ghost.className='ghost';ghost.alt='';
+  picture.before(ghost);
+  const exit=ghost.animate([{transform:'rotateY(0)'},{transform:'translateY(-8px) rotateY(90deg)'}],{duration:320,easing:'ease-in',fill:'forwards'});
+  exit.onfinish=()=>ghost.remove();
+ }
  picture.src=current.image;picture.alt=(id==='mystery'?current.work:game.title+' · '+n);
  picture.classList.remove('turn');void picture.offsetWidth;picture.classList.add('turn');
  question.textContent=current.prompt;
