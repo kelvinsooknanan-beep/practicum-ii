@@ -7,7 +7,7 @@
   <title>Practicum II e‑Portfolio | Kelvin Sooknanan</title>
   <meta name="theme-color" content="#090923">
   <meta name="description" content="Explore Kelvin Sooknanan’s Practicum II study of digital citizenship at Skeldon High School. Play the games and see the materials used with Grade 7A.">
-  <link rel="stylesheet" href="assets/site.css?v=10">
+  <link rel="stylesheet" href="assets/site.css?v=11">
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -28,7 +28,7 @@
         <a href="#references">References</a>
         <a href="#miscellaneous">Miscellaneous</a>
       </nav>
-      <button id="appearance-trigger" type="button" title="Appearance" aria-label="Appearance settings" aria-haspopup="dialog" aria-expanded="false" aria-controls="appearance"><svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.05" stroke-linejoin="round"><polygon points="12.17,6.76 13.75,6.26 13.90,3.58 18.10,3.58 18.25,6.26 19.83,6.76 21.30,7.52 23.30,5.73 26.27,8.70 24.48,10.70 25.24,12.17 25.74,13.75 28.42,13.90 28.42,18.10 25.74,18.25 25.24,19.83 24.48,21.30 26.27,23.30 23.30,26.27 21.30,24.48 19.83,25.24 18.25,25.74 18.10,28.42 13.90,28.42 13.75,25.74 12.17,25.24 10.70,24.48 8.70,26.27 5.73,23.30 7.52,21.30 6.76,19.83 6.26,18.25 3.58,18.10 3.58,13.90 6.26,13.75 6.76,12.17 7.52,10.70 5.73,8.70 8.70,5.73 10.70,7.52"/><circle cx="16" cy="16" r="4.15"/></svg></button>
+      <button id="appearance-trigger" type="button" title="Settings · Appearance and sound mixer" aria-label="Settings, appearance and sound mixer" aria-haspopup="dialog" aria-expanded="false" aria-controls="appearance"><svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.05" stroke-linejoin="round"><polygon points="12.17,6.76 13.75,6.26 13.90,3.58 18.10,3.58 18.25,6.26 19.83,6.76 21.30,7.52 23.30,5.73 26.27,8.70 24.48,10.70 25.24,12.17 25.74,13.75 28.42,13.90 28.42,18.10 25.74,18.25 25.24,19.83 24.48,21.30 26.27,23.30 23.30,26.27 21.30,24.48 19.83,25.24 18.25,25.74 18.10,28.42 13.90,28.42 13.75,25.74 12.17,25.24 10.70,24.48 8.70,26.27 5.73,23.30 7.52,21.30 6.76,19.83 6.26,18.25 3.58,18.10 3.58,13.90 6.26,13.75 6.76,12.17 7.52,10.70 5.73,8.70 8.70,5.73 10.70,7.52"/><circle cx="16" cy="16" r="4.15"/></svg></button>
     </div>
     <div id="reader-bar" hidden>
       <div class="wrap reader-inner">
@@ -328,11 +328,25 @@
   <dialog id="appearance" aria-labelledby="appearance-title">
     <div class="preference-body">
       <header class="pref-heading">
-        <h2 id="appearance-title">Appearance</h2>
-        <button type="button" id="pref-close" autofocus aria-label="Close appearance settings">
+        <h2 id="appearance-title">Settings</h2>
+        <button id="sound-mute" type="button" aria-pressed="false" aria-label="Mute site sounds" title="Mute site sounds">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z"/><path class="audio-on" d="M16 8a6 6 0 0 1 0 8M19 5a10 10 0 0 1 0 14"/><path class="audio-off" d="m16 9 6 6m0-6-6 6"/></svg><span>Mute</span>
+        </button>
+        <button type="button" id="pref-close" autofocus aria-label="Close settings">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg>
         </button>
       </header>
+      <div class="pref-tabs" role="tablist" aria-label="Site settings">
+        <button type="button" role="tab" id="tab-display" aria-selected="true" aria-controls="display-panel">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 20a9 9 0 1 1 8-9c0 3-2 4-4 4h-2c-1.2 0-1.5 1-1 2 .8 1.8.4 3-1 3Z"/><path stroke-width="3" d="M7 12h.01M10 7h.01M15 8h.01"/></svg>
+          Appearance
+        </button>
+        <button type="button" role="tab" id="tab-mixer" aria-selected="false" aria-controls="mixer-panel" tabindex="-1">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3v10m0 5v3M12 3v3m0 5v10M19 3v8m0 5v5"/><circle cx="5" cy="15.5" r="2.5"/><circle cx="12" cy="8.5" r="2.5"/><circle cx="19" cy="13.5" r="2.5"/></svg>
+          Sound mixer
+        </button>
+      </div>
+      <div id="display-panel" role="tabpanel" aria-labelledby="tab-display">
       <fieldset id="motion-options">
         <legend>Animations</legend>
         <div class="choice-row">
@@ -356,13 +370,39 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v6h6M3 10a9 9 0 1 1 2 8"/></svg>
         Reset appearance to default
       </button>
+      </div>
+      <div id="mixer-panel" role="tabpanel" aria-labelledby="tab-mixer" hidden>
+        <div class="mix-row mix-main">
+          <label for="site-level">Site volume</label>
+          <input type="range" min="0" max="100" id="site-level" value="80">
+          <output for="site-level">80%</output>
+        </div>
+        <div class="mix-block">
+          <div class="mix-head">
+            <h3 id="music-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17V5l11-2v12M9 9l11-2"/><ellipse cx="6" cy="17" rx="3" ry="2.5"/><ellipse cx="17" cy="15" rx="3" ry="2.5"/></svg>Background</h3>
+            <span class="mix-meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+          </div>
+          <div class="sound-choices" id="music-styles" role="radiogroup" aria-labelledby="music-title"></div>
+          <div class="mix-row"><label for="music-level">Music level</label><input type="range" min="0" max="100" id="music-level" value="40"><output for="music-level">40%</output></div>
+        </div>
+        <div class="mix-block">
+          <div class="mix-head">
+            <h3 id="effects-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 10v4M6 6v12M10 2v20m4-15v10m4-12v14m4-9v4"/></svg>Interface effects</h3>
+            <button type="button" id="sound-test" aria-label="Preview the selected effect"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2l9 6-9 6Z"/></svg>Test</button>
+          </div>
+          <div class="sound-choices" id="effects-styles" role="radiogroup" aria-labelledby="effects-title"></div>
+          <div class="mix-row"><label for="effects-level">Effect level</label><input type="range" min="0" max="100" id="effects-level" value="80"><output for="effects-level">80%</output></div>
+        </div>
+        <div id="mix-note" role="status"></div>
+        <button type="button" id="reset-sound"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v6h6M3 10a9 9 0 1 1 2 8"/></svg>Reset sound settings</button>
+      </div>
     </div>
   </dialog>
 
   <noscript><p class="wrap">Enable JavaScript in your browser to use the embedded materials and games.</p></noscript>
   <script src="assets/catalog.js?v=9"></script>
   <script src="assets/supplement.js?v=9"></script>
-  <script src="assets/site.js?v=10"></script>
+  <script src="assets/site.js?v=11"></script>
   <script>
     if (!document.getElementById('lesson-resources').childElementCount) {
       document.getElementById('archive-warning').hidden = false;
