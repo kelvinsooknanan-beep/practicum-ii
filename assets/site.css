@@ -881,7 +881,7 @@ html[data-appearance=read] .ask-copy p{font-size:var(--reading-size)}
 @media(forced-colors:active){.send-qa{border:1px solid ButtonText}.kit-photo:before{display:none}}
 
 /* Sound mixer and appearance share the same keyboard-accessible settings window. */
-#appearance{width:min(400px,94vw);max-height:calc(100vh - 16px);max-height:calc(100dvh - 16px);top:max(8px,min(calc(var(--header-height) + 12px),calc(100dvh - 664px)));color-scheme:dark}
+#appearance{width:min(400px,94vw);max-height:calc(100vh - 16px);max-height:calc(100dvh - 16px);top:max(8px,min(calc(var(--header-height) + 12px),calc(100dvh - 706px)));color-scheme:dark}
 #appearance .preference-body{padding:0 20px 17px;line-height:1.35}
 #appearance .pref-heading{margin:0 -2px 9px;padding:16px 2px 7px;gap:9px;position:sticky;top:0;z-index:4;background:linear-gradient(#161832 82%,#16183200)}
 #appearance .pref-heading h2{margin-right:auto;font-size:1.35rem;color:#fafaff}
@@ -938,3 +938,14 @@ html[data-motion=full] [data-playing=yes] .mix-meter i{animation-name:voiceMeter
 @media(max-width:380px){#appearance .preference-body{padding-inline:12px}.pref-tabs button{font-size:.79rem}#appearance .pref-tabs svg{display:none}.mix-row{gap:7px}.sound-choices span{font-size:.81rem}}
 @media(max-height:720px){#appearance{top:8px}.pref-tabs{margin-bottom:10px}#appearance .pref-heading{padding-top:10px;margin-bottom:5px}.mix-block{margin-top:6px;padding-top:7px}.mix-head{margin-bottom:7px}}
 @media(forced-colors:active){.mix-row input{appearance:auto}.sound-choices input:checked+span,.pref-tabs [aria-selected=true]{outline:2px solid Highlight;outline-offset:-3px}}
+
+/* Independent pointer sounds, using the active chapter's palette. */
+.feedback-options{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:10px 0 12px}
+.feedback-options label{display:flex;align-items:center;justify-content:center;gap:8px;min-height:36px;padding:4px;border:1px solid #42476c;border-radius:10px;background:#10122c;color:#d8daef;font-size:.8rem;font-weight:620;cursor:pointer}
+.feedback-options input{accent-color:var(--main-a);width:15px;height:15px;cursor:pointer;margin:0;flex-shrink:0}
+.feedback-options label:has(:checked){border-color:rgba(var(--aura),.52);background:rgba(var(--aura),.09);color:#fff}
+.feedback-options label:hover{border-color:var(--main-a)}
+.feedback-options label:has(:disabled){opacity:.52;cursor:default}
+.feedback-options input:disabled{cursor:default}
+@media(max-height:720px){.feedback-options{margin:6px 0}.feedback-options label{min-height:33px}}
+@media(max-width:380px){.feedback-options label{font-size:.74rem;gap:4px}}

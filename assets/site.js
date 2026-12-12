@@ -162,7 +162,7 @@ let leaving=null,localExit=null;
 // The portfolio's Web Audio graph is independent of narration, videos and game frames.
 const siteSound=(()=>{
  const storeKey='practicum-ii.mixer.v1';
- const defaults={music:'pulse',effects:'prism',siteLevel:80,musicLevel:40,effectsLevel:80,muted:false};
+ const defaults={music:'pulse',effects:'prism',siteLevel:80,musicLevel:40,effectsLevel:80,muted:false,hover:true,click:true};
  const styles={
    music:['pulse','drift','lounge','tide','orbit','off'],
    effects:['prism','voltage','arcade','bamboo','ripple','off']
@@ -178,6 +178,7 @@ const siteSound=(()=>{
    for(const key of Object.keys(styles))if(styles[key].includes(saved[key]))prefs[key]=saved[key];
    for(const key of Object.keys(ranges))if(Number.isInteger(saved[key])&&saved[key]>=0&&saved[key]<=100)prefs[key]=saved[key];
    prefs.muted=saved.muted===true;
+   prefs.hover=saved.hover!==false;prefs.click=saved.click!==false;
  }catch{}
  const AC=window.AudioContext||window.webkitAudioContext;
  const OAC=window.OfflineAudioContext||window.webkitOfflineAudioContext;
@@ -186,10 +187,10 @@ const siteSound=(()=>{
  const clips={
    intro:[0,2.54],scroll:[2.86,1.4],shelf:[4.6,1.21],cards:[6,1.36],
    chapter:[7.6,2.12],resource:[11.8,1.17],lesson:[13.2,1.28],back:[14.7,1.26],
-   launch:[16.16,.48],close:[17.90,.31],reverse:[18.38,2.16],tap:[11.8,.175]
+   launch:[16.16,1.32],close:[17.90,.31],reverse:[18.38,2.16],tap:[11.8,.175]
  };
  let ctx,decoder,master,bedBus,fxBus,bed=null,activeFx=null,offline=false,failedAudio=false;
- let phase=0,lastTest=0,started=false,pending=false,launching=false;
+ let phase=0,lastTest=0,started=false,pending=false;
  const now=()=>ctx.currentTime;
  const musicEnabled=()=>prefs.music!=='off'&&prefs.musicLevel>0;
  const fxEnabled=()=>prefs.effects!=='off'&&prefs.effectsLevel>0;
@@ -197,7 +198,6 @@ const siteSound=(()=>{
  function held(){
    if(readingMode)return 'Reading mode';
    if(player.open&&!documentRecord)return 'Game open';
-   if(kelActive)return 'KelloBot is speaking';
    if(document.querySelector('.external-recording[open]')||Array.from(document.querySelectorAll('video')).some(v=>!v.paused&&!v.ended))return 'Video open';
    return '';
  }
@@ -296,28 +296,66 @@ const siteSound=(()=>{
    el('mixer-panel').dataset.playing=playing?'yes':'no';
    el('sound-test').disabled=!fxEnabled()||prefs.muted||!prefs.siteLevel||!!reason||!AC||!OAC;
    const line=el('mix-note');
-   let msg='Site sounds pause for games, videos and KelloBot. Their own volume stays unchanged.';
+   for(const kind of ['hover','click'])el('sound-'+kind).disabled=prefs.effects==='off';
+   let msg='Music softens for KelloBot and fades out for games. Game and video volume stays independent.';
    if(!AC||!OAC||failedAudio)msg='Site audio is unavailable in this browser.';
    else if(prefs.muted)msg='Site sounds are muted. Choose Unmute to hear your mix.';
    else if(!prefs.siteLevel)msg='Raise the site volume to hear your mix.';
    else if(error)msg='Could not load '+caps(error)+'. Try another sound or reload this page.';
    else if(reason)msg=reason+'. Site sounds are paused.';
+   else if(kelActive&&musicEnabled())msg='KelloBot is speaking. Music will return to your chosen level afterwards.';
    else if(!musicEnabled()&&!fxEnabled())msg='Background music and effects are both off.';
    else if(loading.has(prefs.music)||loading.has(prefs.effects))msg='Loading your sounds…';
    else if(ctx&&ctx.state!=='running')msg='Tap a sound or move a volume slider to enable audio.';
    if(line.textContent!==msg)line.textContent=msg;
  }
+ // Control the music separately from the listener's slider. Keep the source
+ // running while the narrator speaks and through a reversible game transition.
+ let musicEnvelope,fade=null,stopTimer=0;
+ function setMusicScene(scene){
+   if(fade?.scene===scene)return;
+   clearTimeout(stopTimer);
+   const at=now(),param=musicEnvelope.gain;
+   const endValue=scene==='game'?0:scene==='speech' ? .20:1;
+   const duration=scene==='game'?1.6:scene==='speech' ? .42:fade?.scene==='game'?1.18:1.05;
+   const start=fade?fade.atValue(at):1;
+   const shape=u=>scene==='speech'?1-(1-u)**2:u*u*(3-2*u);
+   const atValue=t=>start+(endValue-start)*shape(Math.min(1,Math.max(0,(t-at)/duration)));
+   fade={scene,atValue};
+   param.cancelScheduledValues(at);
+   param.setValueAtTime(start,at);
+   // Short ramps can be cancelled at any point without jumping to a preset level.
+   if(start!==endValue)for(let i=1;i<=48;i++){
+     const t=at+duration*i/48;
+     param.linearRampToValueAtTime(atValue(t),t);
+   }
+   if(scene==='game'&&bed){
+     const current=fade;
+     function pauseAtSilence(){
+       if(current!==fade||!bed)return;
+       const remaining=at+duration-now();
+       if(remaining>0&&ctx.state==='running'){
+         stopTimer=setTimeout(pauseAtSilence,Math.ceil(remaining*1000)+12);
+       }else retireMusic(25);
+     }
+     stopTimer=setTimeout(pauseAtSilence,duration*1000+30);
+   }
+ }
  function refresh(){
    if(ctx){
-     const quiet=silent();
+     const reason=held(),gameOpen=reason==='Game open',unavailable=asleep()||prefs.muted||!prefs.siteLevel;
+     const narrating=!!kelActive&&!reason;
      change(master,prefs.muted?0:prefs.siteLevel/115);
      change(bedBus,musicEnabled()?prefs.musicLevel/40:0);
-     change(fxBus,fxEnabled()?prefs.effectsLevel/80:0);
-     if(quiet||!fxEnabled()){
-       if(!launching||asleep()||prefs.muted||!fxEnabled()||!prefs.siteLevel||held()!=='Game open')haltFx();
+     change(fxBus,fxEnabled()?prefs.effectsLevel/80*(narrating ? .30:1):0);
+     if(unavailable||!fxEnabled()||reason||narrating){
+       const opening=gameOpen&&activeFx?.id==='launch'&&!unavailable&&fxEnabled();
+       if(!opening)haltFx(narrating?130:52);
+       if(unavailable||!fxEnabled()||reason&&!gameOpen)stopGestures();
      }
-     if(quiet||!musicEnabled())retireMusic(held()==='Game open'?160:95);
-     else if(ctx.state==='running')runMusic();
+     setMusicScene(gameOpen?'game':narrating?'speech':'normal');
+     if(unavailable||!musicEnabled()||reason&&!gameOpen)retireMusic(110);
+     else if(!gameOpen&&ctx.state==='running')runMusic();
    }
    status();
  }
@@ -337,7 +375,8 @@ const siteSound=(()=>{
      if(!ctx){
        ctx=new AC();
        master=gain(ctx.destination,prefs.siteLevel/115);
-       bedBus=gain(master,prefs.musicLevel/40);
+       musicEnvelope=gain(master,1);
+       bedBus=gain(musicEnvelope,prefs.musicLevel/40);
        fxBus=gain(master,prefs.effectsLevel/80);
        ctx.onstatechange=updateSoon;
      }
@@ -354,17 +393,112 @@ const siteSound=(()=>{
      if(opening)cue('intro');
    }
  }
+ // Small controls use their own short samples. They never cancel a page
+ // transition, so a second hover cannot chop off a chapter swipe.
+ const smallBuffers=new Map(),gestures=new Map();
+ const controls='button:not(:disabled),a[href],summary,.sound-choices label,.choice-row label,.feedback-options label,.reflection-image,.kit-photo';
+ let hovered=null,lastHover=-Infinity,lastClick=-Infinity,tabTime=-Infinity,lastPosition=null;
+ function gestureBuffer(kind){
+   const key=prefs.effects+'/'+kind;
+   if(smallBuffers.has(key))return smallBuffers.get(key);
+   const pcm=window.portfolioGestures?.[prefs.effects]?.[kind];
+   if(!pcm)return;
+   const raw=atob(pcm),buf=ctx.createBuffer(1,raw.length/2,24000),data=buf.getChannelData(0);
+   for(let i=0;i<data.length;i++){
+     const v=raw.charCodeAt(i*2)|raw.charCodeAt(i*2+1)<<8;
+     data[i]=(v>=32768?v-65536:v)/32768;
+   }
+   smallBuffers.set(key,buf);
+   return buf;
+ }
+ function stopGestures(kind){
+   for(const [key,item] of gestures)if(!kind||key===kind){
+     release(item,28);gestures.delete(key);
+   }
+ }
+ function gesture(kind,control,x){
+   if(!ctx||!prefs[kind]||!fxEnabled()||silent())return;
+   const press=kind==='click',time=performance.now();
+   if(!press&&(time-lastHover<92||time-lastClick<105||ctx.state!=='running'))return;
+   const buffer=gestureBuffer(kind);
+   if(!buffer)return;
+   if(press){lastClick=time;stopGestures('hover')}else lastHover=time;
+   stopGestures(kind);
+   const card=control?.matches('.map-link,.chapter-card,.tile,.big-art,.kit-photo,.plan-paper,.reflection-image')||control?.closest('.kit-photo,.covers');
+   const nav=control?.closest('.resource-jump,.lesson-jump,.nav,.pref-tabs');
+   const source=ctx.createBufferSource();
+   source.buffer=buffer;
+   source.playbackRate.value=card ? .93:nav?1.055:1;
+   const volume=press?(control?.matches('[data-play],.kello-listen,.video-play') ? .65:.86):(card ? .90:.75);
+   const g=gain(fxBus,volume);
+   let pan=null;
+   if(ctx.createStereoPanner&&Number.isFinite(x)){
+     pan=ctx.createStereoPanner();
+     pan.pan.value=Math.max(-.32,Math.min(.32,(x/innerWidth-.5)*.62));
+     source.connect(pan);pan.connect(g);
+   }else source.connect(g);
+   const item={source,g};
+   gestures.set(kind,item);
+   source.onended=()=>{
+     source.disconnect();pan?.disconnect();g.disconnect();
+     if(gestures.get(kind)===item)gestures.delete(kind);
+   };
+   source.start();
+ }
+ function bindGestures(){
+   // Track real cursor movement, not pointer entries caused by scrolling,
+   // a sliding gallery or a child icon moving underneath a stationary mouse.
+   document.addEventListener('pointermove',e=>{
+     if(e.pointerType==='touch'||e.buttons||!ctx||!prefs.hover)return;
+     if(lastPosition&&lastPosition.x===e.clientX&&lastPosition.y===e.clientY)return;
+     lastPosition={x:e.clientX,y:e.clientY};
+     const next=e.target.closest?.('.kit-photo')||e.target.closest?.(controls);
+     if(next===hovered)return;
+     hovered=next;
+     if(next&&!next.closest('[inert],.push-out,.departing'))gesture('hover',next,e.clientX);
+   },{passive:true,capture:true});
+   document.addEventListener('pointerout',e=>{
+     if(!e.relatedTarget){hovered=null;lastPosition=null}
+   },{passive:true});
+   document.addEventListener('keydown',e=>{if(e.key==='Tab')tabTime=performance.now()},true);
+   document.addEventListener('focusin',e=>{
+     if(performance.now()-tabTime>250)return;
+     tabTime=-Infinity;
+     const focus=e.target.closest?.(controls);
+     if(focus)gesture('hover',focus);
+   });
+   document.addEventListener('click',e=>{
+     if(e.button!==0||e.target.closest?.('video,audio,iframe,[inert]'))return;
+     // Label activation forwards a second click to the associated input.
+     const label=e.target.closest?.('label');
+     if(label?.control&&e.target!==label.control)return;
+     gesture('click',e.target.closest?.(controls),e.detail?e.clientX:undefined);
+   },{capture:true,passive:true});
+   for(const kind of ['hover','click']){
+     const toggle=el('sound-'+kind);
+     toggle.onchange=()=>{
+       prefs[kind]=toggle.checked;
+       if(!prefs[kind])stopGestures(kind);
+       save();
+       if(prefs[kind]){
+         enable();
+         if(kind==='click'||!prefs.click)gesture(kind,toggle);
+       }
+     };
+   }
+ }
  // Use the motion mix as a sample bank. Each offset is the corresponding
  // movement's start in the approved Prism and Voltage comparison.
  function cue(id,dir=1,strength=1,preview=false){
    if(!ctx||!fxEnabled()||silent()||!clips[id])return;
    if(!preview&&reducedMotion.matches&&id!=='close')id='tap';
-   if(!preview&&settings.open&&id!=='tap')return;
+   if(id==='tap'&&(!prefs.click||performance.now()-lastClick<100))return;
+   if(!preview&&((settings.open&&id!=='tap')||kelActive))return;
    const key=prefs.effects,requested=performance.now(),stamp=++lastTest;
    const play=buf=>{
-     if(!buf||key!==prefs.effects||stamp!==lastTest||silent()||!fxEnabled()||(!preview&&performance.now()-requested>145))return;
+     if(!buf||key!==prefs.effects||stamp!==lastTest||silent()||(!preview&&kelActive)||!fxEnabled()||(!preview&&performance.now()-requested>145))return;
      const [from,duration]=clips[id];
-     haltFx(45);
+     haltFx(id==='launch'?340:45);
      const g=gain(fxBus,0),source=ctx.createBufferSource();
      source.buffer=buf;
      if(dir<0&&buf.numberOfChannels===2){
@@ -384,16 +518,10 @@ const siteSound=(()=>{
    if(cache.has(key))play(cache.get(key));
    else if(id!=='launch')load(key,true).then(play);
  }
- function game(){
-   cue('launch');
-   launching=activeFx?.id==='launch';
-   if(launching){
-     const clip=activeFx;
-     setTimeout(()=>{if(clip===activeFx)haltFx();launching=false},440);
-   }
- }
+ function game(){cue('launch',1,.59)}
  function caps(n){return n[0].toUpperCase()+n.slice(1)}
  function show(){
+   for(const kind of ['hover','click'])el('sound-'+kind).checked=prefs[kind];
    const mute=el('sound-mute');
    mute.setAttribute('aria-pressed',String(prefs.muted));
    mute.querySelector('span').textContent=prefs.muted?'Unmute':'Mute';
@@ -440,7 +568,7 @@ const siteSound=(()=>{
        label.title=descriptions[name];span.textContent=caps(name);
        label.append(input,span);group.append(label);
        input.onchange=()=>{
-         if(key==='effects'){++lastTest;haltFx()}
+         if(key==='effects'){++lastTest;haltFx();stopGestures()}
          prefs[key]=name;commit();
          if(key==='effects'&&name!=='off')cue('resource',1,1,true);
        };
@@ -452,14 +580,15 @@ const siteSound=(()=>{
    el('sound-mute').onclick=()=>{prefs.muted=!prefs.muted;commit()};
    el('sound-test').onclick=()=>{enable();cue('chapter',1,1,true)};
    el('reset-sound').onclick=()=>{
-     ++lastTest;haltFx();Object.assign(prefs,defaults);commit();
+     ++lastTest;haltFx();stopGestures();Object.assign(prefs,defaults);commit();
    };
    settings.addEventListener('close',()=>{++lastTest;settings.scrollTop=0});
    for(const event of ['pointerdown','pointerup','click','keydown'])document.addEventListener(event,interact,{capture:true,passive:true});
+   bindGestures();
    for(const event of ['play','playing','pause','ended','emptied','error'])document.addEventListener(event,e=>{
      if(e.target.tagName==='VIDEO')updateSoon();
    },true);
-   player.addEventListener('close',()=>{launching=false;refresh()});
+   player.addEventListener('close',refresh);
    window.addEventListener('pagehide',()=>{offline=true;refresh()});
    window.addEventListener('pageshow',()=>{offline=false;refresh()});
    document.addEventListener('visibilitychange',refresh);
@@ -760,7 +889,7 @@ function playKello(btn){
  kelActive=btn;siteSound.refresh();
  btn.setAttribute('aria-pressed','true');btn.lastElementChild.textContent='Stop';
  btn.setAttribute('aria-label','Stop KelloBot narration');
- const fail=()=>{if(kelActive===btn){silenceKello();btn.lastElementChild.textContent='Retry';btn.setAttribute('aria-label','Retry KelloBot narration')}};
+ const fail=()=>{if(kelActive===btn&&kelReader.onerror===fail){silenceKello();btn.lastElementChild.textContent='Retry';btn.setAttribute('aria-label','Retry KelloBot narration')}};
  kelReader.src='assets/kellobot/'+btn.dataset.narration+'.mp3?v=9';
  kelReader.onended=silenceKello;kelReader.onerror=fail;
  kelReader.play().catch(fail);
@@ -1136,7 +1265,7 @@ function showMenu(open){
 }
 menu.onclick=()=>showMenu(menu.getAttribute('aria-expanded')!=='true');
 let running;
-function showPage(){
+function showPage(source=null){
  silenceKello();
  if(settings.open)settings.close();
  localExit?.();leaving?.();
@@ -1149,6 +1278,9 @@ function showPage(){
  const sign=previous&&pages.indexOf(view)<pages.indexOf(previous)?-1:1;
  const lesson=target.closest('.resource-lesson');
  const tab=target.closest('.resource-block');
+ // A switch inside the lesson area is an in-place update. Links from other
+ // sections and direct URLs still bring the lesson into view.
+ const inPlace=lesson&&!changed&&box.contains(source);
  const motion=previous&&!reducedMotion.matches&&view.animate;
  const requested=navigationRequest===id;
  navigationRequest=null;
@@ -1184,10 +1316,12 @@ function showPage(){
  const toTop=target===view;
  if(!changed&&!lesson&&requested&&id!=='construction'&&Math.abs(scrollY-(toTop?0:scrollY+target.getBoundingClientRect().top-mainHeader.offsetHeight-18))>64)
    siteSound.cue(['library','chapters','home'].includes(id)?'scroll':'tap',1,.72);
- const dest=toTop?title:target;
- if(location.hash){dest.tabIndex=-1;dest.focus({preventScroll:true})}
- const top=toTop?0:Math.max(0,scrollY+target.getBoundingClientRect().top-mainHeader.offsetHeight-18);
- window.scrollTo({top,behavior:!changed&&motion&&requested&&!lesson?'smooth':'instant'});
+ if(!inPlace){
+   const dest=toTop?title:target;
+   if(location.hash){dest.tabIndex=-1;dest.focus({preventScroll:true})}
+   const top=toTop?0:Math.max(0,scrollY+target.getBoundingClientRect().top-mainHeader.offsetHeight-18);
+   window.scrollTo({top,behavior:!changed&&motion&&requested&&!lesson?'smooth':'instant'});
+ }
  if(changed&&!motion&&previous){running=softFade(view)}
  if(changed&&motion){
    running=arrive(view,sign);
@@ -1201,7 +1335,10 @@ renderMaterials();
 selectLesson(el('lesson-1'));
 decorate();initVisuals();makeShelf();addEmblems();setupAppearance();siteSound.bind();
 updateHeaderLayout();showPage();
-window.addEventListener('hashchange',showPage);
+window.addEventListener('hashchange',event=>{
+ // Back and Forward between resource tabs should behave like tab clicks.
+ showPage(el(new URL(event.oldURL).hash.slice(1)));
+});
 window.addEventListener('scroll',scrollMotion,{passive:true});
 window.addEventListener('resize',updateHeaderLayout);
 window.addEventListener('resize',requestMeasure);window.addEventListener('load',requestMeasure);
@@ -1234,7 +1371,7 @@ document.addEventListener('click',event=>{
   if(location.hash!=='#'+id){
    try{history.pushState(null,'','#'+id)}catch{location.hash=id;return}
   }
-  showPage();return;
+  showPage(a);return;
  }
  const b=event.target.closest('button');if(!b)return;
  if(b.dataset.play)openPlayer(gameById(b.dataset.play),true,b);
