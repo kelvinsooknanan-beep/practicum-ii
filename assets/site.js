@@ -112,9 +112,6 @@ function setupQuestions(){
  direct.addEventListener('click',()=>{direct.href=emailLink()});
  form.addEventListener('input',resetState);
  resetState();
- if(location.protocol==='file:'){
-  el('qa-privacy').textContent='Your email app will open a draft for you to send. Leave out student names and private details.';
- }
  form.addEventListener('submit',event=>{
   if(!input.value.trim()){
    event.preventDefault();input.setCustomValidity('Please type a question.');input.reportValidity();return;

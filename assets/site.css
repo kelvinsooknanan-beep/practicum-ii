@@ -845,7 +845,7 @@ html[data-appearance=standard] .kit-viewer{border-color:#b09fff;box-shadow:0 0 1
 .ask-bottom{align-items:flex-end;margin-top:14px}
 .ask-bottom label{flex:1;min-width:0}
 #qa-form label{font-size:.925rem;font-weight:650}
-#qa-count,#qa-form label span,#qa-privacy,#qa-status{font-weight:400;font-size:.8125rem;color:var(--qa-secondary)}
+#qa-count,#qa-form label span,#qa-status{font-weight:400;font-size:.8125rem;color:var(--qa-secondary)}
 #qa-count{font-variant-numeric:tabular-nums}
 #qa-form :is(input[type=email],textarea){display:block;min-width:0;width:100%;margin-top:7px;font:400 1rem/1.45 "Segoe UI",system-ui,sans-serif;padding:12px 14px;color:var(--qa-label);background:var(--qa-field);border-radius:12px;border:1px solid var(--qa-stroke);caret-color:var(--qa-tint)}
 #qa-form textarea{resize:vertical;min-height:96px;max-height:360px}
@@ -856,7 +856,7 @@ html[data-appearance=standard] .kit-viewer{border-color:#b09fff;box-shadow:0 0 1
 .send-qa:hover{filter:brightness(1.08)}
 html[data-motion=full] .send-qa svg{transition:transform .25s var(--ease)}
 html[data-motion=full] .send-qa:is(:hover,:focus-visible) svg{transform:translate(2px,-2px)}
-#qa-privacy,#qa-status:not(:empty){margin-top:12px;line-height:1.5}
+#qa-status:not(:empty){margin-top:12px;line-height:1.5}
 #qa-status{color:var(--qa-tint)}
 .footer-inner{border-top:1px solid var(--line);padding-top:22px}
 html[data-appearance=read] .site-footer{--qa-tint:#135648;--qa-secondary:#445a54;--qa-label:#142e2a;--qa-ink:#fff;--qa-dim:#576c67;--qa-field:white;--qa-stroke:#8aa199;--qa-action:#17594e}

@@ -7,7 +7,7 @@
   <title>Practicum II e‑Portfolio | Kelvin Sooknanan</title>
   <meta name="theme-color" content="#090923">
   <meta name="description" content="Explore Kelvin Sooknanan’s Practicum II study of digital citizenship at Skeldon High School. Play the games and see the materials used with Grade 7A.">
-  <link rel="stylesheet" href="assets/site.css?v=9">
+  <link rel="stylesheet" href="assets/site.css?v=10">
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -309,17 +309,16 @@
           <label for="qa-question">Your question</label>
           <span id="qa-count">0 / 1000</span>
         </div>
-        <textarea id="qa-question" rows="3" name="Question" required maxlength="1000" placeholder="What would you like to know?" aria-describedby="qa-privacy"></textarea>
+        <textarea id="qa-question" rows="3" name="Question" required maxlength="1000" placeholder="What would you like to know?"></textarea>
         <div class="ask-bottom">
           <label for="qa-email">Your email <span>(optional)</span>
             <input type="email" name="email" id="qa-email" maxlength="254" autocomplete="email" placeholder="you@example.com" inputmode="email">
           </label>
-          <button class="send-qa" type="submit" aria-describedby="qa-privacy">
+          <button class="send-qa" type="submit">
             Send question
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 18-7-7 18-3-8-8-3Zm8 3L21 3"/></svg>
           </button>
         </div>
-        <p id="qa-privacy">FormSubmit opens in a new tab. Please leave out student names and private details.</p>
         <p role="status" id="qa-status"></p>
       </form>
     </section>
@@ -363,7 +362,7 @@
   <noscript><p class="wrap">Enable JavaScript in your browser to use the embedded materials and games.</p></noscript>
   <script src="assets/catalog.js?v=9"></script>
   <script src="assets/supplement.js?v=9"></script>
-  <script src="assets/site.js?v=9"></script>
+  <script src="assets/site.js?v=10"></script>
   <script>
     if (!document.getElementById('lesson-resources').childElementCount) {
       document.getElementById('archive-warning').hidden = false;
