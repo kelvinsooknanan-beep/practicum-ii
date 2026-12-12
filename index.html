@@ -7,7 +7,7 @@
   <title>Practicum II e‑Portfolio | Kelvin Sooknanan</title>
   <meta name="theme-color" content="#090923">
   <meta name="description" content="Explore Kelvin Sooknanan’s Practicum II study of digital citizenship at Skeldon High School. Play the games and see the materials used with Grade 7A.">
-  <link rel="stylesheet" href="assets/site.css?v=8">
+  <link rel="stylesheet" href="assets/site.css?v=9">
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -246,7 +246,7 @@
             <a href="assets/kit-gallery/classquest-display.jpg" target="_blank" rel="noopener">
               <img src="assets/kit-gallery/classquest-display.jpg" width="1600" height="1200" loading="lazy" decoding="async" alt="Kelvin Sooknanan stands beside the exhibition materials and a monitor displaying ClassQuest.">
             </a>
-            <figcaption>ClassQuest at the display</figcaption>
+            <figcaption>Boss Man Kelvin Himself 😂</figcaption>
           </figure>
           <figure class="kit-photo">
             <a href="assets/kit-gallery/projected-recording.jpg" target="_blank" rel="noopener">
@@ -286,6 +286,43 @@
   </dialog>
 
   <footer class="site-footer">
+    <section class="wrap questions" aria-labelledby="qa-title">
+      <div class="ask-copy">
+        <div class="qa-tag">
+          <svg viewBox="0 0 28 28" aria-hidden="true"><path d="M17 15v1a3 3 0 0 1-3 3H9l-5 4v-5a3 3 0 0 1-2-3V7a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v1M7.5 9a2.4 2.4 0 0 1 4.7.4c0 1.6-2.2 1.7-2.2 3M10 15v.1"/><path d="M16 19v1a3 3 0 0 0 3 3h2l4 2.5V22a3 3 0 0 0 1-2v-7a3 3 0 0 0-3-3h-7a3 3 0 0 0-3 3v2M17 14h5M20 18h2"/></svg>
+          Q&amp;A
+        </div>
+        <h2 id="qa-title">Ask Kelvin a question</h2>
+        <p>Curious about a lesson, a game or the study? Leave your email if you’d like a reply.</p>
+        <a class="direct-email" id="direct-email" href="mailto:kelvin.sooknanan@cpce.gy?subject=Practicum%20II%20question" title="Open your email app">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="3"/><path d="m3.5 7 8.5 6 8.5-6"/></svg>
+          kelvin.sooknanan@cpce.gy
+        </a>
+      </div>
+      <form id="qa-form" method="post" action="https://formsubmit.co/kelvin.sooknanan@cpce.gy" target="_blank" rel="noopener" accept-charset="UTF-8" aria-labelledby="qa-title">
+        <input type="hidden" name="_subject" value="Practicum II • Portfolio question">
+        <input type="hidden" name="_template" value="table">
+        <input type="hidden" name="_url" value="https://kelvinsooknanan-beep.github.io/practicum-ii/">
+        <input type="text" name="_honey" tabindex="-1" autocomplete="off" hidden aria-hidden="true">
+        <input type="hidden" name="Section" value="Practicum II">
+        <div class="ask-label">
+          <label for="qa-question">Your question</label>
+          <span id="qa-count">0 / 1000</span>
+        </div>
+        <textarea id="qa-question" rows="3" name="Question" required maxlength="1000" placeholder="What would you like to know?" aria-describedby="qa-privacy"></textarea>
+        <div class="ask-bottom">
+          <label for="qa-email">Your email <span>(optional)</span>
+            <input type="email" name="email" id="qa-email" maxlength="254" autocomplete="email" placeholder="you@example.com" inputmode="email">
+          </label>
+          <button class="send-qa" type="submit" aria-describedby="qa-privacy">
+            Send question
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 18-7-7 18-3-8-8-3Zm8 3L21 3"/></svg>
+          </button>
+        </div>
+        <p id="qa-privacy">FormSubmit opens in a new tab. Please leave out student names and private details.</p>
+        <p role="status" id="qa-status"></p>
+      </form>
+    </section>
     <div class="wrap footer-inner"><p><strong>Kelvin Sooknanan</strong><br>Secondary TVET – Information Technology</p><p>Practicum II · Skeldon High School</p></div>
   </footer>
 
@@ -306,6 +343,11 @@
         </div>
         <p id="motion-description" role="status">Moving circuits, floating icons and chapter transitions.</p>
       </fieldset>
+      <button id="listen-toggle" class="reader-toggle" type="button" aria-pressed="true" aria-labelledby="listen-title" aria-describedby="listen-explain">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10v4m4-8v12m5-15v18m5-14v10m4-7v4"/></svg>
+        <span><strong id="listen-title">Listen buttons</strong><small id="listen-explain">Show KelloBot in chapters and card activities</small></span>
+        <i aria-hidden="true"></i>
+      </button>
       <button id="read-mode" class="reader-toggle" type="button" aria-pressed="false">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5Q17 3 12 6v14"/></svg>
         <span><strong>Reading mode</strong><small>Quiet layout with adjustable text size</small></span>
@@ -319,9 +361,9 @@
   </dialog>
 
   <noscript><p class="wrap">Enable JavaScript in your browser to use the embedded materials and games.</p></noscript>
-  <script src="assets/catalog.js?v=8"></script>
-  <script src="assets/supplement.js?v=8"></script>
-  <script src="assets/site.js?v=8"></script>
+  <script src="assets/catalog.js?v=9"></script>
+  <script src="assets/supplement.js?v=9"></script>
+  <script src="assets/site.js?v=9"></script>
   <script>
     if (!document.getElementById('lesson-resources').childElementCount) {
       document.getElementById('archive-warning').hidden = false;

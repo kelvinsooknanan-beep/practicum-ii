@@ -177,6 +177,14 @@ function score(){
 score();
 
 // One local voice channel for prompts, choices and feedback. Cancel stale callbacks on navigation.
+const cardListening=params.get('listen')!=='off';
+if(!cardListening){
+ listen.hidden=true;
+ auto.checked=false;
+ auto.disabled=true;
+ auto.closest('.read-check').hidden=true;
+ get('audio-note').hidden=true;
+}
 const reader=new Audio();
 let token=0,playlist=[id==='scam'?'pick':id+'-intro'];
 function stopReading(){
@@ -186,7 +194,7 @@ function stopReading(){
 }
 function readAloud(list=playlist){
  stopReading();
- if(busy||!list.length)return;
+ if(!cardListening||busy||!list.length)return;
  const stamp=token;
  listen.setAttribute('aria-pressed','true');get('speak-label').textContent='Stop';
  function fail(){
@@ -358,7 +366,7 @@ async function deal(index){
  playlist=[id+'-'+n,id+'-ask'];
  if(id==='roll')playlist.unshift('rollsum-'+n);
  if(id==='scam')playlist.unshift('color-'+containers[index]);
- draw.hidden=true;waiting=true;busy=false;listen.disabled=auto.disabled=false;
+ draw.hidden=true;waiting=true;busy=false;listen.disabled=auto.disabled=!cardListening;
  question.focus({preventScroll:true});
  if(auto.checked)readAloud();
 }

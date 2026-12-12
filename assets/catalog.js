@@ -563,7 +563,7 @@ window.portfolioAssets = {
       "title": "CyberTown",
       "desc": "Explore the town and decide how to respond to online situations.",
       "src": "assets/games/cybertown.html",
-      "edition": "Classroom game with KelloBot audio"
+      "edition": "Original digital game"
     },
     {
       "lesson": 2,
@@ -579,7 +579,7 @@ window.portfolioAssets = {
       "title": "Hallway Dash",
       "desc": "Read the message, spot the warning sign and choose a safe response.",
       "src": "assets/games/hallway-dash.html",
-      "edition": "Classroom game with KelloBot audio"
+      "edition": "Original digital game"
     },
     {
       "lesson": 3,
@@ -587,7 +587,7 @@ window.portfolioAssets = {
       "title": "Credit Detective",
       "desc": "Examine the clues and decide who should receive credit.",
       "src": "assets/games/credit-detective.html",
-      "edition": "Classroom game with KelloBot audio"
+      "edition": "Original digital game"
     },
     {
       "lesson": 4,
@@ -595,7 +595,7 @@ window.portfolioAssets = {
       "title": "Knock Knock",
       "desc": "Listen to a visitor’s request and choose how to protect your information.",
       "src": "assets/games/knock-knock-game.html",
-      "edition": "Classroom game with KelloBot audio"
+      "edition": "Original digital game"
     },
     {
       "lesson": 0,

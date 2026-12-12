@@ -71,8 +71,69 @@ function applyAppearance(asReader){
  rotate=!reducedMotion.matches;hold=false;cycle();
  revealOnScroll(activePage);
 }
+// KelloBot reads the portfolio and the four card activities. The digital games manage their own audio.
+const listenPreference='practicum-ii.listen';
+let listenEnabled=true;
+try{listenEnabled=localStorage.getItem(listenPreference)!=='off'}catch{}
+function setListening(enabled,save=false){
+ listenEnabled=enabled;
+ if(!enabled)silenceKello();
+ root.dataset.listening=enabled?'on':'off';
+ el('listen-toggle').setAttribute('aria-pressed',String(enabled));
+ for(const btn of $$('button[data-narration]'))btn.hidden=!enabled;
+ if(save)try{
+  if(enabled)localStorage.removeItem(listenPreference);
+  else localStorage.setItem(listenPreference,'off');
+ }catch{}
+}
+function setupQuestions(){
+ const form=el('qa-form'),input=el('qa-question'),reply=el('qa-email'),status=el('qa-status');
+ const direct=el('direct-email');
+ function resetState(){
+  status.textContent='';
+  input.setCustomValidity('');
+  el('qa-count').textContent=input.value.length+' / '+input.maxLength;
+ }
+ function sectionName(){
+  const title=$('h1',activePage)?.textContent.trim()||'Practicum II';
+  if(activePage.id==='chapter-3'){
+   const lesson=$('.resource-lesson:not([hidden]) .resource-head h3',activePage);
+   if(lesson)return 'Chapter 3 · '+lesson.textContent.trim();
+  }
+  return title;
+ }
+ function emailLink(){
+  const body=input.value.trim();
+  const lines=body?[body,'',sectionName()]:[];
+  if(body&&reply.value.trim())lines.push('Reply to '+reply.value.trim());
+  return 'mailto:kelvin.sooknanan@cpce.gy?subject='+encodeURIComponent('Practicum II question')+
+         (lines.length?'&body='+encodeURIComponent(lines.join('\r\n')):'');
+ }
+ direct.addEventListener('click',()=>{direct.href=emailLink()});
+ form.addEventListener('input',resetState);
+ resetState();
+ if(location.protocol==='file:'){
+  el('qa-privacy').textContent='Your email app will open a draft for you to send. Leave out student names and private details.';
+ }
+ form.addEventListener('submit',event=>{
+  if(!input.value.trim()){
+   event.preventDefault();input.setCustomValidity('Please type a question.');input.reportValidity();return;
+  }
+  if(form.elements.namedItem('_honey').value){event.preventDefault();return}
+  form.elements.namedItem('Section').value=sectionName();
+  if(location.protocol==='file:'){
+   event.preventDefault();status.textContent='Send the draft from your email app. You can also use the email address shown here.';
+   location.href=emailLink();return;
+  }
+  // A native form keeps the question in this tab until the service confirms delivery.
+  status.textContent='Check the FormSubmit tab to finish. If it didn’t open, use the email link to send your question directly.';
+ });
+}
 function setupAppearance(){
  setupReading();
+ setupQuestions();
+ setListening(listenEnabled);
+ el('listen-toggle').onclick=()=>preservePlace(()=>setListening(!listenEnabled,true));
  gear.onclick=openSettings;
  el('pref-close').onclick=()=>settings.close();
  settings.addEventListener('click',e=>{if(e.target===settings)settings.close()});
@@ -87,7 +148,7 @@ function setupAppearance(){
  };
  el('exit-reading').onclick=()=>{applyAppearance(false);gear.focus({preventScroll:true})};
  el('reset-appearance').onclick=()=>{
-  settings.close();motion='full';textStep=0;
+  settings.close();motion='full';textStep=0;setListening(true,true);
   $('input[value="full"]',settings).checked=true;
   applyAppearance(false);gear.focus({preventScroll:true});
  };
@@ -374,31 +435,35 @@ function resourceRail(n,keys,name){
  return '<nav class="resource-jump" aria-label="'+name+' resources" style="--items:'+keys.length+'"><span class="rail-light" aria-hidden="true"><i></i></span>'+links.join('')+'</nav>';
 }
 function kbutton(key,subject){
- return '<button type="button" class="kello-listen" aria-label="Listen to '+subject+' with KelloBot" data-narration="'+key+'" aria-pressed="false"><span class="levels" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span>Listen</span></button>';
+ return '<button type="button" class="kello-listen" aria-label="Listen to '+escapeHTML(subject)+' with KelloBot" data-narration="'+key+'" aria-pressed="false"><span class="levels" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span>Listen</span></button>';
 }
 const kelReader=new Audio();let kelActive=null;
 function silenceKello(){
  kelReader.onended=kelReader.onerror=null;
  kelReader.pause();
- if(kelActive){kelActive.setAttribute('aria-pressed','false');kelActive.lastElementChild.textContent='Listen'}
+ if(kelActive){kelActive.setAttribute('aria-pressed','false');kelActive.lastElementChild.textContent='Listen';kelActive.setAttribute('aria-label',kelActive.dataset.listenLabel)}
  kelActive=null;
 }
 function playKello(btn){
+ if(!listenEnabled||btn.hidden)return;
  const same=kelActive===btn;
  silenceKello();if(same)return;
  pauseVideos(main);stopExternal();
  kelActive=btn;
  btn.setAttribute('aria-pressed','true');btn.lastElementChild.textContent='Stop';
- const fail=()=>{if(kelActive===btn){silenceKello();btn.lastElementChild.textContent='Retry'}};
- kelReader.src='assets/kellobot/'+btn.dataset.narration+'.mp3';
+ btn.setAttribute('aria-label','Stop KelloBot narration');
+ const fail=()=>{if(kelActive===btn){silenceKello();btn.lastElementChild.textContent='Retry';btn.setAttribute('aria-label','Retry KelloBot narration')}};
+ kelReader.src='assets/kellobot/'+btn.dataset.narration+'.mp3?v=9';
  kelReader.onended=silenceKello;kelReader.onerror=fail;
  kelReader.play().catch(fail);
 }
 function setupReading(){
- for(const id of ['plan-of-approach','classroom-setup','construction','construction-timeline']){
-  const section=el(id);
-  $('h2',section).insertAdjacentHTML('afterend',kbutton(id,$('h2',section).textContent));
+ const sectionTracks=["problem","purpose","objectives","limitations","target-group","teaching-approaches","plan-of-approach","classroom-setup","construction","construction-timeline","reflective-teaching","supervisor-feedback","lesson-reflections","lesson-evaluations","oral-followup","recommendations","benefits","next-development"];
+ for(const id of sectionTracks){
+  const heading=$('h2,h3',el(id));
+  heading.insertAdjacentHTML('afterend',kbutton(id,heading.textContent));
  }
+ for(const btn of $$('button[data-narration]'))btn.dataset.listenLabel=btn.getAttribute('aria-label');
  document.addEventListener('click',e=>{const btn=e.target.closest('[data-narration]');if(btn)playKello(btn)});
  document.addEventListener('play',e=>{if(e.target.tagName==='VIDEO')silenceKello()},true);
  window.addEventListener('pagehide',silenceKello);
@@ -517,7 +582,7 @@ function openPlayer(record,game,source){
  pauseVideos(main);stopExternal();
  opener=source;
  $('#player-title').textContent=record.title;
- const gameURL=game?record.src+(record.src.includes('?')?'&':'?')+'v=8'+(sets[record.id]?'&motion='+document.documentElement.dataset.motion:''):'';
+ const gameURL=game?record.src+(record.src.includes('?')?'&':'?')+'v=9'+(sets[record.id]?'&motion='+root.dataset.motion+'&listen='+root.dataset.listening:''):'';
  $('.pop',stage).href=game?gameURL:record.path+'/preview.pdf';
  $('.pop',stage).innerHTML=(game?'New tab':'PDF')+' <span class="out-arrow" aria-hidden="true"></span>';
  content.replaceChildren();
@@ -787,6 +852,7 @@ function showPage(){
  }else if(id==='construction')selectLesson($('.resource-lesson:not([hidden])'),$('.resource-lesson:not([hidden]) .resource-block:not([hidden])'),false);
  if(changed){
   direction=1;
+  if(view.id==='miscellaneous')for(const img of $$('.kit-photo img',view))img.loading='eager';
   if(view.id!=='chapter-3')loadPosters(view);
   else loadPosters($('.resource-lesson:not([hidden]) .resource-block:not([hidden])'));
   revealOnScroll(view);
@@ -859,6 +925,7 @@ document.addEventListener('keydown',e=>{
 });
 document.addEventListener('toggle',event=>{
  const item=event.target;
+ if(item.matches('.external-recording[open]'))silenceKello();
  if(item.matches('.clip-list[open]'))loadPosters(item);
  if(item.matches('.clip-list:not([open])'))pauseVideos(item);
  if(item.matches('.external-recording')){
