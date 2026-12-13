@@ -939,13 +939,80 @@ html[data-motion=full] [data-playing=yes] .mix-meter i{animation-name:voiceMeter
 @media(max-height:720px){#appearance{top:8px}.pref-tabs{margin-bottom:10px}#appearance .pref-heading{padding-top:10px;margin-bottom:5px}.mix-block{margin-top:6px;padding-top:7px}.mix-head{margin-bottom:7px}}
 @media(forced-colors:active){.mix-row input{appearance:auto}.sound-choices input:checked+span,.pref-tabs [aria-selected=true]{outline:2px solid Highlight;outline-offset:-3px}}
 
-/* Independent pointer sounds, using the active chapter's palette. */
-.feedback-options{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:10px 0 12px}
-.feedback-options label{display:flex;align-items:center;justify-content:center;gap:8px;min-height:36px;padding:4px;border:1px solid #42476c;border-radius:10px;background:#10122c;color:#d8daef;font-size:.8rem;font-weight:620;cursor:pointer}
-.feedback-options input{accent-color:var(--main-a);width:15px;height:15px;cursor:pointer;margin:0;flex-shrink:0}
-.feedback-options label:has(:checked){border-color:rgba(var(--aura),.52);background:rgba(var(--aura),.09);color:#fff}
-.feedback-options label:hover{border-color:var(--main-a)}
-.feedback-options label:has(:disabled){opacity:.52;cursor:default}
-.feedback-options input:disabled{cursor:default}
-@media(max-height:720px){.feedback-options{margin:6px 0}.feedback-options label{min-height:33px}}
-@media(max-width:380px){.feedback-options label{font-size:.74rem;gap:4px}}
+/* A dedicated settings tab for the visitor's hover and click sounds. */
+#appearance{width:min(468px,94vw);top:max(8px,min(calc(var(--header-height) + 12px),calc(100dvh - 740px)))}
+#appearance .pref-tabs{grid-template-columns:1fr 1fr 1.07fr;margin-bottom:13px}
+#appearance .pref-tabs button{gap:6px;font-size:.825rem;min-width:0}
+#appearance .pref-tabs svg{width:16px;height:16px}
+#tones-panel{--tone:var(--main-a);--tone-soft:var(--main-b)}
+#tone-link{display:flex;align-items:center;gap:10px;border-radius:11px;border:1px solid #43486c;padding:9px 12px;background:#12132e;width:100%;margin:10px 0;color:#ececfc;font-size:.84rem;font-weight:650}
+#tone-link span{margin-left:auto;color:var(--main-a);font-size:.8rem}
+#tone-link:hover{border-color:var(--main-a)}
+#appearance #tone-link svg{width:16px;height:16px}
+#tones-panel .hover-channel{--tone:#7fe8ff;--tone-soft:#62aaff}
+#tones-panel .click-channel{--tone:#c7afff;--tone-soft:#9d8aff}
+.tone-channel{padding-bottom:10px;border-bottom:1px solid #383a5a;margin-bottom:10px}
+.tone-head,.tone-head h3,.tone-rise,.tone-pitch,.tone-stepper,.tone-test,#reset-tones{display:flex;align-items:center;gap:10px}
+#appearance .tone-head h3{font-size:1rem;gap:8px;letter-spacing:-.015em;line-height:1.2;margin-right:auto}
+#appearance .tone-head h3 svg{color:var(--tone);width:19px;height:19px}
+.tone-head h3 span{font-size:.72rem;line-height:1.5;padding:1px 7px;background:#242948;font-weight:700;border-radius:6px;color:var(--tone);letter-spacing:.03em}
+.tone-test{min-height:30px;justify-content:center;border:1px solid #45496c;background:#151633;color:var(--tone);border-radius:9px;gap:5px;font-size:.78rem;font-weight:650;padding:0 10px}
+.tone-test:hover:not(:disabled),.tone-test[aria-pressed=true]{border-color:var(--tone);background:#302f54}
+#appearance .tone-test svg{fill:currentColor;stroke:none;width:13px;height:13px}
+.tone-switch{position:relative;appearance:none;-webkit-appearance:none;border-radius:30px;background:#484d70;height:23px;width:41px;cursor:pointer;margin:0;flex:none}
+.tone-switch:before{content:"";position:absolute;left:4px;top:4px;width:15px;height:15px;border-radius:100%;background:#fff}
+.tone-switch:checked{background:var(--tone)}
+.tone-switch:checked:before{left:22px;background:#101129}
+html[data-motion=full] .tone-switch:before{transition:left .16s ease}
+#appearance .tone-choices{grid-template-columns:repeat(4,minmax(0,1fr));margin:8px 0 0;gap:6px;--main-a:var(--tone);--main-b:var(--tone-soft)}
+.tone-choices span{font-size:.822rem;min-height:34px;border-radius:9px}
+.tone-choices label:hover span{border-color:var(--tone)}
+.tone-choices input:checked+span{box-shadow:none;background:var(--tone);border-color:var(--tone)}
+.tone-channel:has(.tone-switch:not(:checked)) .tone-choices{opacity:.66}
+.tone-channel .mix-row{margin-top:6px;--main-a:var(--tone);--main-b:var(--tone-soft)}
+.tone-channel .mix-row label{min-width:4.2em}
+.tone-pitch,.tone-rise{justify-content:space-between;font-size:.92rem;font-weight:660}
+.tone-stepper{background:#0c0f29;border:1px solid #414667;border-radius:11px;gap:0}
+.tone-stepper button{width:35px;height:32px;color:var(--main-a);font-size:1.2rem;border-radius:9px}
+.tone-stepper button:hover:not(:disabled){background:#2b3155}
+.tone-stepper output{font-size:.8125rem;color:#e9e9ff;text-align:center;min-width:108px;font-variant-numeric:tabular-nums}
+.tone-rise{margin-top:10px}
+.tone-rise label{cursor:pointer}
+#rise-caption,#tone-status{font-size:.798rem;line-height:1.4;color:#c5cae5;margin-top:5px}
+#tone-status{color:#ffe5ae}
+.tone-pads{display:grid;grid-template-columns:auto repeat(5,minmax(0,1fr));align-items:center;gap:6px;margin-top:10px}
+.tone-pads b{font-size:.84rem;font-weight:650;padding-right:8px}
+.tone-pads button{display:grid;place-items:center;font-variant-numeric:tabular-nums;height:34px;border-radius:9px;font-size:.82rem;font-weight:650;color:#d3d9fe;background:#1e2242;border:1px solid #414668}
+.tone-pads button:is(:focus-visible,:hover),.tone-pads button[data-hit=hover]{border-color:#7fe8ff;background:#153951;color:#bff8ff}
+.tone-pads button:active,.tone-pads button[data-hit=click]{border-color:#c7afff;background:#483367;color:#fff}
+#reset-tones{justify-content:center;margin:10px auto 0;padding:5px 6px 0;font-size:.84rem;font-weight:650;color:var(--main-a);gap:6px}
+#appearance #reset-tones svg{width:16px;height:16px}
+#reset-tones:hover{color:#fff}
+@media(max-width:490px){
+ #appearance .pref-tabs svg{display:none}
+ #appearance .pref-tabs button{font-size:clamp(.695rem,3.24vw,.83rem)}
+ #appearance .preference-body{padding-inline:14px}
+ .tone-choices span{font-size:.785rem}
+}
+@media(max-width:379px){
+ #appearance .preference-body{padding-inline:10px}
+ #appearance .pref-tabs{padding:3px;gap:2px}
+ .tone-stepper output{min-width:92px;font-size:.77rem}
+ .tone-choices span{font-size:.72rem}
+ .tone-pitch,.tone-rise{font-size:.85rem}
+ #tone-link{font-size:.79rem;padding-inline:9px;gap:4px}
+ #tone-link span{font-size:.72rem}
+ .tone-pads{gap:4px}
+}
+@media(max-height:740px){
+ #appearance{top:8px}
+ #appearance .pref-tabs{margin-bottom:9px}
+ #appearance .pref-heading{padding-top:9px;margin-bottom:4px}
+ .tone-channel{margin-bottom:7px;padding-bottom:6px}
+ .tone-choices span{min-height:31px}
+ .tone-channel .mix-row{margin-top:3px}
+ #appearance .tone-choices{margin-top:6px;gap:5px}
+ .tone-rise,.tone-pads,#reset-tones{margin-top:7px}
+ #appearance .preference-body{padding-bottom:12px}
+}
+@media(forced-colors:active){.tone-switch{appearance:auto}.tone-switch:before{display:none}}
