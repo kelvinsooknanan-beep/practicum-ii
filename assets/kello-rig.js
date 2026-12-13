@@ -1052,7 +1052,7 @@ class KelloRig{
   canvas.addEventListener('webglcontextlost',e=>e.preventDefault());
   canvas.addEventListener('webglcontextrestored',()=>{this.g=graphics(canvas)});
  }
- draw({t=0,action='Idle',phase=0,variant=0,mood='',lookX=0,lookY=0,accent='#52f4ff',turn=0,tilt=0,zoom=.47,dir=1,strength=1,bank=0,spin=0,portrait=false,torso=false,legs=false,seat=false,speechLevel=null,stepCycle=null,stepSpan=0}={}){
+ draw({t=0,action='Idle',phase=0,variant=0,mood='',lookX=0,lookY=0,accent='#52f4ff',turn=0,tilt=0,zoom=.47,dir=1,strength=1,bank=0,spin=0,portrait=false,torso=false,legs=false,seat=false,speechLevel=null,attention=0,slipped=0,trick=null,handPoint=null,stepCycle=null,stepSpan=0}={}){
  const g=this.g,draw=g.draw;
  const W='#edf5ff',N='#162142',G='#475675',D='#0a122a',B='#263562',L=accent,C='#b6ccee',F='#ffffff',H='#141b31';
  const i=variant%8,p=cl(phase),ramp=x=>cl(x)**2*(3-2*cl(x)),amp=[.82,1.1,.91,1.19,.7,1.05,.77,1.12][i],freq=[1,1.12,.9,1.17,.78,1.01,1.18,1.31][i];
@@ -1084,6 +1084,20 @@ class KelloRig{
  lift=0;
  arm=.128+.009*w;
  switch(action){
+ case 'Slip':{
+  const miss=sin(pi*cl(p/.24)),pull=sm((p-.54)/.18),hang=slipped;
+  arm=.36+miss;bodyZ=dir*(.25*miss-.1*hang*cos(p*17));
+  bodyX=.32*pull*hang;torque=-.155*dir*hang;
+  hX=-.26*hang+.2*pull;hZ=-bodyZ*.7;hY=dir*(.07+.17*hang);
+  open=.68*sm((.62-p)/.17);wide=.23*hang;joy=sm((p-.76)/.14);
+  squat=.145*sin(pi*cl((p-.79)/.21));break}
+ case 'Interact':{
+  if(!trick)break;
+  const m=trick;
+  squat=m.knee;bodyZ=-dir*m.lean;torque=dir*m.twist;
+  bodyX=m.fold;hY=dir*(.21+.26*m.extend);hX=m.pitch;hZ=dir*m.tilt;
+  open=m.open;joy=m.smile;skew=m.brow;gaze=-m.pitch*.21;
+  break}
  case 'Idle':
   hY+=.085*sway;hX+=.017*sin(1.57*f);bodyZ=.021*sin(1.3*f);
   shift=.029*sin(1.3*f);torque=.024*sin(1.62*f);break;
@@ -1170,7 +1184,7 @@ class KelloRig{
  }
  if(reading){
   // Page, hand and eye targets are all expressed in the torso's local space.
-  // Nothing in this pose depends on the viewing direction or cursor position.
+  // Gaze can lift toward the cursor without moving the page grips.
   if(sideRead){
    hip=1.548;stride=dir*(pi*.75-hip)*.5;hip+=abs(stride);
    bodyY=seatTurn*a*(3-2*a);torque=-dir*.116;
@@ -1200,6 +1214,16 @@ class KelloRig{
   if(i===1)open=.064;
   lift=0;
  }
+ if(attention>0){
+  // Eyes stay responsive even when the hands and book are constrained.
+  const focus=cl(attention);
+  const yaw=reading?cl(.38*lookX-.28*dir,-.59,.59):cl(.63*lookX-.18*turn,-.72,.72);
+  hY=mix(hY,yaw,focus*(reading?.72:.85));
+  hX=mix(hX,-.34*lookY,focus*(reading?.71:.86));
+  if(!sitting&&!onFoot&&!trick&&action!=='Slip'&&action!=='Climb')torque+=.16*lookX*focus;
+  if(reading){readDX=mix(readDX,.045*lookX,focus);readDY=mix(readDY,.028*lookY,focus)}
+  gaze*=1-focus
+ }
  if(mood==='Happy')joy=1;if(mood==='Sleepy')sleepy=1;if(mood==='Wow'){open=1;mouth=0;wide=.22}if(mood==='Focus'){mouth=.03;brow=-.04;joy=0;sleepy=0}
  // Distribute the tilt between the pelvis and the rib cage. The shirt,
  // tie and blazer use the same skin weights through the abdomen.
@@ -1218,6 +1242,12 @@ class KelloRig{
     const roll=amp*.31*max(0,-d*rock)**2;
     return [d*(conduct?.222:.261),d*.043+.14*sin(roll),0,roll]
    }
+  }else if(action==='Slip'){
+   const pull=sm((p-.53)/.21);
+   feet=d=>[d*(.212+.08*slipped),slipped*(.36*d*sin(p*21)-.12),slipped*(d===dir?.09+.54*pull:.28+.13*sin(p*25)),slipped*(.48+.26*d*sin(p*25))]
+  }else if(action==='Interact'&&trick){
+   shift=dir*trick.lean*.43;
+   feet=d=>[d*(.201+trick.knee*.36),d*dir*.07*trick.extend,0,d===dir?0:trick.heel]
   }else if(action==='Balance'){
    shift=side*(.174+.021*sin(2.37*f));bankHip=-side*.046;
    feet=d=>d===side?[d*.186,-.037]:[d*.347,-.734+.056*beat,.387+.048*w,.824];
@@ -1372,6 +1402,23 @@ class KelloRig{
    grip=curve;if(bend)pole=[d*bend[0],bend[1],bend[2]]
   }
   switch(action){
+  case 'Slip':{
+   const fixed=d===dir,catchUp=sm((p-.46)/.18),grab=fixed?1:catchUp;
+   const tuck=sm((p-.62)/.26);
+   raiseSh=.108*slipped*grab;
+   const reachY=mix(2.39,1.05,tuck);
+   aim(mix(.96+.17*sin(p*25),.793,grab),mix(1.49+.38*cos(p*25),reachY,grab),.346,[.24,.95,.11],[.02,-.26,-1],.13+.61*slipped*grab,[.88,-.51,-.5]);
+   break}
+  case 'Interact':if(trick){
+   const m=trick;
+   if(d===dir){
+    raiseSh=m.height>1.85?.082:0;protract=.066;
+    aim(m.width,m.height,m.depth,[.82,m.height-1.57,.24],[.14,-.15,-1],m.grip,[.83,-.93,-.33])
+   }else{
+    aim(m.otherX,m.otherY,.36,[.16,m.otherY-1.57,.76],[-.8,.26,.17],.28,[.91,-.43,-.25])
+   }
+   break
+  }break;
   case 'Walk':elev=.141;break;
   case 'Run':elev=.17;break;
   case 'Idle':armPitch+=.024*d*sin(2.32*f);break;
@@ -1504,6 +1551,10 @@ class KelloRig{
    part(watch,2,-.019,.003,.044,.024,.006,.007,W,-1,0,0,-.31);
   }
   draw(pivot,0,.069,.048,.059,'#222f4b',6);
+  if(handPoint){
+   const grip=at(hand,0,-.095,-.043),k=zoom*FRAME*.5;
+   handPoint(d,grip[9]*k,(1.67-grip[10])*k)
+  }
   show(hand,gauntlet,'#9aaec9',.44);
   part(hand,1,0,-.085,-.043,.077,.056,.02,'#687ea2',.48);
   part(hand,1,0,-.085,-.054,.063,.044,.013,'#acbdd9',.37);
@@ -1671,7 +1722,7 @@ class KelloRig{
    const closed=at(ey,0,-.015,.021,0,0,joy>.72||wink>.9?0:pi);
    show(closed,arcEye,charcoal,5)
   }else{
-   const dx=reading?mix(-.009*d,readDX-.013*d,settled):.030*lookX-.009*d;
+   const dx=reading?mix(-.009*d,readDX-.013*d,settled):.041*lookX-.009*d;
    const dy=reading?readDY*settled:cl(.024*lookY+.29*gaze,-.022,.021);
    const e=eyes[sideNo],gazeData=[.215*d+dx,.011+dy,0];
    show(head,e.white,gazeData,8,1,height,1);

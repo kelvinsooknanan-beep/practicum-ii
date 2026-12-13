@@ -727,7 +727,7 @@ const siteSound=(()=>{
    document.addEventListener('visibilitychange',refresh);
    show();prepare();
  }
- return {bind,cue,refresh,updateSoon,game};
+ return {bind,cue,refresh,updateSoon,game,levels:()=>({...prefs})};
 })();
 
 function initVisuals(){
