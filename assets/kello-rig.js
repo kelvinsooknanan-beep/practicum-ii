@@ -1052,7 +1052,7 @@ class KelloRig{
   canvas.addEventListener('webglcontextlost',e=>e.preventDefault());
   canvas.addEventListener('webglcontextrestored',()=>{this.g=graphics(canvas)});
  }
- draw({t=0,action='Idle',phase=0,variant=0,mood='',lookX=0,lookY=0,accent='#52f4ff',turn=0,tilt=0,zoom=.47,dir=1,strength=1,bank=0,spin=0,portrait=false,torso=false,legs=false,seat=false,stepCycle=null,stepSpan=0}={}){
+ draw({t=0,action='Idle',phase=0,variant=0,mood='',lookX=0,lookY=0,accent='#52f4ff',turn=0,tilt=0,zoom=.47,dir=1,strength=1,bank=0,spin=0,portrait=false,torso=false,legs=false,seat=false,speechLevel=null,stepCycle=null,stepSpan=0}={}){
  const g=this.g,draw=g.draw;
  const W='#edf5ff',N='#162142',G='#475675',D='#0a122a',B='#263562',L=accent,C='#b6ccee',F='#ffffff',H='#141b31';
  const i=variant%8,p=cl(phase),ramp=x=>cl(x)**2*(3-2*cl(x)),amp=[.82,1.1,.91,1.19,.7,1.05,.77,1.12][i],freq=[1,1.12,.9,1.17,.78,1.01,1.18,1.31][i];
@@ -1680,7 +1680,7 @@ class KelloRig{
    if(height>.62)show(head,e.lid,'#97513d',-1,1,height,1);
   }
  }
- const openness=open*a;
+ const openness=speechLevel==null?open*a:cl(speechLevel);
  if(openness>.14){
   const mouthGroup=at(head,0,-.284,0);
   if(mouth>.5){

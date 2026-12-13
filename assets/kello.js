@@ -5,17 +5,36 @@ const get=k=>document.getElementById('kb-'+k), all=(selector,node=document)=>Arr
 const svg=path=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+path+'"/></svg>';
 const tool=(id,label,path)=>'<button type="button" class="kb-tool" id="kb-'+id+'" aria-label="'+label+'" title="'+label+'">'+svg(path)+'</button>';
 document.body.insertAdjacentHTML('beforeend',`
-<button id="kb-walker" hidden type="button" title="Chat with KelloBot · drag to move" aria-label="Chat with KelloBot" aria-expanded="false" aria-controls="kb-panel"><canvas aria-hidden="true"></canvas></button>
+<button id="kb-walker" hidden type="button" title="Chat with KelloBot" aria-label="Chat with KelloBot" aria-expanded="false" aria-controls="kb-panel"><canvas aria-hidden="true"></canvas></button>
 <section id="kb-panel" role="dialog" aria-labelledby="kb-title" hidden>
- <div class="kb-top"><div id="kb-avatar"></div><div class="kb-heading"><strong id="kb-title">KelloBot</strong><span class="kb-online">Offline guide</span></div>
+ <div class="kb-top"><div id="kb-avatar"></div><div class="kb-heading"><strong id="kb-title">KelloBot</strong></div>
  ${tool('speak','Voice off','M11 4 5 9H2v6h3l6 5zM15 9q3 3 0 6m3-9q6 6 0 12')}
  ${tool('custom','KelloBot settings','M4 7h9m5 0h2M4 17h2m5 0h9M18 7a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0M11 17a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0')}
  ${tool('close','Close chat','M6 6l12 12M18 6 6 18')}</div>
  <div id="kb-log" role="log" aria-label="Conversation" aria-live="polite" tabindex="0"></div>
- <div class="kb-short"><button>Tour</button><button>Games</button><button>Quiz me</button><button>Tricks</button><button>Help</button></div>
+ <div class="kb-short"><button>Tour</button><button>Games</button><button>Quiz me</button><button>Lessons</button><button>Help</button></div>
  <form id="kb-form"><input aria-label="Message KelloBot" autocomplete="off" maxlength="500" placeholder="Ask about the study…" required><button class="kb-tool" aria-label="Send message">${svg('M12 20V4M5 11l7-7 7 7')}</button></form>
 </section>
-<div id="kb-tour" hidden><span aria-live="polite"></span><button>Back</button><button>Listen</button><button>Next</button><button>End tour</button></div>`);
+<div id="kb-focus" hidden aria-hidden="true"></div>
+<div id="kb-rail" hidden aria-hidden="true"></div>
+<div id="kb-line" hidden aria-live="polite" aria-atomic="true">
+ <div class="kb-speaker"><i aria-hidden="true"></i>KelloBot</div><div id="kb-caption"></div>
+</div>
+<div id="kb-tour" role="region" aria-label="KelloBot guided tour" hidden>
+ <div class="kb-track"><div id="kb-meter"></div></div>
+ <div id="kb-journey" aria-live="polite">
+  <div><span id="kb-tour-meta"></span><span id="kb-audio-state"></span></div>
+  <strong id="kb-tour-title"></strong>
+ </div>
+ <div class="kb-controls">
+  ${tool('prev','Previous stop','M14 5l-7 7 7 7')}
+  ${tool('hold','Pause tour','M8 5v14M16 5v14')}
+  ${tool('next','Next stop','M10 5l7 7-7 7')}
+  ${tool('silence','Mute tour','M11 4 5 9H2v6h3l6 5z')}
+  <button type="button" id="kb-stop" aria-label="End tour" title="End tour · Esc">${svg('M6 6l12 12M18 6 6 18')}End tour</button>
+ </div>
+</div>
+`);
 const icon=get('icon'),walker=get('walker'),panel=get('panel'),canvas=walker.firstElementChild,log=get('log'),field=get('form').querySelector('input'), tourBox=get('tour'),rig=new KelloRig(canvas);
 canvas.width=canvas.height=rig.api==='WebGL'?292:168;
 rig.draw({t:0,turn:-.12,portrait:true,zoom:1.072});
@@ -25,314 +44,513 @@ const dim=canvas.width;
 headShot.getContext('2d').drawImage(canvas,0,0,dim,dim,0,0,132,132);
 const photo=headShot.toDataURL();
 for(const node of all('.kb-face')){const img=new Image();img.alt='';img.src=photo;node.replaceChildren(img)}
-const defaults={mode:'roam',style:'Friendly',rate:'Regular',size:'Medium',colour:'Match chapter',track:true,voice:false,volume:75};
+const defaults={mode:'roam',style:'Friendly',rate:'Regular',size:'Medium',colour:'Match chapter',track:true,voice:true,volume:75};
 let pref={...defaults};
 try{const saved=JSON.parse(localStorage.getItem('practicum.kello')||'{}');for(const k in pref){
  const x=saved[k];if(typeof x===typeof pref[k]&&(!get(k).options||Array.from(get(k).options).some(o=>o.value===x)))pref[k]=x
 }}catch{}
-let speaking=null,voice=null,playToken=0;
-const synth=window.speechSynthesis;
-function findVoice(){
- const list=synth?synth.getVoices().filter(v=>v.localService&&/^en\b/i.test(v.lang)):[];
- voice=list.find(v=>/liam/i.test(v.name))||list[0]||null;
- get('voice-note').textContent=(voice?'Chat uses the local voice '+voice.name+'.':'No local English voice detected. Replies stay on screen.')+' Chapter recordings are unchanged.';
- const b=get('speak');b.setAttribute('aria-pressed',String(pref.voice));b.title=pref.voice?'Turn off spoken replies':'Turn on spoken replies';b.setAttribute('aria-label',b.title);
-}
-synth?.addEventListener('voiceschanged',findVoice);
-function hush(){
- playToken++;
- if(speaking){synth.cancel();speaking=null;window.kelloSpeaking=false;siteSound.refresh()}
-}
+let focusFrom,topic='',lesson=0,previousAction=null,tour=null,tourMoving=false,quiz=null,deck=[],score=0,tries=0;
+const norm=s=>String(s).toLowerCase().replace(/['’]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+// Recorded Liam cues shared by chat, lesson cards and the guided visits.
+const narrator=new Audio(), phrase=get('line'), caption=get('caption'), journey=get('journey');
+const data={"hello": [1.57, [0, "Hi, I’m KelloBot."]], "school": [4.949, [0, "Kelvin planned and taught the lessons at Skeldon High School"], [2.75, "under the supervision of Mr. Mahendra Algu."]], "why": [7.991, [0, "Kelvin designed and used interactive teaching materials to help students recognise risks,"], [5.13, "choose safe responses and explain their decisions."]], "course": [6.446, [0, "Kelvin used Module 2 of the CCSLC Digital Literacy syllabus"], [4.1, "to plan four lessons around these decisions."]], "plan": [8.225, [0, "Kelvin planned four 70-minute lessons."], [2.68, "Each moved from an illustrated example to a hands-on activity, a digital game and oral questions."]], "duration": [2.515, [0, "Kelvin planned four 70-minute lessons."]], "change": [6.933, [0, "Kelvin gave the class time to think, selected individual students"], [3.76, "and asked them to explain the detail that led to their answer."]], "hall": [7.771, [0, "Kelvin gave students individual turns in Hallway Dash."], [3.21, "Naming a specific warning sign helped the student connect the message to a safe action."]], "class": [6.54, [0, "The study involved 22 students in Grade 7A, aged 11 to 12."], [4.8, "The class had mixed abilities."]], "support": [7.65, [0, "Some students needed support reading instructions and scenarios,"], [3.33, "so they could listen to spoken prompts, look at the pictures and give oral responses."]], "access": [6.04, [0, "Illustrations, oral questions and spoken game prompts helped students who needed reading support take part."]], "equipment": [10.08, [0, "The computer and shared display let the class follow the same scenario."], [3.96, "Printed materials, read-aloud prompts and spoken game dialogue gave students additional ways to participate."]], "group": [6.79, [0, "Each activity gave students a decision to discuss,"], [3.13, "followed by individual questions that made their reasoning easier to hear."]], "limits": [9.99, [0, "Students who missed lessons had limited time to practise when they returned."], [4.06, "The study covered one class, and some team answers provided limited information about individual understanding."]], "together": [5.19, [0, "In Roll and Decide, students could classify a familiar situation, but several answered together."]], "voices": [10.42, [0, "Students corrected false statements or explained true ones."], [3.58, "Knock Knock’s spoken dialogue helped students who needed reading support follow the visitor’s request and consider a safe reply."]], "results": [9.27, [0, "Students explained safe choices, identified warning signs in messages,"], [4.29, "considered permission and credit, and connected digital rights with actions that protect them."]], "recall": [4.99, [0, "Students recalled key terms and explained how they would respond to familiar situations."]], "follow": [10.598, [0, "Students recalled key terms and explained how they would respond to familiar situations."], [5.16, "Listening to their explanations gave students who needed reading support a way to show what they remembered."]], "time": [7.1, [0, "Several sets were prepared during the same weeks."], [2.82, "These are the spans between the earliest and latest dated working files for each set."]], "objectives": [15.48, [0, "Explain digital citizenship and why it matters in everyday life."], [3.8, "Recognise common online dangers and respond safely."], [7.31, "Act responsibly online, including giving proper credit to others’ work."], [11.37, "Explain digital rights and responsibilities and protect personal information."]], "construction": [6.168, [0, "Choose a lesson to read its plan, play the games, watch how the materials were made or open the slides and handouts."]], "recommendations": [18.36, [0, "Give individuals time to think and answer in their own words alongside team activities."], [4.55, "Use short scenarios, illustrations and spoken prompts, including brief recaps for students who miss a lesson."], [10.74, "Give the rest of the class a question to consider while one student plays."], [14.37, "Ask each learner to explain a choice in a new situation at the end of the lesson."]], "plan-1": [6.72, [0, "Students sort safe and unsafe choices in Roll and Decide, then explain how they would help a character in CyberTown."]], "plan-2": [5.904, [0, "Students identify cyberbullying, phishing and scams, then practise a safe response in Hallway Dash."]], "plan-3": [6.528, [0, "Students examine work from the Mystery Box and use clues in Credit Detective to identify and credit its creator."]], "plan-4": [5.784, [0, "Students correct false statements about digital rights and decide how to respond to visitors in Knock Knock."]], "aim": [3.42, [0, "The aim was to get students talking about online choices."]], "roll": [6.86, [0, "A roll points to a picture."], [1.939, "The team looks for clues, decides whether the behaviour is safe or unsafe, and gives a reason."]], "board": [8.33, [0, "The original artwork puts twelve short situations into a numbered grid."], [4.235, "The pictures cover passwords, messages, photos and personal information."]], "safe": [6.29, [0, "A person asks for a password, and the learner refuses."], [3.295, "That is a safe choice because the password stays private."]], "tracker": [6.77, [0, "After the team discusses the picture, Kelvin uses the participation tracker to randomly select a student to answer."]], "make": [6.36, [0, "A numbered picture board and two cardboard dice give students a way to practise the language of digital citizenship."]], "wheel": [6.255, [0, "The wheel tells students which container to open."], [3.395, "The card gives them a decision to make."]], "scam": [10.77, [0, "One student would spin the wheel, draw a card from the matching container, and read it aloud."], [5.55, "Then the team would decide what kind of message it was and say how they would respond."]], "tickets": [8.34, [0, "Kelvin wrote sixteen scenarios, four for each category in his answer key."], [4.83, "Each one was short enough for a student to read aloud."]], "box": [2.46, [0, "Kelvin prepared nine illustrated cards."]], "draw": [5.59, [0, "Students draw a card, listen to the situation, and have about twenty seconds to discuss one of four actions."]], "detective": [6.18, [0, "The detective cases ask students to explain how they know who made the work, what happened, and how they would credit it."]], "reason": [4.82, [0, "Kelvin could use the follow-up discussion to hear the reasoning behind the team’s choice."]], "giving": [4.68, [0, "Start by finding the creator, check what permission you have, and say where the work came from."]], "rights": [15.76, [0, "The lesson pairs four rights with four responsibilities."], [3.004, "Privacy goes with protecting personal information."], [5.879, "Online safety means keeping accounts and passwords secure."], [9.154, "Accurate information means checking a claim before sharing it."], [12.428, "A safe online space means reporting harm to a trusted adult."]], "classquest": [4.78, [0, "The class tracker helps Kelvin select the student and record the participation points."]], "pass": [4.37, [0, "The student can explain that a password stays private even when they trust the person asking."]], "cards": [4.418, [0, "Kelvin prepared twelve illustrated statements, arranged four to a print page."]], "stake": [9.889, [0, "With a card, a student identifies at least one statement correctly and fixes it if it is false."], [5.65, "In the game, the target is at least three protective replies out of four visitors."]]};
+const original=/^(?:plan-[1-4]|lesson-[0-4]|objectives|construction|recommendations|(?:roll|scam|mystery|true-false)-\d+(?:-explain)?)$/;
+const audioURL=key=>'assets/kellobot/'+(original.test(key)?'':'guide/')+key+'.mp3';
+const script=k=>data[k]?.slice(1).map(c=>c[1]).join(' ')||'';
+const replyCue=document.createElement('div');
+replyCue.id='kb-dialogue';replyCue.hidden=true;replyCue.setAttribute('aria-hidden','true');
+panel.querySelector('.kb-top').after(replyCue);
+let speaking=null,playToken=0,manual=null,lastLine='',lastChatKey='',bubbleText='',bubbleWidth=0;
+const globalMute=()=>!listenEnabled||el('sound-mute').getAttribute('aria-pressed')==='true';
 function media(){return all('video',activePage).some(v=>!v.paused&&!v.ended)||!!activePage.querySelector('.external-recording[open]')}
-function speak(text){
- hush();if(!pref.voice||!voice||!pref.volume||!listenEnabled||kelActive||media()||player.open||el('sound-mute').getAttribute('aria-pressed')==='true')return;
- const utter=new SpeechSynthesisUtterance(text),id=playToken;utter.voice=voice;utter.volume=pref.volume/100;
- utter.onend=utter.onerror=()=>{if(id===playToken){speaking=null;window.kelloSpeaking=false;siteSound.refresh()}};
- speaking=utter;window.kelloSpeaking=true;siteSound.refresh();synth.speak(utter);
+function voiceControls(){
+ const b=get('speak');
+ b.setAttribute('aria-pressed',String(pref.voice));b.title=pref.voice?'Mute chat narration':'Hear recorded replies';b.setAttribute('aria-label',b.title);
+ get('voice-note').textContent='KelloBot uses his original recordings. Other replies appear as text. Tours have a separate mute control.';
+ narrator.volume=pref.volume/100;
+ if(typeof tour!=='undefined'&&tour)syncButtons()
 }
-document.addEventListener('play',hush,true);kelReader.addEventListener('play',hush);
-window.addEventListener('pagehide',hush);
-document.addEventListener('visibilitychange',()=>{if(document.hidden)hush()});
+function hush(){
+ replyCue.hidden=true;replyCue.textContent='';
+ ++playToken;narrator.onended=narrator.onerror=null;narrator.pause();speaking=null;
+ if(window.kelloSpeaking){window.kelloSpeaking=false;siteSound.refresh()}
+ if(!manual&&!tour)hideLine()
+}
+function hideLine(){phrase.hidden=true;lastLine=''}
+function line(text,active=true){
+ if(!text||!panel.hidden||walker.hidden&&!(tour||manual)){hideLine();return}
+ if(lastLine!==text||phrase.hidden){
+  lastLine=text;caption.textContent=text;phrase.hidden=false;
+  if(!still())caption.animate([{opacity:0,transform:'translateY(4px)'},{opacity:1,transform:'none'}],{duration:180,easing:'ease-out'})
+ }
+ phrase.classList.toggle('kb-voiced',active)
+}
+function muteState(){
+ narrator.muted=globalMute()||!!tour?.mute;
+ const audible=!!speaking&&!narrator.paused&&!narrator.muted&&pref.volume>0;
+ if(window.kelloSpeaking!==audible){window.kelloSpeaking=audible;siteSound.refresh()}
+}
+function playClip(key,mode='chat',onFinish=null){
+ hush();
+ if(!data[key]||mode==='chat'&&(!pref.voice||globalMute()||!pref.volume||media()||player.open))return;
+ if(kelActive)silenceKello();
+ const token=playToken;
+ const job=speaking={key,mode,start:sec(),len:data[key][0],failed:false,token,done:onFinish};
+ narrator.src=audioURL(key);narrator.volume=pref.volume/100;
+ const fail=()=>{
+  if(token!==playToken||job.failed)return;
+  job.failed=true;job.start=(tour?.paused?tour.stopped:sec())-Math.min(narrator.currentTime||0,job.len);narrator.pause();
+  if(mode==='tour'){get('audio-state').textContent='Captions only';tour.audioFailed=true}
+  else hush()
+ };
+ narrator.onended=()=>{if(token===playToken&&!job.failed){hush();onFinish?.()}};
+ narrator.onerror=fail;
+ narrator.muted=globalMute()||!!tour?.mute;
+ narrator.play().then(()=>{if(token===playToken)muteState()}).catch(e=>{if(!tour?.paused)fail()});
+}
+function speak(key){
+ lastChatKey=key||'';
+ if(key)playClip(key);else hush()
+}
+function currentCue(info,t){
+ let result=info[1]?.[1]||'';
+ for(const [at,s] of info.slice(1)){if(at>t)break;result=s}
+ return result
+}
+function timeAudio(now){
+ const job=speaking;
+ if(job){
+  muteState();
+  if(tour?.paused)return;
+  if(!job.failed){
+   if(job.lastPosition!==narrator.currentTime){job.lastPosition=narrator.currentTime;job.lastAdvance=now}
+   // Some decoders reach the end of an MP3 without an ended event.
+   const toEnd=narrator.duration-narrator.currentTime;
+   if(narrator.ended||narrator.currentTime>0&&(toEnd<=.025||toEnd<.15&&now-job.lastAdvance>.22||job.mode==='tour'&&narrator.currentTime>=job.len-.03&&now-job.lastAdvance>.2)){
+    hush();job.done?.();return
+   }
+   if(now-job.lastAdvance>5){narrator.onerror?.();if(!speaking)return}
+  }
+  const elapsed=job.failed?now-job.start:narrator.currentTime;
+  if(job.failed&&elapsed>=job.len){hush();job.done?.();return}
+  if(job.mode==='tour'){
+   line(currentCue(data[job.key],elapsed),!narrator.muted&&!job.failed);
+   tourProgress(clamp(elapsed/job.len))
+  }else if(!panel.hidden&&!narrator.muted&&!job.failed){
+   const text=currentCue(data[job.key],elapsed);
+   if(replyCue.textContent!==text){
+    const tail=log.scrollHeight-log.clientHeight-log.scrollTop;
+    replyCue.textContent=text;replyCue.hidden=job.key==='hello'||panel.offsetHeight<422||!text||log.lastElementChild?.firstElementChild?.textContent.includes(text);
+    if(tail<8)log.scrollTop=log.scrollHeight
+   }
+  }
+ }else if(manual){
+  if(!kelActive||kelReader.ended){manual=null;hideLine();return}
+  const {track,cues}=manual;
+  if(track===kelActive)line(currentCue(cues,kelReader.currentTime),!kelReader.paused)
+ }
+}
+function manualCues(id){
+ if(data[id]&&original.test(id))return data[id];
+ if(id.startsWith('lesson-')&&id.length===8)return [9,[0,lessonSpeech[+id.slice(-1)]]];
+ const text=el(id);if(!text)return [1,[0,'']];
+ let parts=all('p,li',text).map(n=>n.textContent.trim()).join(' ').split(/(?<=[.!?])\s+(?=[A-Z])/).filter(Boolean);
+ const stamps={'problem':[0,5.02,10.92],'target-group':[0,4.79,6.58],'purpose':[0,7.78],'limitations':[0,6.47,10.46],
+ 'plan-of-approach':[0,2.36,8.11],'classroom-setup':[0,4.77,8.7],'supervisor-feedback':[0,4.73],'lesson-evaluations':[0,9.32],
+ 'recommendations':[0,4.56,10.71,14.31],'oral-followup':[0,4.83,9.98],'benefits':[0,3.91],'next-development':[0,6.28],
+ 'lesson-reflections':[0,2.47,7.7,12.82,15.62,18.8,23.21,26.14,31.31,36.8,39.54,43.06]};
+ if(id==='lesson-reflections')parts=all('.lesson-card',text).flatMap((node,j)=>['Lesson '+(j+1)+'. '+node.querySelector('h3').textContent+'.',...node.querySelector('p').textContent.trim().split(/(?<=[.!?])\s+/)]);
+ if(id==='construction-timeline')return [15.4,[0,parts[0]],[2.83,parts[1]],[7.1,'Lesson 1 · 39 days   /   Lesson 2 · 40 days'],[10.52,'Lesson 3 · 38 days   /   Lesson 4 · 35 days   /   ClassQuest · 34 days']];
+ if(stamps[id]?.length===parts.length)return [kelReader.duration,...parts.map((q,i)=>[stamps[id][i],q])];
+ const phrases=parts.flatMap(t=>t.match(/.{1,132}(?:\s+|$)/g)||[t]);
+ const len=phrases.join('').length||1,total=kelReader.duration||len/14;
+ let acc=0;
+ return [total,...phrases.map(q=>{const pos=acc;acc+=q.length;return [total*pos/len,q.trim()]})]
+}
+kelReader.addEventListener('playing',()=>{
+ if(!kelActive||manual?.track===kelActive)return;
+ if(tour)endTour();
+ closeChat(false);hush();manual={onRight:x>=viewportW*.5,start:sec(),track:kelActive,cues:manualCues(kelActive.dataset.narration)};
+ gather()
+});
+kelReader.addEventListener('timeupdate',()=>{
+ if(kelActive&&kelReader.currentTime>0&&kelReader.duration-kelReader.currentTime<.025)silenceKello()
+});
+kelReader.addEventListener('pause',()=>{if(kelReader.paused){manual=null;if(!tour)hideLine()}});
+document.addEventListener('play',e=>{if(e.target.tagName==='VIDEO'){endTour();hush()}},true);
+window.addEventListener('pagehide',()=>{endTour();hush()});
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden){if(tour&&!tour.paused)pauseTour(true);else if(!tour)hush()}
+});
+// 20 audio samples per second, taken from the same local Liam recordings.
+// Interpolate between frames so the jaw also relaxes in pauses.
+const envelopes={"scam-9-explain":"000136effedeeeb55deda66deceeec65ceedc9aadedda46cdc7368642000002becefeefec96ab55ddc86be937bbb9bb84100000","plan-2":"0002cfded7dfdcedd8beec939eeddcadcccbb812cc8cdbac834cec875200000018ee98ee74c97a823dda4ba45bddca439ca6dfeccc9aa8545420000","scam-8-explain":"0002dea9eeeddeeeb54cec7cc7beeb54898763000035dfd9bd97cd78eed96be937cccacda73000000","rollsum-1":"002cffed79ed858beeeefeb9cb8439d667dccca864410000","true-false-10-explain":"00258efec9d939edddcb78eedbc9a728d9accdeeb6bddcc75aec8520000019dab55cec9774100000","roll-6-explain":"00019efd9214cac97efe9adc64bffed98cbbab6beedda7aefedda42dfc9986420000","scam-5":"016effc56efe99da66dddb63bbdca8851002ceaceec67dec748b988a87530000","classroom-setup":"02de96aefeecbdb6ce9adeea4adaa623aeeaddbbed9439ca969ddcb75c7ccdecdc9abee85cdddeebeb7dfe976410000000004c9ed7bedfecdd98cefc9a635bccbed5957dfeb632dfeddbb924dedb58deeedb975300000000019ecacde86dfffdba61000001aefdedeffd725eeb64bc533de88ddbdeddbeecb9aba71002bfe832adcc8bb9dd96cedbeedc92497c75ca375586300000","true-false-2-explain":"0002dffe8326efb57deb9dc825c958b8400000002bfffeceb79efdcccdeecdccdb732bc9765200000","roll-11-explain":"019eee93aefeb646efc54badd76dd96ddacb67ddb59cb6bdcca42beb987531000","true-false-5":"01ad9efeea7cdaadb77dffd89ecb93139bbeea33b966bd975410000","scam-1":"004dffebdeddced9539dca523dfd527edca686448db876420000","roll-ask":"018eecedefe768eea49edc945aefeedc73aeb8630000000","mystery-4":"015dffe7dc55de814cdfd74ca32dfdcddb78eedba86313b74bdca9ceecbefdbcb933db8bca75300000","roll-7":"004dfc54dddc7247deedb7deeebaefebbbb5257deddbdec88977754200000","rollsum-8":"0028eec8bee932aea679dda965dd756ddacc9743200000","scam-13-explain":"0002cfd846bffdc7102cec92016ddceeedc73dfeca87510000002dffdeeaded85b79eeda6988db87ceedd96bea5acb9dd95a9754200000","scam-12-explain":"00014cffeeedefe727eddeec68876102cfeaec77eedda42deddedb8deda9dec749a434ceddd997542000000015deea6bea46ccc9ca74100000","plan-3":"00014deeeacdbbdfecdddcee732beedeea34cdabeca523100000002cfffd7445ddccacdb56dca6967d928ba65befcadeba83dedc9bb66efdbb8535beddb86520000","mystery-9":"016dffefed94dedcdb436eeddb79eedda7aeeed813bcdda5741100000","plan-of-approach":"02aeb6cffeb712deed824dddd8cefd97cd836543000000002ceb77cfffc85cffb39edd73becddcbabeda7a958dcaceddadedde923bebc99851002cd9eeaceebbeddc9ad95dfeeb45dd72585430000000000002cbcdeeeeeded77ca8eeaefb4004ddda34dd8644beeeedeea77aa982299465dfffe83aeedbddb764310000","roll-1":"0003dfffddfe8444dfe98efd957ccb99beeed74deb865100000","true-false-2":"01aeecdcefb6ceeb8b87cffefdb57ded848ccabb8edcacea422ac865420000","scam-15-explain":"00017eeb447efeda301aeda6136bfe9acda44cdddcbdc8aaccdec736bec852000000005dee96bea48cdcbdd93139c96420000","scam-16":"016efc58eeeddb52aeeeced86deeeddeeda49989764100000005decd75dc77cdbaa53bc59b54976530000","scam-4-explain":"0002bffcedceddccb857deceed9c827ce94100000017effeaad86beedba822bddbca6ab55ddc86bea37ccc9dda35bdcbcab975420000","mystery-1":"0002bfd98eeeeb68bbd7cb678dfffedccdd77cec845cdd93388761000015cfecefebcec8269bdc976420000","scam-10-explain":"000246effeedeffeb43dedeeecbec95bb86630000002bfea59b53dedcedbc95cedb67dd73abda9db73110000","roll-1-explain":"0002aeeda315daee8befc57dda53bc77cc78ca8eeeddc732deb765300000","scam-9":"018efffea6cfffdcba635dedb65dfea43ceb88beca8641100000","roll-intro":"016dfffebaeec64aeea631000000001aeebdcbeed9203bcadedeebbb738c853016eecd84dedbcdddea7dea67ceedddddb77cc8ba46ada89417ddb648cccca42ac842000000","mystery-intro":"004de8c677dfffe96bddeeea34ceccedb7433100000015b88efebcab85aed98cb8aca8dedbab79ddcdd9cccbab963110000","true-false-12":"018efebeea5aed99b99eeddb9abbbba8dccc8339cb713bddca66dec8652000000","limitations":"02dfe8645da39dbee529efeddedeba9dec9677620147eebbc844dd678cbb68b949deca7ab735cc951019ecee9422bebc9329efeddcdeed614deba754200000000000014dfdc95beedda23aed75aa946dabefddcd945cddb7856eea37a74adedbc859ed95320000000002aa3cfdb6beaedcceca66deca72001ad8cec934cec8bed95ada43cdefeddc9beeddddcca8ddddc979969aee83aeeecddabdcccba52acb966420000","true-false-1":"02bd79ea66ceeffddeddc8dedd83bec8320002dfed869eb44ba4ceddc967cca862100000","roll-3":"0003deefd94cdcada66ee937eddeea49a9745bdddeecc832bc9754200000","mystery-7":"02ce75deb78efced9399da5ca4aeedbeedccb63aeeca87630000049efeedcdbceeb7cdbbb97432010000","true-false-3-explain":"0036efdaced7333dec69ddded833cc95bec8ac98cc97bdc9641000002cebefdddddd9dcded84785cedb862554310000","true-false-ask":"01aedcee9767dfeedcaca53ddc97510000000","mystery-8-explain":"01aee8335deeeb7bdc88efeffeddb8a8aa7bedcca886520000","scam-6":"016efcaeec753ded945beb57efddd85bdccbba887530000","mystery-3-explain":"003dfe958efeffedbb9bd85ccbc76bedb9acba7565420000","scam-10":"0002aeec43dfedba739edeb7ccaeda58ca5adcb9439bcc975420000","scam-ask":"018efe63aefcebeddddc94cea7ccb78934aeeddb9cd94adc835ad964200000","scam-7-explain":"0016ed9ceeedeefc57dd74bdddb7420000019efffeee85bd95cfdb67dd73abca9ca74100000","lesson-evaluations":"00014dedc7b8644cedc939dc625aeeb567541000002cfdcedc7beedcbceddc949dcbb86bddec79a7aba710005dc5cdea5aeeeb7aca9b97cedb9410000002de9dfee83aca8bebadedceec623bc56ee967bcb75c74a85dd51176420000000002bfffdebaeee8547eeeedb79bba669edcbdb58edccca83987cec723dedc6955dedbbddca8cc964200000","reflective-teaching":"02aec7ed74dfecdd412aecca67cedbdeb8dedb52aec98eeedddd948ba9dedebbeb6ced958efd89ed75977530000000017eebefffdedee93adc75cdcba962135deb55dddb644dea338dffedcec667cdb53adda9a63000000000158effeccefec7cefdddeeec74bda751000002be943cedb75beaefecad83ccba6485320000","rollsum-5":"0003dfee729ee98aceeeeddbadc944ca46bb7aedb8763100000","plan-4":"00014deeeb55aeefd5322dfea315dd79b99ceea79ebbdecbedb61000000019eed77eeecceebdcc644cddc9cbecbbccb79deddec64ab963010000","roll-7-explain":"0002dffc413aefe844dd433ceefea59b9742bcecda35bedb6abedccedb79769eb33beddcdedba875420000","scam-8":"0002aeea44ceed943deecbedcba844dfc7dd8cfe85bdaaaaec5786420000","rollsum-2":"0026deb69ee969bedeefecacb8539d757c949ca765410000","true-false-3":"02aed9eeffb423beeed97bbbab8be96bec83adb6bedcca42ceca986520000","rollsum-9":"0003bfea7efc412dc746aeca64ad758ddeedb8676410000","scam-1-explain":"0002bffdeecedddcbb9efeec7cb56dec9743100000015dfdbeeec86bb853bfe948a43cedcdcabb55ddc86ae937bbb9bb85110000","teaching-approaches":"015dfeeddedbbbeda5aca67ca6be9348986441000001aefeed84567effa218edd83aecc839a7aedeea799997bbced8102becc73ada6334bdddb67cedb734b8aeeffebdcccb8651000001aefeddb55bd8deebacdeec964310000015dffeacca7ddcca5beadedb9b958da763100000003bfffe98efb45bcadeccaceeb9d923beab764200000000018ec67ed415dbcdaaedb622becca499a62bdacb88aa833ce95200000002dffddcaefc6bedbdc8cd76de93598852bcadfdacedceecacdc84bec8cdb5a96cb74200000002bebcd66deb8ccdedbefecb53cecbcdb869884125dd9beec8ba68dccbaa85310000002bfffffefedadec834cc97652000000002cb5c99effe98dca63bc567dfee8aca4addbbdb628eeac87befd9bddedc697cdda7dcacdc725dda4ab56cb587bb8cba66dfc53742000000000036efd68cc77dffdcca85125dd8efebac84a64287430000015cfe9446ee924ad97da5bb5a8add9775430000002b88ee8aecaed6337eebdddcc933aec965410000002dfedc8329dbdacb644ceeddc88aaa69b858ecdcdc98b9cdcb62adeca865300000004dffdddeddddddedbeeddaca66dfebbb963015ddb5dec9ca69ccb629b96410000","true-false-4":"01ad746effda7ded85aed87a9eedddedcccb8bcacec83487530000","scam-2-explain":"0001aeeceebedddcbbbeeee9ad86aeedc9bc97aeda730000000004dfdbeb9eddddca7339c75beedc65bc66ddc86be927bbb9bb74110000","true-false-11-explain":"0002dffeb4122cebefeefec8adccccc745ddb6bbdddbccbc74a85dc63276310000","roll-9-explain":"019eed83aefeb6104c9dedeeccdbaed734cedb995100018a45cec78bdcdb69ed6ab79734bddcb88643100000","true-false-7":"0002dfeffffed85beea4dedc87a46efebc99dd83224b949eb25ceeb46de94bdccb7bddca766420000","true-false-11":"016effc467eeddeddddbeeeeeb347ddcca7b75bdc97baecb97653000000","rollsum-3":"0015dfc69ee889bedeeeeb9cb8429c658ca47bb965410000","mystery-7-explain":"02cfe9334deeec8aa8730037effb67efedddcb612beeedc97da79dacced756cb66deb5887641000","true-false-8":"016efeeefeeebaeea479417dca43a967efdba425ca5aca32beeeec7addba98654300000","lesson-3":"0037efdda68efffb75deeeed838dc9bbb953118edb65dddbccddbcd934be912a77deedbdb78dc611000000002beec73deecdcb96aeeec78cb57dca6866d82564200000","oral-followup":"018ee76deea44debaeec64aee6497bcbba67bca3000018efdfdbecbdedab66dfb4a9523b99a42bedc97bec84200000000000004deeb68c78efe9534cda45deca983018ee96349dddcbaeecdddada34beeec8994cffeddc84a77cdeeb77532100000000002de99dec8cdfffe744beeeed97a997337eec623debca55dfffeedabefded83954bdc6102cedfeb6aa77efdcea4aedbddddca775300000","scam-16-explain":"0002dfd846cffec71002cc95100002ad7dffedd73cfdccbcc66dedddeeb9eec747b98dceea547dc954200000","true-false-intro":"004cfffeaed79effc8541000003ca8efecdeddcb43dd8cc7a9546befdbda42dfda7239ec7544beeeeda78beeeb73985b9422000000","mystery-2":"02dfffffe9efd934beb58c79da47effeb7aefc63ddabeea520000000015bec65cfeeee932deeedbbca639cb976530000","scam-5-explain":"0002dea8eeeceeee8255dc56dd7cdaccbdec68654100002cfeceb67dedd97dec845998733cedb66dd72abca9ca73000000","mystery-1-explain":"02cfe9335deeeb7aa872159cfffdeeeecc8203ccdb8cfffedb897ca69d9bcec656cb56dea4877520000","mystery-6":"0028effefedddec64bdeea5bed812ba46cdccbba87b83bdcbceddca774100000","roll-2":"02bfffe94bb87deedeefffeccb53cedcca76ddacecdca46deec865300000002dd6defc42978efeedadd93354200000","lesson-2":"00014beefeceeedb64cbdb34cc6c63cefeeffd77cc79c95bdcbbb8aeea7333bdddcdccb546dd95200000000002bfedde844deceeddc83bedcc85ac96dfecdc9ab9645530000","mystery-5":"015dfeefc9eec529c6bedbaeed839d843deddb63bcd85aeeeb8bb7200002ceaeebac88edcd76cc53cc9bcb631000000","rollsum-6":"0015aea753aeebbcdfeeeedbadca64bd75ac959b8442000000","supervisor-feedback":"018ec58ededdeecbedaefc9cec725cdb7bceeb58bdec9ccee829b724bcccc65cea459ba52874adb74320000000000018effdffeedeea58aa9300016edbeeab97ced813addca5a83bd941000003defc43db6bedcdcabc932aeca752000002bd9efb429dc96cea6333bdddddaccb54bba99da7cec87beea8cc9456420000","true-false-5-explain":"0002dffd8239eda6acc78ddedb8beeed9bc85bd9acb656dda75200016ee75ccc77dc729953aa8643000000","true-false-7-explain":"0047dffeda44cffeca5bb5dedca46dc67efecbbeacd83aeeed748eea5cedcbbb95aa64200000000","true-false-10":"02afeaddefebeb76efdca67eecba732cd95beec83bda755420000","scam-15":"02be749eeeedced937dc9dd94bedcbc86cec96102100002affe8439877410000","scam-6-explain":"0003dd9ceedbceeeeaad86beda74200002dfffffcaeed95dfeaed8dea4249dd946db9761004dfe96cfeeb56ca57eeddccdb7a956b852000000","true-false-6":"018ee9cecdfefeaeecbeddb749edb9539dd956ded86bb67db875300000","roll-10-explain":"0002dfec536c78dfd846decabeb4228dbed84ddeb55ca59a64cdeefdbddccacbbeb753100000","lesson-4":"015aeefd4332dfea313dd79ca6abced88dc9ccabddacec73000000000002dfffeea57dedd93229eb4ac8a6ac866beacacc9b94bb677debcddcbc946cc976420000","mystery-2-explain":"004bec658efdea302aeeed86ccccb76ce9a87643b97cefd62bdcccba66bcbba876410000","roll-5-explain":"01aeec63dfec5139ed85adb9da46dfd986200000036aefedddccce83beedcd85adc77bccdc75bca55cb85310000","lesson-reflections":"019ee84dedeeca95102dfc6cc764bedddc88dec78753300000002dfedffeed9bdba47edcb9522bdbb76c966ee9396cedcb68deedcdb58a79deed978777a412ceadea7dea5ba599ed86420000000004dffdfeacec42dfecdde824cea459a966ba9eb38cb8bcba89eed95a74b7acdc72aedb75ccdfea7a67bdc8489417c94200000016dfc6adb54dedb6102dfededbeeccb73beddcdddddb66644410000002aeddfe9414cccc847dddceaadb65cedcca57cb7bfecddb9dda7455300000002cffeddbc844b88d7b68ceedca53abba99ed32a63cec946deeb32beed83aa8449cc822bdb68cd7677431000019ee84dd738dfea6118eeaab458eeb7994a75cea4babec874000000000004dd6bea68eda5a75dc48a54aa8613ce9cee922bcbeddbecabcb65cc86347dedccc97545dfe94975beddbbb9eec852000000000019ee95dd7aeded84ba7cedcacea9addb923cdcbab89eefdb84ceddcdc9459eed9201aefffeaddbda8ceeeabab65339ddda865300000018eea4ce83dffda71002cb745deeeedffc69eca9b6be8277520000000018edeb547efe93bc83aed8316ed78cb8339efea6444ceedb67cfea7542000000000018effd54ceed75348ec6cdbeeddbbca756dd62214decca55dffedecabeecdc74954bca302deecdcdccdaccdc89b65cec84100004dd8ce94cdeec62adb62a956cb86420000","scam-7":"004beffe94dedcceed85aed99ccba98446da43cccb963200000","construction-timeline":"00029eebed63aec634ca6c87deeda9deedc937dedddc943410000000016efedebc845cdedca65a79eed93bedddca48cddedcc712cedcdaabeb5bc76ddba9643a7ad85429841000002beb5ceecddcb75dd7bdedddaa86420000002de9ada45dcb63cecdcbb97630015de9ada47ddc95dfdeeb68b9763000002de8bd93adeec75dedb6cedc99b98741015efb535dd9401aeeda59ddb89754200000","rollsum-10":"0013bffe87efb512cc747adba75ad75ac96cb867641000","lesson-1":"016dffffdabeec549eeb7520018a5dffcbecdcc6bed779dddda46c657cca9329eb74100000002dfeeedc73b825ddccdfecaddca5abed6a63dedca7ac739eecca58c965320000","scam-11-explain":"00014dffeeecefeeb46de820015eeacd9dc9efeec9bdecdeedc948a98868ee95b77dd73abdb8ca74100000","mystery-6-explain":"003dfe958efeffedbb9bd85ccbc76bedb9acba7565420000","scam-11":"002dfeceedddc526ddb74adcb839eedd95bbedca656da5bcb976310000","mystery-ask":"01aee844cfffc8accbade946ceed938ee96dffedca8b73dededbaa976530000","objectives":"02bd844cfeeeaedacdd63cdcaca7ab54aedefed8beeeceda6bd42deaeddeecced9420000000002de9bdceddb526beeeda9eeddeedbcddd9aaa849ddc633cdddc612bec73675300000001aee647d844ddb6badeadfedcb999832ce76deedcbedda5aec5c86cfd94794dedeb67cb611000000002c9558eeeecbebbdedcffd73adc934deb5abeddcbbb723cc7b95de6215dd74cdbba9cddb976420000","true-false-9":"018eceea33dec6cdabddbceeb6bc8ceddcba9996102bec9dcec56dfed538dd946be935bccacc85100000","roll-10":"01ad738efec87c8aec43bcdcaeeda8348edcdecbcc859dda5349875420000","scam-2":"02cebdfdddc94ceddb53dfedba8757db7ced824deddbcb99622200000","true-false-9-explain":"0147dffedb9dd76efedcdeea424ac6badedcdcca434bcb822aca712b9adabb8764300000","rollsum-12":"0016aeb854bfe922aea779ddb966db56cc9aedb985210000","true-false-8-explain":"0003dffe8325dfc6cdcb7cddcb96bb933bcb625ded9972000019844dd98bc95bc834bddcb88654100000","scam-12":"0002dfdec58ec52deddeecbccaeeccaaa8bed9439dd944ddb9ba632110000","scam-3-explain":"0002aefcedbecddcbaeeeec6cb56ddb96320000002cfebdb77efdb8bdbdeea4102cedbdb7bb55ddc86ae936bbb9bb84110000","purpose":"02dfdeebeddddc89efeffe832bdadffe83ba44bb79ddb75bdcbb953abde9422becc948ed7badedca7bed73232000000017dfd73ceb4ac55ceda49cb7117eeb7348dddddecba4aea85321000000000016ddea44cffc8bbbb5100015dfffd55ceb55accb67b944dd7bdbcddb85bee83014de92113decdb65dffeeddabeedec83867cb428d9216da6200000","pick":"000134dfffeceeedcaeddabeffd724c89c42bddddeec67cb79c95aca87761000002dd58eddbceb69b9ab89b82000003bffddcadcc935bca875300000","problem":"0002dfdc7cdbceee9429eda8761002cfe8beeeedeecac8aefc78b9bcb9302cfecdb9bb68eecdc7aa47dacdcb997533000000002cfffdecbed5a7644ceddcbcedb4aed5322bec739dc8acc945bed97a89a71000017eebefcefcdfea235aebcb7b65dd98bcecc76421000000000002dffeea5cefd9dd924beeeaaa429cc822cd93cea227eea428ccaaebacecdddb68ca511addecbb53956deda42aeedcec77bb7abeecbca66849c9742200000","roll-11":"019d73cedea6aeda635cd88edb5149efecdc73adcc9412dedccb99b9efc7bed94356420000","scam-13":"005dd6dfffd87dffdeebdeddd9bec77ceddccbaba44cea4996cda85310000","next-development":"02de87efda96db47eeedbbefdbdedd935deedcb945cddbefdc56cfebbb722adbb9224cc76dea38b54ceceda42aedcbbb86ac65debbc73a99dea53200000000002c96aefeca338ca7bebbcba7104dc88eea6bc745ddcebed614dddbcba539b66aeedd95cfeed9b98d897aa6487300000015efea6ca58dddc629eeddddd728b954420000","scam-14":"0026dd8ee7aeed85beb67eedbda7cffdab8338eeb966530000","roll-8-explain":"02dfeb43dffd92138d9de93dfddedcbcc85cc7dedd85beb5addcb7bdddb8ab76cb9765100000","true-false-4-explain":"0002dffea32beedcbaedaefd64cdcaeb5adcac98a7dd841000000018eceeefffdcddc65baaeeaba96beedbcdb79a739db7642100000","roll-12":"019d83cfeeb63de74dedefffcb7aeeb648bb8addec75bc838edaddabca8531000000","rollsum-11":"0004dffea46efc512cc746adb856db56beddcdeb986651000","roll-5":"02ce932aefeda59efccb52cfdccb9bdc76beda448887520000","benefits":"015dfebeffcbedcb946db38dc63cfea38b6bbb83bebdc9dedceec9314ddda33ceec61100000000002dfeedb3337effe84bedca88ca73665300000017ed8cbdb46eeeedb68c96ceb459aa728baec832becc733bee63b9897433aedddccdedbeec8ab957ccac7b97cdb743200000","mystery-8":"003cfe99efb54bddedc9bc735ceddc9bcb823ddc9875410002bfebdfeaaeea42addddca86420000","roll-4":"02bfffe94ccbbaeec6326c837efcda77955cc657dc8cc934da57a84200000018b64dfedceec649eecaefc524baada82210000","roll-3-explain":"02dfea33dffb5139efecb6bddda5beeeda4aa8bca769529edcccaa977654100000003dfd85ceadbdb9426ca5aedc846ed729bca7ca64100000","plan-1":"00014dfeea34de9212ded94ad9ded83aec736aeec69ca8bdcceffeda9dba63deb864200000019efd8444ceedecdeddddcced6a66cffd65cc7bd73aeecca5ac975320000","roll-8":"01ad739efed947edb62aa42ddccdcaab96ab47edbedbcb78626a96420000","rollsum-7":"004dffed8bee922aea647cda856da46bb63dd99766410000","scam-intro":"003aeffea24cd6db44ded97befb67cb958b84100000002dfdeeeb5dfdbc77ed8badeda49ba752bec7544beddddea7bdcb89b75320000","construction":"0027efeeeeea4aca6dcffdd7434beecb9725deedc9dc976520000001aee87eecdd748eeeedb7beeeedd87db39eb4bdc932aeeddc88bb9cedca9641000000","scam-14-explain":"0002cfd736bffdb7102cec934bbbeedc83dfecca9725cffcdd97bedcb6adc94366530000","mystery-4-explain":"017efe76dfffeddb953cd9eeeebaeeb73997bed89cddc959a44db9cdb864300000","roll-4-explain":"0001aefec516defffc8bdbadfd75beeca7ceb75b888610019ee85b87dea48dedbdfd822abacb74110000","mystery-3":"015debefeefc63ccbeedcca423cedddb7bdb7bc7ba79dddb8ddb98741100000","roll-2-explain":"019efd73dffd645deea645de74ca56efed9bdd834bedeeb79734cdc8543000000004bfeb5ceeed97cb989cdeeb5996aea47cccacc862100000","scam-4":"01aeededced85ceebdd85a8448cb877631000","mystery-9-explain":"0002dffedb9eeddc9615dffeddedcbcb9ee8aeeda43beb6accda632000000001ad7ddaefec6beeeb4a83deccb7368dc79daacceeb733adddb6acdb85420000","mystery-5-explain":"004bec658efdea315dfee97cdcdb76deaa887513ddddddcccb86adccba77530000","scam-3":"002cfffeeddcdfeb8dd746aedb6117eeeed726ba765200000","true-false-1-explain":"0037dffdcbda67db33cabeddb76cdca853bddcdeeb435bec942dfd87ba9cdca8664320000","roll-12-explain":"0002affc647eeefeedccbdfe9bcdda439dd945ab9add6347c79d927dc959c964100000","lesson-0":"0047efc535deb437da4beceea7bedcddacca42cedd8a745dedc8958eeb56dc8cea46ca742000000017effedb6b79b67eea37d95c9aa5bdd97a8765bec75aeea42bedcda6554310000","roll-6":"019d73cfefd79efb434bc7beeed97a8888b8db67dda59dda42dfeddedc9b627ec854310000","true-false-12-explain":"0002dffea34adceeeb89aeedddba7764101aeee85beec848cc856dc629aca9cb74100000","rollsum-4":"0002aefe87efb58aeeeeedcbada745da57cb53cca876420000","recommendations":"015dfeffeeeacdb44aeeca7b53dd937c9cec79deeec6aedcccdda7bbcffda4aeda535dddc63adaa75420000000001aee97bec43ceeeeddddb81002beed625ded97bba859b549eb6bb76dd941000016ed8bededc8dec63bc58ee94339b62becc85ceec8acde9455430000000003ccefeeb49bc97cfea985beb55aca97bd828ecdbabeebddc923ded835ca75310000000019ee9338db668ddcdb6bdb6458eeda67efda74aeeffc78a7aeeec97a9999b6bdcb9caca624320000","true-false-6-explain":"0037dffec8ac9eea32cedceffc9bcb999cefd6433dd85bb7bddec8cddcb945bc85310000","roll-9":"0002beeeffefcaeedca9eed9434cec62bedd8aefea764100000019c54dfed9aec9dd97dfeca8cc953000000","target-group":"019d83cedeceedeffe9436cc9b86cd93adcc936cc8dfec722cebdc8adda42bfedb835bddedcd99856dec86410000000002b89effc5aeceea63bdaeedb864200000000002dec62bdcc74ceddc839946dd79efdedcb54be967bcba57b84bdeefeda87741004dffc7dbdd89b9a944dd88cb66efd821002ce8c7a67d757bcb76cebdea65cfeedaca45bdca5565310000","hall":"03aedbcdbaefe8329dcdc749edddebcdb55dfecc959db6dfeceebaeda7565200000002dffeedcc757b7bdbc69dffdca53bcbaa8ec36a43ded956efea22cfed86ba744bcc722cdb59dc7778420000","safe":"0001ad79efc5deabedb5334cd869eeb549cbb87dfedeeeedcc84bed8776300000019efdedeb43ded636dfeb9534caedad98deea59dc838ddb54beda7851000","classquest":"015dabefc536efc7cedcec6335dfdbdd94cdec529a32cecca510005dfefe86ddbc8be96c9a9aeda9cb68ca7420000000","why":"03aedbcdbaeebeedddc98dfeffea33aebdefe94bb64ac87dec85adccba629bbeb4328ecdb57ee9bbdedda7aee84232000000016cfe94bec5ad75bfeb68cc8102dfc7443ceeddedbb68db964320000000","draw":"00001aeded737eeed757effed844ce95bc8aba5a98cddd97ab88ddcecdceb445ccc936da5ba43ab836db54bdc729eebdea68854310000000","hello":"2222125dffedced77efdfdacb9743320","course":"03aeebcdbcee98dffc9ed735dffeaba33bcc728ed77ee923bee922bddadeabdededea4ac9312ceeebca24a57efd932cffcdeb59cb8bdeeccd94874bc874210000","aim":"0000017ee8efeeeded85ccea314dddc614cec7bddbeeb6beddddcb77deb6365410000","group":"00002ceb7ceb24ddcec9ced8413decc99aa932cdbcb6aaa636dd7410000002cffeeeb9eea7dedbda9db45dd82598732c9befcaefddeeacdeb67debadd98b8ada63000000","tracker":"0002de96cfed648eeddcc538ec6ab8a949d656986300000004cfeceeeefc7bb9d9ad95cb5a8aeda7cb69ec68ba55ccceeddddcdda4bced639727dddb796bca6366310000","reason":"00015efebedb8dccefe84c829eedcdd429846ee979762003ccaefddecbeeeacedcbbb9ceedc936dcb836aa85210000000","detective":"0000019efb6dd54c936dfd7ad98beea422beceb34dd8644ceedc9debeeeeeddceeeedbdbdeb42000004dfcdec69985100019edcefdeeedb67ceca7730000","make":"0019efffddfe936c668dcadccca65bd749ec67aeeb9ceda8cec853100000001aeb623cdcc8ddeeda784aed73a939dceedccda88ba79ecaccc949cc9986674100","plan":"03aedacc926eeed932aeeeb52cebdb9dfec69db656541000000017ed767effea55dfd63cdea44dddcdba9dec79a65bda8dedbbeeddc614ddcb99710019ebbebbdecadddca8cc5aeffd86dea44774420000000","results":"00014dedc7b7644cddc939dc625aeeb566541000002cfdcedc7beedcbceddc949dcbb86bdddc79a7aba710005dc5cdea5adeeb7aca9b97cedb9410000002de9dfee83aca8bebadedceec623bb56ee967bcb65c74a85dd5117642000000","duration":"03aeebcda26effd932befeb52cebeb9efec69db656541000000","scam":"000000004cffea33dedb8c834beeedceda6300004dffe967efea5beeddfea7aca6ca5bedcda7cecbeee969a59bbcb75420000000000000000002bfffe65dfeedeaca35effebbdd469eeebdfc79b9c96ced9641000004dd63dedcdfdbeecc9ba547dc96432000000000000000","tickets":"005dfebeeefea42ab639dc79eeeeeeca86541000002bffd8bb7dc755cfeda9cccaadd979dc79844a8520000000000000000017ee878efdcec669efedec713cdc722cecc956bbceddcbdda865300000000000000","box":"0004cfebddaca7efecefeded99ddc54cedd957dc9642000000","wheel":"000002cfefeeb5cfeb523deccb65bc767dc75ceddda6aaadb677543000000000000000015dc89efffda9eea88edabc9b839dcbca79ccca7412000000000000","access":"000019eee834dfeb8bbba3000019efffc46eea45bcca68b845db6bdbcdcb75ced72015de52114decca45dfeeddcabeeddc75859da33ad723ad9520000","voices":"000014deec747effb4ad944dea413dea7cc9337dffc7543beedc779eeb8543100000000015dffe75ceee85334dd7cecdeedbbcb856ce92224decdb65dfffeddabeeded84965bcb412cfeddddccebcbec97b85bed95100002ce9beb5bdeed83adc73aa56cc96530000","board":"00001aeffdecadefc7efd64cd8314c72145ddc866ce935a78dddc97988769b7bddeeddcc967bb852100002b9ee657eea47dcd847dfd847cda64aed94aaacca51015deededcb7ac959ec78ddbc9accca76643100","recall":"0000019eeeb6ac68efd9435cd85aeeca98201aee8644adddccbeebeddbd944ceeeb7a86dffeddc74a68defea775320000000","giving":"0012dfe74de94dedceeda8beeeeccca647ec45dd55cffc9ceeecbdeda7421113cd64dedceeddceb425ddb749743000","change":"03aedaccba9eeaba7bed8139ddca6a83be941000003defd53db7beddddabc932aeda762000002bdaefb428dca6ceb6443bdddddacdb64bbaa9da7bec87beea8cc9456520000","cards":"015dfeaedada9efea446ceea66ddd83aeddb512cc7788410002cffffedda432aefe96cc67dc65bb8655300000","class":"019d83cedeceedeffe9436cc9b86cd93adbc936cc8dfec722cebdc8adda42bfedb835bcdedcd99856dec86410000000002b89effc5adceea63bdaeedb8642000000","stake":"000001aeeb79efffda61001ac52cecdbeecbedc7ceed9b8aeea48cecb42cd8bc76bdfe748cc87cb6ad76bccd76b8de96a732dea621000000000002dffcceeeddccc66efcdb6bbda9dfb413aed89c66d93bcbc75beecca58ddda514decada9885332000","equipment":"00004c9ed7bedfecde98cffc9a645cccced5957effb632dfeddbb934dedb58efeedb97530000000001aecadde86dfffdba61000001aefeedfffd725eeb64bc534de88ddbdeddceecbaaba81002bfe932adcc8bc9dd96cedbeedc92497c85ca386586300000","support":"000003ddb53bdcc78eeddb63a85aec6aefdddca44ce867bbba68b74bdeefec987620004deebbdced69b7a734dd7aca57efd720002de8c6a5bd657ccb66deaee967dfeedbca44cdc9456420000","limits":"0000019eeec75deeed726cea48aa74adadfeddec749ddca5847ed729a54ceddcb55dec84310000000002b73dfd97efdecceeb97aeeb961005dc5ddb647eda7dec65cc725dcefecdbadfeddecdc8bdeedb78a87adec43cfedbeb9cdccbc845cca86521000","pass":"0002bc5aeefd8eea754beeeefdb7cec7ada429efeb438efdea36eecedeeed88de937b6bec7ccbed944876410","time":"00029eebed63aec634ca6c87deeda9deedc937dddddc943410000000016efedebc845ceedca65a79eed93beddcca48cddedcc712cedcdaabeb5bc76ddba9643a7ad85429841000","school":"03aeebcda26dfffeacd75dd6cdfe84bd99424dedcdc9ddc734bba85bedba6bcadbedbebabdec59dedeeddd7aefc87520000","roll":"002bfffffffea7dfeb44dea6dd766ba985100002cb7dfeeee8548d768eeca84102b94dfec88dcdcdacbaddcbdd9a612bdc847deedc628ec830002bdadb9bbbca7553000000","follow":"0000019eeeb6ac68efd9434cc85aeec9972019ee8644adddccaeebdcdbd944cdedb7a86dffeddc64a68ddeea77532000000000002de89edb7defffd644ceeeec87a99633aeea514decca45dffedecabeeddc74944cdb3002deefeb6b97beedce83bedcdeddca76420000","together":"0002dfedfffed9cdc93aedcb8412cdcb66c866de9895dedca5aefeddda4997bdeec8787899312de9ee89ee95b95aaec863100000","rights":"002dffd8aed79efc622cfecdfeb633a832aefdcc65cda5abedc976420000000015efdda4adcaefdacc56c65da3bdc57db6aedcc7ceedb7754300000002dfddedb53ceb5aeeeedb54ad9ddc76dec835bc79ed95ad943954aec8530000002aed79eecdbcdeeda8deeeeec527ec6bdc66decbbab94bb88decb76300000016d84dea9cfecddb634cdda43cfed98d935dfdddccffdb8ab77ee839cdb8ed731000"};
+function articulation(){
+ const key=manual?.track?.dataset.narration||speaking?.key,values=envelopes[key];
+ if(!values)return null;
+ const track=manual?kelReader:narrator;
+ if(track.paused||track.ended||track.readyState<2||speaking?.failed)return 0;
+ const frame=Math.max(0,track.currentTime*20-.22),i=Math.floor(frame);
+ const a=parseInt(values[i]||'0',16),b=parseInt(values[i+1]||'0',16);
+ return .063*(a+(b-a)*(frame-i))
+}
+
 function save(){
  try{localStorage.setItem('practicum.kello',JSON.stringify(pref))}catch{}
  for(const k in pref){const n=get(k);if(n.type==='checkbox')n.checked=pref[k];else n.value=pref[k]}
- get('volume').nextElementSibling.textContent=pref.volume+'%';findVoice();
+ get('volume').nextElementSibling.textContent=pref.volume+'%';voiceControls();
 }
 save();
 for(const k in pref)get(k).oninput=()=>{
  const n=get(k);pref[k]=n.type==='checkbox'?n.checked:n.type==='range'?Number(n.value):n.value;
  save();get('pref-status').textContent='';if(k==='voice'&&!pref.voice)hush();
- if(['mode','size'].includes(k))home();
+ if(['mode','size'].includes(k))measure();
 };
-get('reset').onclick=()=>{pref={...defaults};hush();save();home();get('pref-status').textContent='KelloBot settings restored.'};
-get('home').onclick=()=>{if(pref.mode==='hide')pref.mode='roam';save();settings.close();home();pose('Wave',2.4)};
+get('reset').onclick=()=>{pref={...defaults};hush();save();measure();get('pref-status').textContent='KelloBot settings restored.'};
 get('clear').onclick=()=>{clearChat();get('pref-status').textContent='Chat cleared.'};
 const reduced=matchMedia('(prefers-reduced-motion: reduce)'),mobile=()=>innerWidth<660;
 const still=()=>reducedMotion.matches||reduced.matches;
 const colours={Ice:'#6df7ff',Violet:'#c6a4ff',Rose:'#ff99c4',Lime:'#9bffab',Gold:'#ffdc81'};
-let ink='#78fff0',x=0,y=0,size=0,move=null,anchor=null,edge=null,drag=null,suppress=false,aim=null,next=0,lastTime=-5,activeAt=sec(),pointer=null,lookX=0,lookY=0,pinnedUntil=0,scrolling=0;
-let anim={action:'Wave',start:sec(),duration:2.6,variant:0,dir:1};
-const floor=()=>innerHeight-size*.419-(tourBox.hidden?5:tourBox.offsetHeight+24),roof=()=>mainHeader.offsetHeight+size*.416+5;
-const right=()=>root.clientWidth-size*.355,left=()=>size*.351;
-function home(){
- size=Math.min(({Small:93,Medium:128,Large:170}[pref.size])*(mobile()?.81:1),innerHeight*.28,innerWidth*.375);
- walker.style.width=size*.6+'px';walker.style.height=size*.8+'px';
- x=right();y=floor();edge=anchor=move=null;pinnedUntil=0;next=sec()+5;readColour()
-}
-function readColour(){const a=getComputedStyle(root).getPropertyValue('--main-a').trim();ink=/^#[a-f\d]{6}$/i.test(a)?a:'#78fff0'}
-home();
-function pose(action='Idle',duration=2,dir=1,variant=0){
- anim={action,start:sec(),duration,dir,variant};next=anim.start+duration
-}
-function randomVariant(){return pref.style==='Quiet'?choose([0,2,4]):Math.floor(Math.random()*8)}
-function delay(){return ({Occasional:23,Regular:10,Often:5}[pref.rate])*(pref.style==='Quiet'?1.6:pref.style==='Playful'?.75:1)*(.81+Math.random()*.46)}
-// Integrate a short smooth acceleration ramp on each end of a route.
-// The stride counter tracks on-screen distance, including slow starts and stops.
-function travel(p,r){
+// The world position is a foot lastTouch point. An attached point belongs to a
+// document element, not a fixed viewport coordinate. Travel is interruptible.
+let x,y,size=128,roofY=90,viewportW=0,viewportH=0,move=null,anchor=null,ink='#7ff9fc';
+let next=0,steps=0,serial=0,lookX=0,lookY=0,pointer=null,scrollAt=0,scrollV=0,scrollPrev=scrollY,lastTouch=0;
+let route=[],previousNode=null,lastTime=-5,follow=null,frameNo=0,justLooked=0,reaction=null,landing=0,stillLast=false;
+const rail=get('rail');
+const rest=n=>['Read','Side Read','Perch','Game'].includes(n);
+const past=['Idle','Idle','Idle'];
+let anim={action:'Wave',dir:-1,start:sec(),duration:1.56,variant:0};
+const left=()=>size*.326,right=()=>viewportW-left();
+const topY=()=>roofY+size*.814;
+const bottom=()=>viewportH-11;
+const floor=()=>Math.max(topY(),tour?tourBox.getBoundingClientRect().top+3:bottom());
+const flow=()=>pref.mode==='roam'&&!still();
+const facing=()=>x>viewportW*.5?-1:1;
+const easeIn=p=>smooth(clamp(p));
+function travel(p,r=.146){
  if(p>1-r)return 1-travel(1-p,r);
- if(p>=r)return (p-.5*r)/(1-r);
- const u=p/r;
- return r*u*u*u*(1-.5*u)/(1-r)
+ if(p>=r)return (p-r*.5)/(1-r);
+ const v=p/r;return r*v*v*v*(1-.5*v)/(1-r)
 }
-const sits=n=>['Perch','Read','Side Read','Game','Sleep'].includes(n);
-function route(tx,ty,kind,landing=null,peek=null){
- const rise=anchor&&sits(anim.action)?(anim.action==='Side Read'?.62:.36):0,prior=anim;
- const launchY=rise?anchor.node.getBoundingClientRect().top-.386*size:y;
- const dx=tx-x,dy=ty-launchY;
- const running=['Run','Walk','Climb','Tiptoe','March','Skate'].includes(kind);
- let time=running?clamp(Math.hypot(dx,dy)/(size*(kind==='Run'?1.93:kind==='Climb'?.55:1.06)),.65,4.1):clamp(.57+Math.hypot(dx,dy)/670,.68,1.77);
- let steps=0,ramp=0;
- if(running){
-  const run=kind==='Run',climb=kind==='Climb',side=climb?1:Math.sin(1.32);
-  steps=Math.abs(climb?dy:dx)/(size*.235*KelloRig.frame*side*KelloRig.distance(kind));
-  const rate=({March:1.12,Tiptoe:.99,Climb:1.27,Skate:.97})[kind]||KelloRig.tempo(run)*(run?1.14:1.21);
-  const cruise=steps/(pref.style==='Quiet'?(run||kind==='Walk'?KelloRig.tempo(run)*.96:rate*.91):rate);
-  time=Math.max(.69,cruise+(run?.26:.32));
-  ramp=clamp((run?.26:.32)/time,.025,.23)
- }else if(kind==='Leap'||kind==='Flip'){
-  time=clamp(1.14+Math.hypot(dx,dy)/880,1.24,1.95)
- }
- move={fromX:x,fromY:launchY,tx,ty,kind,time,steps,ramp,rise,prior,start:sec()+rise,dir:dx<0?-1:1,landing,peek,exit:edge};edge=anchor=null;
- pose(kind,time,move.dir,randomVariant());anim.start=move.start;next=anim.start+time;
+function readColour(){const col=getComputedStyle(root).getPropertyValue('--main-a').trim();ink=/^#[a-f\d]{6}$/i.test(col)?col:'#78fff0'}
+function measure(){
+ viewportW=root.clientWidth;viewportH=innerHeight;roofY=mainHeader.offsetHeight+6;
+ const factor=mobile() ? .83:1;
+ size=Math.min(({Small:102,Medium:139,Large:175}[pref.size]||139)*factor,viewportH*.30,viewportW*.36);
+ walker.style.width=size*.6+'px';walker.style.height=size*.8+'px';
+ if(x==null){x=right();y=floor();next=sec()+1.8}
+ x=clamp(x,left(),right());y=clamp(y,topY(),bottom());
+ readColour()
 }
+function variation(){return pref.style==='Quiet'?choose([0,2,4]):choose([0,1,2,3,4,5,6,7])}
+function pose(action,duration=1.4,dir=facing(),variant=variation()){
+ anim={action,start:sec(),duration,dir,variant};next=anim.start+duration;
+ if(action!=='Idle'){past.shift();past.push(action)}
+}
+function pick(list){const fresh=list.filter(a=>!past.includes(a));return choose(fresh.length?fresh:list)}
+function pace(){return (pref.rate==='Often' ? .82:pref.rate==='Occasional'?1.64:1)*(pref.style==='Quiet'?1.27:pref.style==='Playful' ? .89:1)}
+function seatWeight(t){return rest(anim.action)?easeIn((t-anim.start)/(anim.action==='Side Read' ? .73:.56)):0}
+function edgePoint(o){
+ if(!o.node.isConnected||!activePage.contains(o.node))return null;
+ const r=o.node.getBoundingClientRect();
+ if(!r.width||r.height<size*.29||r.right<left()||r.left>right())return null;
+ const cx=r.left+o.frac*r.width;
+ if(cx<left()-1||cx>right()+1)return null;
+ return {x:cx,y:r.top}
+}
+function safeY(ty){return ty>=topY()+4&&ty<=floor()-size*.206}
+const platforms='.chapter-card,.map-link,.lesson-card,.tile,.kit-photo,.feature,.exhibition-portrait,.plan-view,.resource-head,.topic,.resource-block .film,.pager a,.hero-panel,.page-head + .wrap .story';
 function ledges(){
- const out=[],h=mainHeader.offsetHeight;
- for(const node of all('.chapter-card,.map-link,.kit-photo,.tile,.exhibition-portrait,.feature,.lesson-card,.pager a,.actions .button,.topic,.resource-head,.plan-view',activePage)){
-  const r=node.getBoundingClientRect();
-  if(!r.width||r.width<.57*size||r.top>innerHeight-8||r.top<h+.82*size||r.left>=innerWidth||r.right<=0)continue;
-  for(const frac of r.width>size*2?[.15,.82]:[.5]){
-   const cx=clamp(r.left+frac*r.width,left(),right()),cy=r.top-.386*size;
-   const blocked=[-.187,0,.187].some(offset=>[0,.21,-.21].some(up=>{
-    const at=document.elementFromPoint(cx+offset*size,cy+up*size);
-    return at&&!walker.contains(at)&&at.closest('a,button,textarea,input,h1,h2,h3,p,li,video,summary,.chapter-card')
-   }));
-   if(!blocked)out.push({node,frac,x:cx,y:cy})
-  }
- }
- return out
-}
-// Reserve enough space for the raised foot, the dangling leg and a clear view of the book.
-function readingSide(spot){
- const r=spot.node.getBoundingClientRect(),toLeft=spot.x-r.left,toRight=r.right-spot.x;
- if(r.height<size*.49||r.top>innerHeight-.24*size||Math.min(toLeft,toRight)<.09*size||
-    Math.max(toLeft,toRight)<.265*size)return 0;
- return Math.abs(toLeft-toRight)<1?(spot.x>innerWidth*.5?-1:1):(toRight>toLeft?1:-1)
-}
-// On a one-column layout, the clear corner above a card may be inside
-// the preceding card's link. Test the visible text and icons in that area.
-function readingSpots(){
- const open=ledges().filter(readingSide);
- if(open.length)return open;
- const out=[],range=document.createRange();
- for(const node of all('.chapter-card,.map-link,.lesson-card',activePage)){
-  const r=node.getBoundingClientRect();
-  if(r.width<size*.84||r.top<roof()+size*.386||r.top>innerHeight-size*.24)continue;
-  for(const frac of [.82,.15]){
-   const cx=clamp(r.left+frac*r.width,left(),right()),cy=r.top-.386*size;
-   const spot={node,frac,x:cx,y:cy},d=readingSide(spot);
-   if(!d)continue;
-   const x0=cx-size*(d===1?.22:.30),x1=cx+size*(d===1?.30:.22);
-   const intersects=b=>b.right>x0&&b.left<x1&&b.bottom>r.top-size*.73&&b.top<r.top+size*.178;
-   let blocked=false;
-   for(const el of all('.chapter-card,.map-link,.lesson-card,h1,h2,h3,p,.section-heading,.eyebrow,.micro,a,button,video,summary,img,svg,input,textarea,.map-glyph,.arrow',activePage)){
-    if(!intersects(el.getBoundingClientRect()))continue;
-    if(el.matches('button,video,summary,img,svg,input,textarea,.map-glyph,.arrow')||
-       (el.matches('a')&&!el.matches('.chapter-card,.map-link'))){blocked=true;break}
-    // Range boxes for text nodes have the actual ink width, unlike block elements.
-    const walker=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);
-    for(let n=walker.nextNode();n;n=walker.nextNode()){
-     if(!n.textContent.trim())continue;
-     range.selectNodeContents(n);
-     if(Array.from(range.getClientRects()).some(intersects)){blocked=true;break}
-    }
-    if(blocked)break
+ const out=[],seen=new Set(),range=document.createRange();
+ const blocked=all('p,h1,h2,h3,h4,strong,figcaption,li,.arrow,.map-glyph,button,input,textarea,summary,video,.label,.eyebrow,.num,.chapter-nav a,.text-link',activePage).filter(el=>!el.closest('[hidden]')&&!el.closest('.tile'));
+ const rects=[];
+ for(const el of blocked){
+  const r=el.getBoundingClientRect();
+  if(!r.width||r.bottom<roofY||r.top>bottom())continue;
+  if(el.matches('button,input,textarea,summary,video,.arrow,.map-glyph,.num'))rects.push(r);
+  else{
+   const nodes=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);
+   for(let n=nodes.nextNode();n;n=nodes.nextNode())if(n.textContent.trim()){
+    range.selectNodeContents(n);rects.push(...range.getClientRects())
    }
-   if(!blocked)out.push(spot)
+  }
+ }
+ for(const node of all(platforms,activePage)){
+  const r=node.getBoundingClientRect();
+  if(!safeY(r.top)||r.width<.74*size||r.height<size*.32||r.left>viewportW||r.right<0||node.closest('[hidden]'))continue;
+  const pad=Math.max(.12,Math.min(.42,.34*size/r.width));
+  for(const frac of [pad,1-pad,.5]){
+   const cx=r.left+frac*r.width,cy=r.top;
+   if(cx<left()||cx>right())continue;
+   const token=Math.round(cx/12)+'/'+Math.round(cy/12);
+   if(seen.has(token))continue;
+   const dir=frac<.5?1:frac>.5?-1:cx>viewportW/2?-1:1;
+   if(rects.some(a=>a.right>cx-size*(dir<0 ? .29:.212)&&a.left<cx+size*(dir<0 ? .212:.29)&&a.bottom>cy-.805*size&&a.top<cy+size*.16))continue;
+   const at=document.elementFromPoint(cx,cy+6);
+   if(at&&!node.contains(at)&&!walker.contains(at)&&!at.contains(node))continue;
+   const type=node.matches('.chapter-card,.map-link,.tile,.kit-photo,.lesson-card')?2:1;
+   seen.add(token);out.push({node,frac,x:cx,y:cy,dir,type})
   }
  }
  return out
 }
-function peep(side){
- const top=mainHeader.offsetHeight,cy=clamp(y,roof(),floor()-size*.35);
- const spots={left:[0,cy,-Math.PI/2],right:[root.clientWidth,cy,Math.PI/2],top:[clamp(x,left(),right()),top,Math.PI],bottom:[clamp(x,left(),right()),innerHeight,0]};
- const [u,v,angle]=spots[side];route(u,v,'Peek',null,{side,angle})
+function target(o){return o.spot?edgePoint(o.spot):{x:clamp(o.x,left(),right()),y:o.floor?floor():clamp(o.y,topY(),bottom())}}
+function task(kind,tx,ty,spot=null,mode=''){
+ return {kind,x:tx,y:ty,spot,floor:!spot&&Math.abs(ty-floor())<1,mode}
+}
+function journeyTo(list,emergency=false){
+ if(!list.length)return;
+ const now=sec();
+ let seated=move?.rise?move.start>now?move.weight*easeIn((move.start-now)/move.rise):0:seatWeight(now);
+ const prior=move&&seated?move.prior:anim;
+ const first=list.shift();route=list;
+ const pt=target(first);
+ if(!pt||!safeTarget(first,pt)){return rescue()}
+ const dx=pt.x-x,dy=pt.y-y,kind=first.kind;
+ const climb=kind==='Climb',jump=kind==='Leap',run=kind==='Run';
+ const dir=climb?(x>viewportW*.5?1:-1):(Math.abs(dx)<1?facing():Math.sign(dx));
+ const length=Math.hypot(dx,dy),speed=run?1.96:climb ? .64:1.09;
+ const duration=jump?clamp(.75+length/(size*4.42),.8,1.62):clamp(length/(size*speed)+.19,.58,climb?4.3:5.4);
+ const rise=seated*(emergency ? .22:.53);
+ const stride=jump?0:(climb?-dy:Math.abs(dx))/(size*.235*KelloRig.frame*(climb?1:Math.sin(1.32))*KelloRig.distance(kind));
+ move={...first,dir,start:now+rise,rise,weight:seated,prior,duration,style:variation(),stride,fx:x,fy:y,emergency};
+ if(anchor)previousNode=anchor.node;
+ anchor=null;reaction=null;pose('Idle',duration+rise,dir,0)
+}
+function safeTarget(o,p){return !o.spot||safeY(p.y)}
+function rescue(down=scrollV>=0){
+ lastBound=sec();scrolled=0;
+ const near=(sec()-scrollAt<.125&&Math.abs(scrollV)>innerHeight*.18?[]:ledges()).filter(o=>o.y>topY()+24&&o.y<floor()-26&&Math.abs(o.x-x)<size*2.72&&Math.abs(o.y-y)>size*.66&&Math.sign(o.y-y)===(down?1:-1));
+ const pick=near.sort((a,b)=>Math.abs(a.x-x)-Math.abs(b.x-x))[0];
+ const to=pick||{x:clamp(x+facing()*size*(.68+Math.random()*.84),left(),right()),y:floor()};
+ journeyTo([task('Leap',to.x,to.y,pick||null,'recover')],true)
+}
+function across(tx,ty=floor(),mode=''){
+ const dist=Math.abs(tx-x);
+ return task(dist>size*1.95?'Run':'Walk',tx,ty,null,mode)
+}
+function approach(spot){
+ const dx=spot.x-x,dy=spot.y-y,dist=Math.hypot(dx,dy);
+ if(dist<=size*2.23||dy>0&&Math.abs(dx)<size*1.65)return journeyTo([task('Leap',spot.x,spot.y,spot)]);
+ // Climb the nearest page edge, then vault onto the card. Feet advance by the rig's stride.
+ const sx=spot.x<viewportW*.5?left():right();
+ const to=[task('Leap',spot.x,spot.y,spot)];
+ if(!anchor&&dy<-size*2.12&&Math.abs(spot.x-sx)>size*1.75){
+  const px=spot.x+(spot.x>viewportW*.5?-1:1)*size*.175;
+  if(!spot.node.matches('.chapter-card,.map-link,.kit-photo,.tile,.lesson-card'))return climbSide();
+  to.unshift(task('Climb',px,spot.y+size*.56));
+  if(Math.abs(px-x)>size*.05)to.unshift(across(px));
+  return journeyTo(to)
+ }
+ if(dy<-.85*size&&Math.abs(spot.x-sx)<size*2.75){
+  to.unshift(task('Climb',sx,spot.y+size*.31));
+  if(Math.abs(x-sx)>.008*size||anchor)to.unshift(task(anchor?'Leap':'Run',sx,anchor?floor():y));
+ }else if(Math.abs(dx)>size*2.28){
+  const near=clamp(spot.x-Math.sign(dx)*size*.72,left(),right());
+  if(anchor)to.unshift(task('Leap',near,floor()));
+  else to.unshift(across(near))
+ }
+ journeyTo(to)
+}
+function climbSide(){
+ const side=x>viewportW*.5?right():left();
+ const height=Math.min(floor()-topY()-14,size*(1.06+Math.random()*1.22));
+ if(height<size*.53)return journeyTo([across(side===right()?left():right())]);
+ const path=[task('Climb',side,floor()-height),task('Leap',clamp(side+(side===right()?-1:1)*size*1.42,left(),right()),floor())];
+ if(Math.abs(x-side)>1)path.unshift(across(side));
+ journeyTo(path)
+}
+function settle(spot,mode){
+ const t=sec();
+ if(spot){
+  const r=spot.node.getBoundingClientRect(),room=r.height>.49*size;
+  const list=room?['Side Read','Side Read','Perch','Read','Perch','Listen']:['Point','Wave','Think'];
+  const action=mode==='greet'?'Point':pick(list);
+  pose(action,(rest(action)?(action==='Side Read'?5.2:3.45):1.56)*Math.min(1.25,pace()),spot.dir);
+  lastTouch=t;return
+ }
+ if(tour||manual){pose('Point',1.36);return}
+ if(mode==='recover'){pose('Balance',.73);return}
+ const act=pick(['Nod','Look','Think','Wave','Stretch','Listen','Point','Wink','Scan',...(pref.style==='Playful'?['Cheer','Hop']:[])]);
+ pose(act==='Look'?'Listen':act,(1.2+.77*Math.random())*pace());
 }
 function wander(){
- if(mobile()&&!edge&&!anchor&&document.elementsFromPoint(x,y).some(node=>node.matches('h1,h2,h3,p,li'))){peep(x>=innerWidth/2?'right':'left');return}
- if(edge){route(clamp(x,left(),right()),clamp(y,roof(),floor()),'Float');return}
- const chance=Math.random(),dir=x>innerWidth*.5?-1:1;
- if(chance<.18){peep(choose(['left','right','top','bottom']));return}
- if(chance<.45){
-  const dest=choose(ledges().filter(r=>Math.hypot(x-r.x,y-r.y)>size*.52));
-  if(dest){route(dest.x,dest.y,Math.abs(dest.x-x)>size*3?'Fly':choose(['Leap','Leap','Flip']),dest);return}
+ const spots=(sec()-scrollAt<.23?[]:ledges()).filter(o=>Math.hypot(o.x-x,o.y-y)>size*.58);
+ const desired=follow&&sec()-follow.t<2.6?follow.node:null;follow=null;
+ for(const spot of spots){
+  const dx=Math.abs(spot.x-x),dy=Math.abs(spot.y-y);
+  spot.rank=Math.random()*1.6+spot.type*.47-(dx+dy)/size*.17-(spot.node===previousNode?2:0)+(spot.node===desired?5:0)
  }
- if(chance<.61&&Math.min(x,innerWidth-x)<.6*size&&floor()-roof()>size){route(x,clamp(y+(y>innerHeight*.6?-1:1)*size*1.55,roof(),floor()),'Climb');return}
- if(chance<.83||anchor){
-  let tx=clamp(x+dir*size*(1+Math.random()*2.5),left(),right());
-  if(mobile())tx=dir>0?right():left();
-  route(tx,floor(),Math.abs(y-floor())<3?choose(['Walk','Walk','Run','Tiptoe','March','Skate']):choose(['Leap','Flip','Float']));return
+ const best=spots.filter(o=>o.node!==anchor?.node).sort((a,b)=>b.rank-a.rank)[0];
+ serial++;
+ if(anchor){
+  if(best&&Math.hypot(best.x-x,best.y-y)<size*2.36&&serial%3!==0)return approach(best);
+  return journeyTo([task('Leap',clamp(x+facing()*size*(1+Math.random()*1.66),left(),right()),floor())])
  }
- pose(choose(pref.style==='Quiet'?['Nod','Think','Read','Scan','Stretch']:['Wave','Spin','Dance','Cheer','Balance','Read','Game','Salute','Wink','Dizzy','Think','Stretch','Laugh','Conduct','Disco','Hop','Shy']),3,dir,randomVariant());
- next+=delay()*.48
+ if(best&&(serial%3===1||desired||Math.random()<.37))return approach(best);
+ if(serial%4===2||(!best&&serial%3===1))return climbSide();
+ const span=Math.min(viewportW*.67,size*(1.97+Math.random()*2.2));
+ const tx=clamp(x+facing()*span,left(),right());
+ if(serial%5===0&&Math.abs(tx-x)<size*2.7)return journeyTo([task('Leap',tx,floor())]);
+ journeyTo([across(tx)])
 }
-// A quick sweep across chapter tiles earns a hop onto the nearest free ledge.
-function chapterHop(target){
- if(still()||pref.mode!=='roam'||!tourBox.hidden||sec()<pinnedUntil||!target.matches('.chapter-card,.map-link'))return false;
- const to=ledges().find(v=>v.node===target);
- if(!to)return false;
- route(to.x,to.y,Math.abs(to.x-x)>size*3?'Fly':'Leap',to);return true
+function guideX(){
+ const rightSide=tour?tour.onRight:manual?.onRight;
+ if(!tour)return rightSide?right()-4:left()+4;
+ const dock=tourBox.getBoundingClientRect();
+ return clamp(rightSide?dock.right-size*.42:dock.left+size*.42,left()+3,right()-3)
 }
-function activity(){
- activeAt=sec();if(['Sleep','Yawn'].includes(anim.action)){pose('Stretch',1.35);next+=delay()}
+function gather(){
+ if(!size)return;
+ suspended=null;
+ const tx=guideX(),ty=floor();
+ if(still()){x=tx;y=ty;return}
+ if(Math.abs(tx-x)<4&&Math.abs(y-ty)<4&&!anchor&&!move)return;
+ const stop=task('Leap',tx,ty,null,'guide');
+ if(!anchor&&Math.abs(y-ty)<2&&Math.abs(x-tx)>size*1.18)stop.kind='Run';
+ if(Math.abs(tx-x)>size*1.58&&stop.kind==='Leap'){
+  let pt=clamp(x+Math.sign(tx-x)*size*.64,left(),right());
+  if(tour){
+   const box=tourBox.getBoundingClientRect();
+   pt=clamp(pt,box.left+size*.13,box.right-size*.13)
+  }
+  return journeyTo([task('Leap',pt,ty),task('Run',tx,ty,null,'guide')])
+ }
+ journeyTo([stop])
 }
-window.addEventListener('resize',()=>{home();fitPanel()});
+function adjust(t){
+ const pt=edgePoint(anchor);
+ // Never reset to a corner. After a large wheel or touch event, keep the last
+ // visible point as take-off. A fast swipe starts recovery before the edge.
+ if(!pt||!safeY(pt.y)||Math.abs(pt.y-y)>size*.83||
+   t-scrollAt<.18&&(scrollV>0&&pt.y<topY()+.24*size||scrollV<0&&pt.y>floor()-.36*size)){
+  rescue(scrollV>=0);return
+ }
+ x=pt.x;y=pt.y
+}
+function strideAt(t){
+ const m=move,pt=target(m);
+ if(!pt||!safeTarget(m,pt)||m.spot&&t-scrollAt<.17&&Math.abs(pt.y-m.y)>size*.46){
+  rescue();return strideAt(t)
+ }
+ if(t<m.start&&m.rise>0)return {action:m.prior.action,dir:m.prior.dir,variant:m.prior.variant,phase:1,strength:m.weight*easeIn((m.start-t)/m.rise)};
+ const p=clamp((t-m.start)/m.duration),jump=m.kind==='Leap',up=m.kind==='Climb';
+ const a=clamp((p-.201)/.566);
+ const dx=pt.x-m.fx,dy=pt.y-m.fy;
+ const q=jump?a:travel(p),arc=4*a*(1-a);
+ // A quadratic flight path with a true apex above the higher lastTouch.
+ const peak=Math.min(Math.max(0,Math.min(m.fy,pt.y)-topY()-1),size*(.44+Math.min(.34,Math.abs(dx)/size*.105)));
+ const h=(Math.sqrt(peak)+Math.sqrt(peak+Math.abs(dy)))**2*.25;
+ x=m.fx+dx*q;
+ y=m.fy+dy*q-(jump?h*arc:0);
+ const r=jump ? .15:.147;
+ const w=easeIn(Math.min(p,1-p)/r);
+ const out={action:m.kind,phase:p,variant:m.style,dir:m.dir,strength:w,stepCycle:jump?null:steps+q*m.stride,turn:up?0:m.dir*(jump?1.13:1.32)*w,shadow:jump?1-arc:up?1-w:1};
+ if(up){
+  rail.hidden=false;rail.style.left=(x+(m.dir>0?1:-1)*size*.175-2)+'px';
+  rail.style.top=(Math.min(pt.y,m.fy)-.58*size)+'px';rail.style.height=(Math.abs(dy)+size*.59)+'px';rail.style.opacity=w;
+ }
+ if(p>=1){
+  steps+=m.stride;move=null;anchor=m.spot;
+  if(route.length)journeyTo(route.slice());else settle(anchor,m.mode)
+ }
+ return out
+}
+function attention(e){
+ if(!panel.hidden||tour||still()||pref.style==='Quiet')return;
+ const node=e.target.closest?.('.chapter-card,.map-link,.tile,.nav a,.lesson-jump a,.cover,.kit-photo');
+ if(!node||node.contains(e.relatedTarget))return;
+ const t=sec();if(t-justLooked<.16)return;
+ follow={node,t};justLooked=t;
+ const b=node.getBoundingClientRect();
+ if(move||anchor)return;
+ reaction={dir:b.left+b.width/2<x?-1:1,t};
+ next=Math.min(next,t+1.1)
+}
+window.addEventListener('resize',()=>{measure();fitPanel();if(tour){alignScene(true);gather()}else if(manual)gather()});
+let scrolled=0,lastBound=0;
 window.addEventListener('scroll',()=>{
- scrolling=sec()+.32;activity();
- if(anchor||move||edge){home();pose('Balance',.63);next+=delay()*.6}
-},{passive:true});
-document.addEventListener('pointermove',e=>{
- if(e.pointerType!=='touch')pointer=[e.clientX,e.clientY];
- activity();
- if(!drag||e.pointerId!==drag.id)return;
- const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
- if(Math.hypot(dx,dy)>5||suppress){
-  suppress=true;edge=anchor=move=null;
-  x=clamp(drag.ox+dx,left(),right());y=clamp(drag.oy+dy,roof(),floor());if(anim.action!=='Fly')pose('Fly',15,dx>0?1:-1);
+ const t=sec(),delta=scrollY-scrollPrev;
+ if(delta){
+  if(t-scrollAt>.26||Math.sign(scrollV)!==Math.sign(delta))scrolled=0;
+  scrolled+=Math.abs(delta);scrollV=delta;scrollPrev=scrollY;scrollAt=t;
+  if(!tour&&!manual&&!anchor&&!move&&flow()&&panel.hidden&&!walker.hidden&&t-lastBound>2.65&&scrolled>.49*viewportH){
+   scrolled=0;lastBound=t;
+   journeyTo([task('Leap',clamp(x+facing()*size*1.36,left(),right()),floor(),null,'recover')])
+  }
  }
 },{passive:true});
-walker.onpointerdown=e=>{
- if(e.button!==0)return;
- suppress=false;drag={x:e.clientX,y:e.clientY,ox:x,oy:y,id:e.pointerId};walker.setPointerCapture(e.pointerId);
-};
-walker.onlostpointercapture=walker.onpointercancel=walker.onpointerup=()=>{
- if(!drag)return;drag=null;
- if(suppress){pinnedUntil=sec()+Math.max(20,delay());pose('Land',.55);setTimeout(()=>suppress=false,380)}
-};
-let lastCard=0,streak=0;
-document.addEventListener('pointerover',e=>{
- if(!e.target.closest||move||drag||edge||!panel.hidden||pref.style==='Quiet')return;
- const card=e.target.closest('a.chapter-card,.map-link,.tile,.nav a,.lesson-jump a,.cover');
- if(!card||card.contains(e.relatedTarget))return;
- const t=sec();streak=t-lastCard<.47?streak+1:1;lastCard=t;
- if(streak>=4&&chapterHop(card))return;
- if(sits(anim.action))return;
- if(streak>=4){pose('Cheer',1.1);next+=delay()*.5}
- else if(t>anim.start+anim.duration||anim.action==='Idle'){pose('Point',.89,e.clientX>x?1:-1);next+=delay()*.51}
-});
-walker.onpointerenter=()=>{if(pref.style!=='Quiet'&&!move&&!drag&&!edge&&!sits(anim.action)&&anim.action!=='Wave'){pose('Wink',1);next+=delay()*.55}};
-document.addEventListener('keydown',activity);
-let halted=false,wasStill=false,checkAt=0,watching=false;
-function tick(ms){
- requestAnimationFrame(tick);const t=ms*.001,chat=!panel.hidden;
- if(document.hidden||t-lastTime<(drag?.012:rig.api==='CPU 3D'?.071:move?.014:.031))return;
- if(t>checkAt){
-  watching=media();checkAt=t+.365;
-  if(!chat&&!drag&&!move&&!edge&&!anchor&&!settings.open&&!watching&&tourBox.hidden&&t>pinnedUntil&&pref.mode==='roam'&&t>scrolling&&t>anim.start+.85&&!walker.hidden&&!still()&&!walker.matches(':hover')){
-   const overlap=document.elementsFromPoint(x,y).filter(node=>!walker.contains(node)).some(node=>node.matches('button,a,input,textarea,summary,video,.chapter-card'));
-   if(overlap){const dx=x>innerWidth/2?right():left();route(dx,clamp(y-size,roof(),floor()),'Float')}
-  }
- }
- const quiet=player.open||photoViewer.open||settings.open||watching||kelActive||mainHeader.classList.contains('nav-open');
- const hide=chat||quiet||readingMode||pref.mode==='hide';
- if(walker.hidden!==!!hide)walker.hidden=!!hide;
- if(hide&&!chat){halted=true;lastTime=t;return}
- if(halted){halted=false;next=t+delay()}
- const stop=still();
- if(stop!==wasStill){home();wasStill=stop}
- if(stop&&t-lastTime<.52&&!drag)return;
- lastTime=t;
- let bank=0,turn=0,shadow=1,stepCycle=null,gaitWeight=null,standingUp=null;
- if(!chat&&!stop&&!drag){
-  if(move){
-   const m=move,p=clamp((t-m.start)/m.time),jump=m.kind==='Leap'||m.kind==='Flip';
-   const air=clamp((p-.201)/.566),q=m.ramp?travel(p,m.ramp):jump?smooth(air):smooth(p);
-   const arc=jump?4*air*(1-air):Math.sin(Math.PI*p);
-   x=m.fromX+(m.tx-m.fromX)*q;y=m.fromY+(m.ty-m.fromY)*q;
-   if(t<m.start&&m.rise){
-    standingUp=m.prior;
-    gaitWeight=smooth(clamp((m.start-t)/m.rise));
-    y+=.246*size*gaitWeight;shadow=0
-   }
-   if(jump){y-=arc*Math.min(size*.81,Math.max(0,y-roof()));shadow=1-arc}
-   if(m.ramp&&!standingUp){
-    const fade=smooth(clamp(Math.min(p,1-p)/m.ramp));
-    turn=m.kind==='Climb'?0:m.dir*1.32*smooth(clamp(Math.min(p,1-p)/(.83*m.ramp)));
-    stepCycle=q*m.steps*(m.kind==='Climb'&&m.ty>m.fromY?-1:1)+.25;
-    gaitWeight=fade;
-    if(m.kind==='Run')shadow=1-.20*fade*Math.max(0,-Math.cos(4*Math.PI*stepCycle-1.8))
-   }else if(!standingUp){
-    const ease=smooth(clamp(Math.min(p,1-p)/(jump?.094:.168)));
-    gaitWeight=m.peek?smooth(clamp(p/.22)):ease;
-    if(m.kind==='Fly'||jump)turn=m.dir*1.24*smooth(clamp(Math.min(p,1-p)/.21))
-   }
-   if(m.peek||m.exit){bank=m.peek?m.peek.angle*q:m.exit.angle*(1-q);shadow=0}
-   if(p>=1){
-    anchor=m.landing;edge=m.peek;move=null;
-    const short=anchor&&anchor.node.getBoundingClientRect().height<.55*size;
-    const side=anchor&&readingSide(anchor);
-    const action=edge?'Peek':m.readSide&&side?'Side Read':short?'Wave':anchor?
-      choose(side?['Perch','Read','Side Read','Side Read','Wave']:['Perch','Perch','Read','Wave']):m.ramp||jump?'Idle':'Land';
-    pose(action,action==='Side Read'?7.6:edge?3.25:anchor?4:.49,action==='Side Read'?side:m.dir,randomVariant());
-    if(!edge)next+=delay()*.57
-   }
-  }else if(t-activeAt>56&&pref.mode==='roam'&&!edge){
-   if(!anchor&&y<floor()-3)route(x,floor(),'Float');
-   else if(anim.action!=='Sleep')pose('Sleep',4000)
-  }else if(t>next&&t>pinnedUntil&&t>scrolling&&tourBox.hidden&&pref.mode==='roam'&&!walker.matches(':hover')&&!document.activeElement?.matches('input,textarea,select'))wander();
-  // Keep the last seated pose on the frame a new route is queued.
-  if(!standingUp&&move&&move.rise&&t<move.start){
-   standingUp=move.prior;gaitWeight=1;shadow=0
-  }
-  if(anchor){
-   const r=anchor.node.getBoundingClientRect();x=clamp(r.left+anchor.frac*r.width,left(),right());y=r.top-.386*size;
-   if(!r.width||y<roof()-3||y>floor()+3)home();
-   else if(sits(anim.action)){
-    gaitWeight=smooth(clamp((t-anim.start)/(anim.action==='Side Read'?.74:.44)));
-    y+=size*.246*gaitWeight;shadow=0
-   }
-  }
-  if(edge){bank=edge.angle;shadow=0;if(t>next&&pref.mode==='stay'){home();pose('Idle',4)}}
-  if(t>anim.start+anim.duration&&!move&&!edge&&!anchor){const then=next;pose('Idle',40);next=then}
- }
- // A midair stop needs a continuous hover until the next journey.
- const suspended=!chat&&!stop&&!anchor&&!edge&&!move&&!drag&&y<floor()-3;
- const hovering=suspended&&(anim.action==='Idle'||anim.action==='Land');
- if(suspended||move?.kind==='Climb'||move?.kind==='Fly'||move?.kind==='Float')shadow=0;
- if(!chat){
-  walker.style.transform='translate3d('+(x-size*.3).toFixed(2)+'px,'+(y-size*.4).toFixed(2)+'px,0)';
-  walker.style.setProperty('--kb-shadow',shadow);
- }
- const aimX=!chat&&pointer&&pref.track?clamp((pointer[0]-x)/245,-1,1):0,aimY=!chat&&pointer&&pref.track?clamp((y-pointer[1])/245,-1,1):0;
- lookX+=(aimX-lookX)*.18;lookY+=(aimY-lookY)*.18;
- const poseNow=standingUp||anim,phase=clamp((t-poseNow.start)/poseNow.duration);
- const remain=poseNow.duration*(1-phase);
- const sideReading=poseNow.action==='Side Read';
- const strength=Math.min(1,phase*poseNow.duration/(sideReading?.74:.34),edge||anchor?1:remain/(sideReading?.62:.32));
- const action=stop?'Idle':speaking?'Talk':hovering?'Float':poseNow.action;
- rig.draw({t:stop?0:t,action,phase,variant:stop?0:poseNow.variant,dir:poseNow.dir,seat:!anchor&&!standingUp,lookX:stop?0:lookX,lookY:stop?0:lookY,turn,bank,stepCycle,accent:colours[pref.colour]||ink,strength:action==='Idle'||speaking||stop||hovering?1:(gaitWeight??clamp(strength))});
+document.addEventListener('pointermove',e=>{if(e.pointerType!=='touch')pointer=[e.clientX,e.clientY]},{passive:true});
+document.addEventListener('pointerover',attention);
+walker.onpointerenter=()=>{if(!move&&!anchor&&!tour&&!manual&&!still()&&pref.style!=='Quiet'&&sec()-lastTouch>1.45){lastTouch=sec();pose('Wink',1.08)}};
+function resumePath(){
+ if(anchor||move||Math.abs(y-floor())>2)rescue();
+ else next=sec()+.46
 }
-let focusFrom,topic='',lesson=0,previousAction=null,tour=null,tourMoving=false,quiz=null,deck=[],score=0,tries=0;
-const norm=s=>String(s).toLowerCase().replace(/['’]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+let suspended=null;
+function tick(ms){
+ requestAnimationFrame(tick);
+ const t=ms*.001,chat=!panel.hidden;
+ if(document.hidden||t-lastTime<(rig.api==='CPU 3D' ? .058:move||tour?.pan?.active ? .014:.023))return;
+ lastTime=t;
+ const quiet=player.open||photoViewer.open||settings.open||media()||mainHeader.classList.contains('nav-open');
+ if(quiet&&tour)endTour();
+ if(quiet&&speaking)hush();
+ const hide=quiet||chat||pref.mode==='hide'&&!tour;
+ if(walker.hidden!==hide)walker.hidden=hide;
+ if(quiet||hide&&!chat){phrase.hidden=true;rail.hidden=true;if(suspended==null)suspended=t;return}
+ if(suspended!=null){
+  if(!chat&&!tour&&!manual){
+   const d=Math.max(0,t-suspended);anim.start+=d;next+=d;
+   if(move)move.start+=d
+  }
+  suspended=null
+ }
+ if(++frameNo%12===0&&mainHeader.offsetHeight+6!==roofY)measure();
+ const stop=still();
+ if(stop!==stillLast){stillLast=stop;if(stop){anchor=null;move=null;route=[];y=floor();pose('Idle',1)}else next=t+.55}
+ if(tour)updateTour(t);
+ timeAudio(t);
+ rail.hidden=true;
+ if(chat){
+  const dt=t-anim.start,p=dt/anim.duration;
+  const action=stop?'Idle':speaking?'Talk':p<1&&anim.action!=='Talk'?anim.action:'Listen';
+  rig.draw({t:stop?0:t,action,phase:clamp(p),portrait:true,zoom:.81,speechLevel:stop?null:articulation(),accent:colours[pref.colour]||ink,turn:-.095,strength:1,lookX:0,lookY:-.24});
+  return
+ }
+ if(anchor&&!move)adjust(t);
+ if(!tour&&!manual&&flow()&&!move&&t>=next&&!walker.matches(':focus-visible'))wander();
+ if(!flow()&&!tour&&!manual&&!move&&t>next){pose('Idle',4)}
+ let opts;
+ if(move)opts=strideAt(t);
+ else{
+  const dt=t-anim.start,phase=clamp(dt/anim.duration);
+  const guide=!!(tour||manual),speaks=guide&&!tour?.paused&&tour?.phase!=='gap';
+  let action=anim.action,weight=rest(action)?seatWeight(t):easeIn(Math.min(dt,anim.duration-dt)/.28),dir=anim.dir;
+  if(guide){
+   const time=t-(tour?.sceneStart||manual?.start||anim.start);
+   action=speaks?(time<1.65?'Point':'Talk'):'Listen';
+   weight=action==='Point'?easeIn(Math.min(time,1.65-time)/.3):easeIn((time-1.42)/.3);
+   if(!speaks)weight=1;
+   dir=x>viewportW*.5?-1:1
+  }else if(reaction&&t-reaction.t<.94&&!anchor){action='Point';dir=reaction.dir;weight=easeIn(Math.min(t-reaction.t,reaction.t+.94-t)/.24)}
+  else if(!rest(action)&&dt>=anim.duration)action='Idle';
+  if(stop){weight=1;action='Idle'}
+  opts={action,dir,variant:guide?0:anim.variant,phase,strength:weight,turn:guide ? .22*dir:0};
+ }
+ x=clamp(x,left(),right());y=clamp(y,topY(),bottom());
+ const sitting=rest(opts.action)?opts.strength:0;
+ const cx=x,cy=y-.386*size+sitting*.246*size;
+ walker.style.transform='translate3d('+(cx-size*.3).toFixed(2)+'px,'+(cy-size*.4).toFixed(2)+'px,0)';
+ walker.style.setProperty('--kb-shadow',sitting>0?0:(opts.shadow??1)*.8);
+ const aim=pointer&&pref.track&&!stop&&!tour&&!manual&&!move;
+ const targetX=aim?clamp((pointer[0]-x)/257,-1,1):tour||manual?.track?opts.dir*.47:0;
+ const targetY=aim?clamp((cy-pointer[1])/267,-1,1):tour||manual?.track ? .64:0;
+ lookX+=(targetX-lookX)*.115;lookY+=(targetY-lookY)*.115;
+ rig.draw({...opts,t:stop?0:t,speechLevel:stop?null:articulation(),lookX,lookY,seat:false,accent:colours[pref.colour]||ink});
+ if(!phrase.hidden)placeLine(cx,cy);
+}
+
 const titles={home:'Home',chapters:'All chapters',library:'Game library',references:'References',miscellaneous:'Kit display',problem:'The problem',purpose:'Purpose of the study',objectives:'Study objectives',limitations:'Limitations','target-group':'Grade 7A','teaching-approaches':'Teaching approaches','plan-of-approach':'Lesson sequence','classroom-setup':'Classroom setup',construction:'Lesson materials','construction-timeline':'Construction timeline','reflective-teaching':'Reflective teaching','supervisor-feedback':'Supervisor feedback','lesson-reflections':'Lesson reflections','classroom-evidence':'Classroom recordings','exhibition-video':'Exhibition montage','lesson-evaluations':'Lesson evaluations','oral-followup':'Oral follow-up',recommendations:'Recommendations',benefits:'Benefits','next-development':'Future plans',classquest:'ClassQuest'};
 for(let n=1;n<=5;n++){
  titles['chapter-'+n]='Chapter '+n;if(n<5)titles['lesson-'+n]='Lesson '+n;
@@ -351,12 +569,17 @@ function fitPanel(){
 }
 window.visualViewport?.addEventListener('resize',fitPanel);
 window.visualViewport?.addEventListener('scroll',fitPanel);
+
+let savedStage;
 function openChat(from=icon){
  if(!panel.hidden){closeChat();return}
+ if(tour)endTour();
+ silenceKello();manual=null;hideLine();
+ savedStage={anim,move,route,anchor,next,at:sec()};move=null;route=[];anchor=null;reaction=null;
  focusFrom=from;showMenu(false);panel.hidden=false;walker.hidden=true;
  get('avatar').append(canvas);fitPanel();
  for(const b of [icon,walker])b.setAttribute('aria-expanded','true');
- if(move||anchor||edge)home();pose('Wave',1.8);if(!log.children.length)welcome();log.scrollTop=log.scrollHeight;
+ pose('Wave',1.8);if(!log.children.length)welcome();log.scrollTop=log.scrollHeight;
  (mobile()?get('close'):field).focus({preventScroll:true})
 }
 function closeChat(focus=true){
@@ -364,13 +587,27 @@ function closeChat(focus=true){
  hush();panel.hidden=true;walker.append(canvas);
  for(const b of [icon,walker])b.setAttribute('aria-expanded','false');
  if(focus)icon.focus({preventScroll:true});
- if(!move&&!edge&&!anchor){pose('Nod',1.08);next+=delay()*.65}
+
+ if(savedStage){
+  const gap=sec()-savedStage.at;
+  ({anim,move,route,anchor,next}=savedStage);anim.start+=gap;next+=gap;
+  if(move)move.start+=gap;
+  savedStage=null;
+  if(still()){anchor=move=null;route=[];y=floor()}
+ }
 }
-icon.onclick=()=>openChat(icon);walker.onclick=e=>{if(!suppress||!e.detail)openChat(walker)};
+icon.onclick=()=>openChat(icon);walker.onclick=()=>openChat(walker);
 get('close').onclick=()=>closeChat();
 function preferences(){closeChat(false);openSettings();el('tab-kello').click();el('tab-kello').focus({preventScroll:true})}
 get('custom').onclick=preferences;
-get('speak').onclick=()=>{pref.voice=!pref.voice;save();hush();if(pref.voice){if(!voice)return answer('I couldn’t find an English voice installed on this device. You can still use the recorded Listen buttons in the chapters.',[ask('Chapters')]);if(!listenEnabled||el('sound-mute').getAttribute('aria-pressed')==='true')return answer('Spoken replies are on, but site audio or narration is switched off.',[['Open settings',preferences]]);speak('Spoken replies are on.')}};
+
+get('speak').onclick=()=>{
+ pref.voice=!pref.voice;save();hush();
+ if(pref.voice){
+  if(globalMute()||!pref.volume)return entry('Site audio or narration is turned down. You can change it in Settings.',[['Open settings',preferences]]);
+  speak(lastChatKey||'hello')
+ }
+};
 document.addEventListener('pointerdown',e=>{if(!panel.hidden&&!panel.contains(e.target)&&!icon.contains(e.target))closeChat(false)},true);
 document.addEventListener('keydown',e=>{
  if(!panel.hidden&&e.key==='Escape'){e.preventDefault();closeChat()}
@@ -391,26 +628,43 @@ function entry(text,choices=[],user=false){
  if(row.offsetHeight>log.clientHeight-12)log.scrollTop-=row.offsetHeight-log.clientHeight+14;
  return row
 }
-function answer(text,opts=[],act='Talk'){
+
+function answer(text,opts=[],act='Talk',record=null){
+ if(!record){
+  const i=faq.findIndex(a=>a[2]===text);
+  record=({2:'aim',4:'class',5:'change',6:'access',7:'time',8:'plan',10:'recommendations',11:'limits',12:'follow',13:'results',15:'group',16:'equipment',17:'course',18:'objectives',19:'why',20:'together'})[i];
+ }
  const out=entry(text,opts);
- if(opts.length)previousAction=opts[0][1];
- if(!move&&!edge&&!anchor)pose(act,act==='Talk'?1.84:2.7,1,0);
- speak(text);return out
+ previousAction=opts[0]?.[1]||null;
+ if(!panel.hidden)pose(act,act==='Talk'?1.84:2.7,1,0);
+ if(record){
+  const b=document.createElement('button');b.className='kb-replay';b.type='button';
+  b.setAttribute('aria-label','Play this recording');b.title='Play this recording';
+  b.innerHTML=svg('M11 4 5 9H2v6h3l6 5z M15 9q3 3 0 6m3-9q6 6 0 12');
+  b.onclick=()=>{
+   if(globalMute()||!pref.volume)return entry('Enable narration and audio in Settings to hear this clip.',[['Settings',preferences]]);
+   if(speaking?.key===record)hush();
+   else if(!media()&&!player.open){lastChatKey=record;playClip(record,'replay')}
+  };
+  out.firstElementChild.append(b)
+ }
+ speak(record);log.scrollTop=log.scrollHeight;return out
 }
 function welcome(){
- entry('Hi, I’m KelloBot! I live here with Kelvin’s games, lessons and study. What would you like to see first?',[ask('Give me a tour'),ask('What did Grade 7A learn?'),ask('Show me the lessons'),ask('Play a game')]);
+ entry('Hi, I’m KelloBot. I live here with Kelvin’s games, lessons and study. What would you like to see first?',[ask('Give me a tour'),ask('What did Grade 7A learn?'),ask('Show me the lessons'),ask('Play a game')]);
  const tile=document.createElement('button');tile.className='kb-pick';
  const item=choose(games.filter(g=>!sets[g.id]&&g.lesson));const thumb=document.createElement('img');
  thumb.alt='';thumb.src='assets/previews/'+item.id+'.webp';
- const copy=document.createElement('span'),small=document.createElement('small');small.textContent='Try a game · Lesson '+item.lesson;copy.append(small,item.title+'  ↗');tile.append(thumb,copy);tile.onclick=()=>launch(item);log.append(tile)
+ const copy=document.createElement('span'),small=document.createElement('small');small.textContent='Try a game · Lesson '+item.lesson;copy.append(small,item.title+'  ↗');tile.append(thumb,copy);tile.onclick=()=>launch(item);log.append(tile);speak("hello")
 }
 function clearChat(){
- hush();log.replaceChildren();topic='';lesson=0;previousAction=quiz=null;deck=[];score=tries=0;field.value=''
+ hush();lastChatKey='';lastGame=null;log.replaceChildren();topic='';lesson=0;previousAction=quiz=null;deck=[];score=tries=0;field.value=''
 }
 get('form').onsubmit=e=>{e.preventDefault();const q=field.value.trim();if(q){field.value='';send(q)}};
 all('.kb-short button').forEach(b=>b.onclick=()=>send(b.textContent));
 function go(id){
  if(!el(id)||!titles[id])return;
+ const m=id.match(/^(?:lesson|film|games|slides|plan|handouts)-([1-4])$/);if(m){lesson=Number(m[1]);topic='lesson-'+lesson}else if(/^chapter-/.test(id)){topic=id;lesson=0;lastGame=null}
  closeChat(false);if(!tourMoving)endTour();
  navigationRequest=id;
  if(location.hash!=='#'+id){try{history.pushState(null,'','#'+id)}catch{location.hash=id;return}}
@@ -434,56 +688,256 @@ function contact(question=''){
  if(question&&!q.value.trim()){q.value=question;q.dispatchEvent(new Event('input',{bubbles:true}))}
  el('qa-form').scrollIntoView({behavior:still()?'instant':'smooth',block:'center'});q.focus({preventScroll:true})
 }
+
 window.addEventListener('portfolio:move',()=>{
- if(!tourMoving)endTour();hush();closeChat(false);
+ if(tourMoving)return;
+ const touring=!!tour;closeChat(false);endTour();hush();
  requestAnimationFrame(()=>{
-  const lessonSection=el(location.hash.slice(1))?.closest('.resource-lesson');
-  if(lessonSection)lesson=Number(lessonSection.dataset.lesson);
-  home();readColour();pose('Point',1.6,-1);next+=delay()*.56
+  readColour();if(tour||!panel.hidden||touring)return;
+  if(anchor||move?.spot)resumePath();
+  else if(!move&&flow())pose('Point',1.12)
  })
 });
-const stops=['problem','purpose','objectives','limitations','target-group','teaching-approaches','plan-of-approach','classroom-setup','construction','lesson-1','lesson-2','lesson-3','lesson-4','construction-timeline','reflective-teaching','supervisor-feedback','lesson-reflections','lesson-evaluations','oral-followup','recommendations','benefits','next-development'];
-function tourMenu(){answer('Choose a route. We’ll take it one stop at a time. You can listen to Kelvin’s recorded sections or skip ahead.',[
- ['Quick tour · 5 stops',()=>startTour(['problem','target-group','construction','supervisor-feedback','lesson-evaluations'])],
- ['Study tour · '+stops.length,()=>startTour(stops)],
- ['Games & lessons',()=>startTour(['lesson-1','lesson-2','lesson-3','lesson-4','classquest'])],
- ['Choose my stops',buildTour]])}
+const routes={
+ quick:[
+  ['purpose','Chapter 1','Why Kelvin chose this study','why'],
+  ['target-group','Chapter 2','Meet Grade 7A','class','support'],
+  ['plan-of-approach','Chapter 3','How the lessons worked','plan'],
+  ['games-3','Chapter 3  /  Lesson 3','Who created the work?','plan-3'],
+  ['supervisor-feedback','Chapter 4','What changed after Lesson 1','together','change'],
+  ['lesson-evaluations','Chapter 5','What students could explain','results']
+ ],
+ workshop:[
+  ['games-1','Lesson 1','Roll and Decide  +  CyberTown','roll','plan-1'],
+  ['games-2','Lesson 2','Spotting an unsafe message','wheel','plan-2'],
+  ['handouts-2','Lesson 2','Behind the coloured tickets','tickets'],
+  ['games-3','Lesson 3','Mystery Box  +  Credit Detective','box','draw','detective'],
+  ['games-4','Lesson 4','Who is at the door?','plan-4','stake'],
+  ['classquest','Across the four lessons','How Kelvin tracked turns','tracker','classquest']
+ ]
+};
+routes.full=[
+ ['home','Practicum II','Kelvin Sooknanan at Skeldon High','school'],
+ routes.quick[0],['limitations','Chapter 1','What limited the study','limits'],routes.quick[1],
+ ['teaching-approaches','Chapter 2','How teams shared their reasons','group'],
+ routes.quick[2],['games-1','Chapter 3  /  Lesson 1','Safe online behaviour','plan-1'],
+ ['games-2','Chapter 3  /  Lesson 2','From the wheel to Hallway Dash','scam','plan-2'],
+ routes.quick[3],['games-4','Chapter 3  /  Lesson 4','Rights and responsibilities','plan-4','voices'],
+ ['classquest','Chapter 3','Individual participation','tracker'],routes.quick[4],
+ ['lesson-reflections','Chapter 4','What Kelvin heard in Hallway Dash','hall'],
+ routes.quick[5],['oral-followup','Chapter 5','What Grade 7A remembered','follow'],
+ ['miscellaneous','Kit display','Inside the exhibition','make']
+];
+const lights=get('focus'),meter=get('meter'),tourTitle=get('tour-title'),tourMeta=get('tour-meta');
+const back=get('prev'),forward=get('next'),hold=get('hold'),silence=get('silence'),finish=get('stop');
+function tourMenu(){
+ const length=key=>{const sum=routes[key].reduce((tot,s)=>tot+1.6+s.slice(3).reduce((a,q)=>a+data[q][0]+.26,0),0);return Math.round(sum/5)*5};
+ answer('Where would you like to start? I’ll show you each stop automatically. You can pause to read or end the tour on any page.',[
+  ...[['quick','Five chapters'],['workshop','Games & lessons'],['full','Full portfolio']].map(([k,v])=>{
+   const d=length(k),time=d<60?d+' sec':Math.floor(d/60)+' min'+(d%60?' '+d%60+' sec':'');
+   return [v+' · '+time,()=>startTour(k)]
+  }),['Choose stops',buildTour]
+ ])
+}
 function buildTour(){
- let picks=[];
- const row=answer('Pick your stops in the order you want, then press Start.',[...['problem','objectives','target-group','teaching-approaches','construction','supervisor-feedback','lesson-evaluations','next-development','miscellaneous'].map(id=>[titles[id],e=>{
-  if(picks.includes(id))picks=picks.filter(k=>k!==id);else picks.push(id);
-  e.currentTarget.textContent=(picks.includes(id)?'✓ ':'')+titles[id];row.lastChild.lastChild.textContent='Start ('+picks.length+')';
- }]),['Start (0)',()=>{if(picks.length)startTour([...picks])}]])
+ const list=[];
+ const row=answer('Select the stops in the order you want to visit them.',[
+ ...routes.full.map((s,i)=>[s[2],e=>{
+  const pos=list.indexOf(i);if(pos===-1)list.push(i);else list.splice(pos,1);
+  [...row.lastElementChild.children].slice(0,-1).forEach((b,n)=>{
+   b.setAttribute('aria-pressed',String(list.includes(n)));
+   b.textContent=(list.includes(n)?(list.indexOf(n)+1)+' · ':'')+routes.full[n][2]
+  });
+  const b=row.lastElementChild.lastElementChild;b.disabled=!list.length;b.textContent='Start tour ('+list.length+')'
+ }]),['Start tour',()=>{if(list.length)startTour(list.map(n=>routes.full[n]))}]]);
+ row.lastElementChild.lastElementChild.disabled=true
 }
-function endTour(){
+function syncButtons(){
  if(!tour)return;
- if(tour.track===kelActive)silenceKello();
- tour=null;tourBox.hidden=true;home()
+ const muted=tour.mute||globalMute()||!pref.volume;
+ hold.innerHTML=tour.paused?svg('M7 4l12 8-12 8z'):svg('M8 5v14M16 5v14');
+ hold.title=tour.paused?'Resume tour':'Pause tour';hold.setAttribute('aria-label',hold.title);
+ silence.title=muted?'Unmute tour':'Mute tour';silence.setAttribute('aria-label',silence.title);
+ silence.setAttribute('aria-pressed',String(muted));
+ silence.innerHTML=svg('M11 4 5 9H2v6h3l6 5z'+(muted?' M16 9l6 6m0-6-6 6':' M15 9q3 3 0 6m3-9q6 6 0 12'));
+ get('audio-state').textContent=tour.audioFailed?'Captions only':globalMute()||!pref.volume?'Site muted':muted?'Muted':'';
+ back.disabled=tour.step===0;
+ forward.title=tour.step===tour.path.length-1?'Finish tour':'Next stop';forward.setAttribute('aria-label',forward.title)
 }
-const [back,listen,forward,finish]=all('button',tourBox);
-function startTour(ids){closeChat(false);tour={ids,step:0};tourBox.hidden=false;showStop()}
-function showStop(){
- const {ids,step}=tour,id=ids[step];
- tourMoving=true;go(id);tourMoving=false;
- tourBox.firstChild.replaceChildren();
- const counter=document.createElement('strong');counter.textContent='Tour · '+(step+1)+' of '+ids.length;
- tourBox.firstChild.append(counter,titles[id]+(id.startsWith('lesson-')&&/^lesson-\d$/.test(id)?' · '+lessons[id.at(-1)-1].name:''));
- back.disabled=step===0;forward.textContent=step+1===ids.length?'Finish':'Next';
- tour.track=document.querySelector('[data-narration="'+(id==='classquest'?'lesson-0':id)+'"]');
- listen.hidden=!tour.track||!listenEnabled;listen.textContent='Listen';home()
+function startTour(key='quick'){
+ if(tour)endTour();
+ closeChat(false);silenceKello();hush();pauseVideos(main);stopExternal();
+ const path=Array.isArray(key)?key:routes[key]||routes.quick;
+ if(!path.length)return;
+ tour={path,onRight:x>=viewportW*.5,step:0,part:0,paused:false,mute:false,phase:'enter',progress:0};
+ meter.parentElement.replaceChildren(meter);
+ for(let i=1;i<path.length;i++){const marker=document.createElement('i');marker.style.left=100*i/path.length+'%';meter.after(marker)}
+ tourBox.hidden=false;document.body.classList.add('kb-guided');walker.hidden=false;measure();
+ // The first clip starts within the visitor's click, so the subsequent
+ // scenes use the same audio element on phones with autoplay restrictions.
+ enterScene(0);gather();hold.focus({preventScroll:true})
 }
-back.onclick=()=>{if(tour.step>0){tour.step--;showStop()}};
-forward.onclick=()=>{if(++tour.step>=tour.ids.length)endTour();else showStop()};
-finish.onclick=endTour;listen.onclick=()=>{if(tour?.track)playKello(tour.track)};
-kelReader.addEventListener('playing',()=>{if(tour)listen.textContent='Stop'});
-kelReader.addEventListener('pause',()=>listen.textContent='Listen');
+function tourProgress(part){
+ if(!tour)return;
+ const p=(tour.step+(tour.part+part)/tour.keys.length)/tour.path.length;
+ tour.progress=p;meter.style.transform='scaleX('+clamp(p)+')'
+}
+function focusTarget(id){
+ if(id==='home')return activePage.querySelector('.exhibition-portrait')||activePage.querySelector('h1');
+ if(id==='miscellaneous'){
+  const area=activePage.querySelector('.kit-gallery-details');
+  return mobile()?area.querySelector('.kit-photo'):area
+ }
+ if(id==='classquest')return el('games-0');
+ if(id.startsWith('games-')||id==='handouts-2'){
+  const group=el(id),tiles=all('.tile',group);
+  const key=tour.keys[tour.part],clipTarget={'plan-1':'cybertown','plan-2':'hallway-dash','plan-3':'credit-detective','plan-4':'true-false-web','roll':'roll-web',box:'mystery-web',draw:'mystery-web','wheel':'colour-wheel',scam:'scam-web',voices:'knock-knock-game',stake:'knock-knock-game',detective:'credit-detective'};
+  const item=tiles.find(b=>b.dataset.play===clipTarget[key])||tiles[0];
+  if(item&&(tour.keys.length>1||group.offsetHeight>floor()-roofY-size*.85||id==='handouts-2'))return item;
+  return group
+ }
+ if(id==='lesson-reflections')return all('.lesson-card',el(id))[1]||el(id);
+ return el(id)
+}
+function alignScene(instant=false){
+ if(!tour)return;
+ const target=focusTarget(tour.scene[0]);if(!target)return;
+ const rect=target.getBoundingClientRect(),room=Math.max(120,floor()-roofY-size*.84-24);
+ const dest=clamp(scrollY+rect.top-roofY-Math.max(14,(room-rect.height)*.48),0,Math.max(0,document.documentElement.scrollHeight-innerHeight));
+ const length=Math.abs(scrollY-dest);
+ if(instant||still()||length<4){window.scrollTo({top:dest,behavior:'instant'});tour.pan=null}
+ else tour.pan={a:scrollY,b:dest,at:sec(),time:clamp(.66+length/2750,.7,1.55),active:true}
+}
+function positionLight(){
+ if(!tour)return;
+ const focus=focusTarget(tour.scene[0]);if(!focus)return;
+ const rect=focus.getBoundingClientRect();
+ const top=Math.max(roofY+3,rect.top-12),bottomY=Math.min(floor()-10,rect.bottom+8);
+ const l=Math.max(9,rect.left-14),r=Math.min(viewportW-9,rect.right+14);
+ const good=bottomY-top>34&&r-l>40;
+ lights.hidden=!good;
+ if(good){
+  lights.style.transform='translate3d('+l+'px,'+top+'px,0)';
+  lights.style.width=(r-l)+'px';lights.style.height=(bottomY-top)+'px'
+ }
+}
+function enterScene(index){
+ if(!tour)return;
+ if(index>=tour.path.length)return endTour(true);
+ hush();hideLine();lights.hidden=true;
+ const scene=tour.path[index],id=scene[0],old=activePage;
+ Object.assign(tour,{step:index,part:0,keys:scene.slice(3),paused:false,scene,sceneStart:sec(),phase:'speaking',pan:null,audioFailed:false});
+ tourMeta.textContent=(index+1)+' / '+tour.path.length+'   ·   '+scene[1];
+ tourTitle.textContent=scene[2];syncButtons();tourProgress(0);
+ tourMoving=true;
+ try{
+  navigationRequest=id;
+  if(location.hash!=='#'+id){
+   if(tour.hasEntry)history.replaceState(history.state,'','#'+id);
+   else{history.pushState(null,'','#'+id);tour.hasEntry=true}
+  }
+  showPage()
+ }finally{tourMoving=false}
+ readColour();hold.focus({preventScroll:true});alignScene(old!==activePage);
+ if(!still()){
+  journey.animate([{opacity:.12,transform:'translateY(4px)'},{opacity:1,transform:'none'}],{duration:420,easing:'ease-out'});
+  lights.animate([{opacity:0,offset:0},{opacity:0,offset:.54},{opacity:1}],{duration:1100,easing:'ease-in-out'})
+ }
+ startLine()
+}
+function startLine(){
+ if(!tour)return;
+ const key=tour.keys[tour.part];
+ if(tour.part){alignScene();positionLight()}
+ tour.audioFailed=false;syncButtons();tour.phase='speaking';line(data[key][1][1],!tour.mute);
+ playClip(key,'tour',()=>{
+  if(!tour)return;
+  tourProgress(1);tour.phase='gap';
+  tour.until=sec()+(tour.part===tour.keys.length-1?1.42:.34);
+  phrase.classList.remove('kb-voiced')
+ })
+}
+function updateTour(t){
+ if(!tour)return;
+ const p=tour.pan;
+ if(tour.mutedLast!==globalMute()){tour.mutedLast=globalMute();syncButtons()}
+ if(p&&!tour.paused){
+  const u=clamp((t-p.at)/p.time);
+  const q=u*u*u*(10+u*(-15+u*6));
+  window.scrollTo({top:p.a+(p.b-p.a)*q,behavior:'instant'});
+  if(u>=1)tour.pan=null
+ }
+ if(p||t-tour.sceneStart<1.6||frameNo%5===0)positionLight();
+ if(!tour.paused&&tour.phase==='gap'&&t>tour.until){
+  if(tour.part<tour.keys.length-1){tour.part++;startLine()}
+  else enterScene(tour.step+1)
+ }
+}
+function pauseTour(on){
+ if(!tour||on===tour.paused)return;
+ tour.paused=on;
+ if(on){tour.stopped=sec();narrator.pause();phrase.classList.remove('kb-voiced');muteState()}
+ else{
+  const gap=sec()-tour.stopped;
+  tour.sceneStart+=gap;if(tour.pan)tour.pan.at+=gap;
+  if(tour.phase==='gap')tour.until+=gap;
+  if(speaking){
+   speaking.start+=gap;speaking.lastAdvance=sec();
+   if(!speaking.failed)narrator.play().then(muteState).catch(()=>narrator.onerror?.())
+  }
+ }
+ syncButtons()
+}
+function endTour(done=false){
+ if(!tour)return;
+ tour=null;hush();hideLine();tourBox.hidden=true;lights.hidden=true;
+ document.body.classList.remove('kb-guided');measure();
+ if(tourBox.contains(document.activeElement)||document.activeElement===document.body)icon.focus({preventScroll:true});
+ if(!still()&&pref.mode!=='hide')journeyTo([task('Leap',clamp(x+facing()*size*.91,left(),right()),floor(),null,done?'end':'recover')]);
+ else{y=floor();next=sec()+1}
+}
+hold.onclick=()=>{if(tour)pauseTour(!tour.paused)};
+silence.onclick=()=>{
+ if(globalMute()||!pref.volume){
+  get('audio-state').textContent='Check sound settings';
+  return
+ }
+ tour.mute=!tour.mute;muteState();syncButtons()
+};
+back.onclick=()=>enterScene(Math.max(0,tour.step-1));
+forward.onclick=()=>enterScene(tour.step+1);
+finish.onclick=()=>endTour();
+document.addEventListener('keydown',e=>{
+ if(!tour||e.ctrlKey||e.altKey||e.metaKey||e.target.closest?.('input,select,textarea'))return;
+ if(e.key==='ArrowRight'){e.preventDefault();forward.click()}
+ if(e.key==='ArrowLeft'){e.preventDefault();back.click()}
+ if(e.key===' '&&!e.target.closest('button')){e.preventDefault();hold.click()}
+});
+function interruptPan(){if(tour?.pan)tour.pan=null}
+window.addEventListener('wheel',interruptPan,{passive:true});
+window.addEventListener('touchstart',interruptPan,{passive:true});
+function placeLine(cx,cy){
+ const offset=size*.238;
+ const rightSide=tour?!tour.onRight:manual?!manual.onRight:cx<viewportW*.5;
+ const limit=rightSide?viewportW-cx-offset-14:cx-offset-14;
+ const width=Math.min(390,Math.max(Math.min(172,viewportW*.49),limit));
+ if(width!==bubbleWidth){phrase.style.width=width+'px';bubbleWidth=width}
+ const h=phrase.offsetHeight;
+ const tx=clamp(rightSide?cx+offset:cx-offset-width,9,viewportW-width-9);
+ const ty=clamp(cy-.195*size-h*.48,roofY+4,Math.max(roofY+4,floor()-h-5));
+ phrase.classList.toggle('kb-right',!rightSide);
+ phrase.style.setProperty('--tip',clamp(cy-.15*size-ty,18,h-18)+'px');
+ phrase.style.transform='translate3d('+tx+'px,'+ty+'px,0)'
+}
+
 function quizMe(n=0){
  if(!deck.length||n&&deck[0]?.n!==n||(!n&&deck[0]?.only)){
-  deck=kelloLibrary.sets.flatMap((set,i)=>n&&i+1!==n?[]:set.items.map(([prompt,key,why])=>({prompt,key,why,set,n:i+1,only:n})));
+  deck=kelloLibrary.sets.flatMap((set,i)=>n&&i+1!==n?[]:set.items.map(([prompt,key,why],j)=>({sound:["roll","scam","mystery","true-false"][i]+"-"+(j+1),prompt,key,why,set,n:i+1,only:n})));
   for(let i=deck.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[deck[i],deck[j]]=[deck[j],deck[i]]}
  }
  const current=quiz=deck.shift();
- const row=answer(current.set.title+' · Lesson '+current.n+'\n'+current.prompt,current.set.options.map(option=>[option,()=>{if(current===quiz)send(option);else quizMe(n)}]),'Think');
+ data[current.sound]=[8,[0,current.prompt]];
+ const row=answer(current.set.title+' · Lesson '+current.n+'\n'+current.prompt,current.set.options.map(option=>[option,()=>{if(current===quiz)send(option);else quizMe(n)}]),'Think',current.sound);
  current.row=row
 }
 function checkQuiz(raw){
@@ -492,34 +946,9 @@ function checkQuiz(raw){
  if(!opt){quiz=null;return false}
  all('button',q.row).forEach(b=>b.disabled=true);
  tries++;if(opt===q.key)score++;quiz=null;
- answer((opt===q.key?'You got it! ':'The answer is “'+q.key+'”. ')+q.why+'\nScore · '+score+' / '+tries,[['Another question',()=>quizMe(q.only)],link('lesson-'+q.n),['Finish quiz',()=>{answer('You got '+score+' out of '+tries+' right this round.',[ask('Games'),ask('Lessons')],'Cheer');tries=score=0;deck=[]}]],opt===q.key?'Cheer':'Nod');
+ data[q.sound+'-explain']=[6,[0,q.key+'. '+q.why]];
+ answer((opt===q.key?'You got it! ':'The answer is “'+q.key+'”. ')+q.why+'\nScore · '+score+' / '+tries,[['Another question',()=>quizMe(q.only)],link('lesson-'+q.n),['Finish quiz',()=>{answer('You got '+score+' out of '+tries+' right this round.',[ask('Games'),ask('Lessons')],'Cheer');tries=score=0;deck=[]}]],opt===q.key?'Cheer':'Nod',q.sound+'-explain');
  return true
-}
-function trick(name){
- if(still()||readingMode||pref.mode==='hide')return answer('My animation is paused. Check the site’s motion and reading settings, your device’s reduced motion preference, or my companion setting.',[['Settings',preferences]]);
- closeChat(false);endTour();home();pinnedUntil=sec()+6;
- if(name==='Side Read'){
-  const spots=readingSpots();
-  const rank=o=>(o.node.matches('.chapter-card,.map-link,.kit-photo,.lesson-card,.tile')?0:innerWidth)+Math.abs(o.x-innerWidth*.5)+.42*Math.abs(o.y-innerHeight*.46);
-  const dest=spots.sort((a,b)=>rank(a)-rank(b))[0];
-  if(dest){
-   route(dest.x,dest.y,Math.abs(dest.x-x)>size*3?'Fly':'Leap',dest);
-   move.readSide=true;pinnedUntil=sec()+move.time+7.6
-  }else{
-   pose(name,8,-1,randomVariant());pinnedUntil=next
-  }
-  return
- }
- if(name.startsWith('Peek')){peep(name.split(' ')[1]||choose(['left','right','bottom','top']));pinnedUntil=0;return}
- if(['Walk','Run','March','Tiptoe','Skate'].includes(name)){route(Math.max(left(),x-size*(name==='Tiptoe'?1.33:name==='March'?1.92:3.3)),floor(),name);return}
- if(['Leap','Flip','Fly'].includes(name)){
-  const dest=choose(ledges());route(dest?.x??Math.max(left(),x-size*2),dest?.y??floor(),name,dest);return
- }
- if(name==='Climb'){route(x,Math.max(roof()+30,y-1.56*size),'Climb');return}
- pose(name,['Spin','Bow','Yawn'].includes(name)?2.2:4.2,1,randomVariant())
-}
-function tricks(){
- answer('Try a move, or type one like “climb”, “peek left” or “dance”. You can drag me anywhere on the page.',[...['Walk','Run','Flip','Peek top','Climb','Dance','Spin','Read','Side Read','Sleep'].map(k=>[k,()=>trick(k)]),['Surprise me',()=>trick(choose(KelloRig.moves.slice(1)))],['Call me back',()=>{closeChat();home();pose('Wave',2)}]],'Wink')
 }
 const faq=[
  ['home',/what (is the )?(subject|specialisation|specialization)|which subject|subject (taught|area)|what did (he|kelvin) teach/,'Kelvin taught Digital Literacy to Grade 7A at Skeldon High School. His specialisation is Secondary TVET – Information Technology.'],
@@ -578,7 +1007,7 @@ function search(raw,filter){
   if(filter&&s.n!==filter)continue;
   let count=0,value=0;
   for(const w of ws){
-   let k=s.terms.indexOf(w)!==-1?1:s.terms.some(v=>near(w,v))?.79:0;
+   let k=s.terms.indexOf(w)!==-1?1:s.terms.some(v=>near(w,v)) ? .79:0;
    if(k){count++;value+=k*(1+w.length/12)}
   }
   if(count<Math.ceil(ws.length*.62))continue;
@@ -595,14 +1024,14 @@ function lookup(raw,n=0){
 }
 function chaptersMenu(){answer('Which part of the study would you like to explore?',chapters.map(([id,name],i)=>link(id,(i+1)+' · '+name)).concat([link('references'),link('miscellaneous')]))}
 function lessonMenu(){answer('The four lessons are in Chapter 3. Choose a topic, or try “Open the slides for Lesson 3”.',lessons.map((l,i)=>link('lesson-'+(i+1),(i+1)+' · '+l.name)).concat([link('classquest')]))}
-function lessonInfo(n){
+function lessonInfo(n){lastGame=null;
  lesson=n;topic='lesson-'+n;
- answer('Lesson '+n+' · '+lessons[n-1].name+'\n'+lessonSpeech[n],[link('lesson-'+n),...byLesson(games,n).map(play),doc(docs.find(d=>d.id==='plan-'+n)),doc(docs.find(d=>d.id==='slides-'+n)),link('handouts-'+n),link('film-'+n)])
+ answer('Lesson '+n+' · '+lessons[n-1].name+'\n'+lessonSpeech[n],[link('lesson-'+n),...byLesson(games,n).map(play),doc(docs.find(d=>d.id==='plan-'+n)),doc(docs.find(d=>d.id==='slides-'+n)),link('handouts-'+n),link('film-'+n)],'Talk','plan-'+n)
 }
-function gamesMenu(n=0){const list=n?byLesson(games,n):games;answer(n?'Here are the activities for Lesson '+n+'.':'Choose from ten activities. ClassQuest is Kelvin’s participation tracker. The other nine are grouped by lesson.',[link(n?'games-'+n:'library'),...list.map(play)])}
+function gamesMenu(n=0){lastGame=null;if(n){lesson=n;topic='lesson-'+n}const list=n?byLesson(games,n):games;answer(n?'Here are the activities for Lesson '+n+'.':'Choose from ten activities. ClassQuest is Kelvin’s participation tracker. The other nine are grouped by lesson.',[link(n?'games-'+n:'library'),...list.map(play)])}
 function resource(key,n,num,raw){
  const title=types[key];
- if(!n)return answer('Which lesson would you like?',lessons.map((l,i)=>[title+' · '+(i+1),()=>resource(key,i+1,num,raw)]));
+ if(!n||n>4)return answer('Which lesson would you like?',lessons.map((l,i)=>[title+' · '+(i+1),()=>resource(key,i+1,num,raw)]));
  lesson=n;
  if(key==='film')return video(n,/play|watch|start/.test(raw));
  if(key==='games')return gamesMenu(n);
@@ -622,25 +1051,128 @@ const sections=[
  ['library',/game library/],['chapter-1',/introduction/],['chapter-2',/literature review/],
  ['chapter-4',/reflective analysis/],['chapter-5',/conclusion/],['home',/home ?page|\bhome\b|beginning/]
 ];
+// Follow-ups retain the last chapter, lesson, game or resource in this conversation.
+let lastGame=null;
+function clean(raw){
+ return norm(raw).replace(/\bkello bot\b/g,'kellobot').replace(/\b(chp|chapte|chpter|chptr|chapt|chaper)\b/g,'chapter')
+ .replace(/\b(leson|lesons|leeson|lessson|lesion|lessom|lessonss)\b/g,w=>w.endsWith('s')?'lessons':'lesson')
+ .replace(/\bplag[ei]?ri[asz]m\b|\bplagerism\b/g,'plagiarism')
+ .replace(/\b(seven|7) a\b/g,'7a').replace(/\b(powerpoints?|presentation slides?)\b/g,'slides')
+ .replace(/\b(?:could|can|would) you (?:please )?(tell me|explain|describe|summari[sz]e)\b/g,'$1')
+ .replace(/\b(?:go over|give me a summary of|whats in|whats covered in|talk about|walk me through the contents of)\b/g,'tell me about')
+ .replace(/\b(chapter|lesson) (i|ii|iii|iv|v)\b/g,(_,w,i)=>w+' '+['','i','ii','iii','iv','v'].indexOf(i))
+ .replace(/\b(quiz me|test me) on (?:the )?/g,'$1 ').replace(/\b(?:please|kindly)\b/g,'').replace(/\s+/g,' ').trim()
+}
+const gameSound=g=>({'credit-detective':'detective','knock-knock-game':'voices','roll-web':'roll','colour-wheel':'wheel','hallway-dash':'hall','scam-web':'scam','classquest-game':'classquest','mystery-web':'draw','true-false-web':'cards','cybertown':'plan-1'})[g?.id];
+const moreGame={'credit-detective':'giving','knock-knock-game':'stake','roll-web':'board','colour-wheel':'tickets','hallway-dash':'plan-2','scam-web':'tickets','classquest-game':'tracker','mystery-web':'box','true-false-web':'stake','cybertown':'safe'};
+function chapterAnswer(i){
+ const [id,name]=chapters[i-1];
+ const desc=['Kelvin explains the problem he noticed in Grade 7A and sets out four objectives.','Kelvin connects his teaching methods to the research and the needs of the class.','Kelvin shows how he built the materials, with plans, games, slides and classroom resources.','Kelvin reflects on the lessons and Mr. Algu’s feedback about group answers.','Kelvin looks at what students could explain and what he would develop next.'][i-1];
+ topic=id;lesson=0;lastGame=null;
+ const key=['why','class','plan','change','results'][i-1];
+ const more=all('.topic[id]',el(id)).filter(n=>titles[n.id]).slice(0,4).map(n=>link(n.id));
+ return answer('Chapter '+i+' · '+name+'\n'+desc+' '+script(key),[link(id),...more],'Talk',key)
+}
+function smart(q,raw,chap,num,n,cmd,question){
+ const context=topic.match(/^chapter-(\d)$/),before=context?Number(context[1]):0;
+ const hereGame=games.find((g,i)=>gameRx[i].test(q));
+ const target=num||hereGame?.lesson||n;
+ const relative=/^(?:and |what about |how about |show me |tell me about )?(?:the )?(next|last|previous|following)(?: 1| one| chapter| lesson)?$/.exec(q);
+ // Public actions only navigate, start a tour, launch material or ask a quiz question.
+ if(/^(?:(?:hey )?kellobot |(?:can|could|would|will) you |(?:do|give me|show me|perform|lets see|try|a|an|the|your) )*(?:back ?flip|flip|dance|disco|spin|dance moves|fly|trick|climb|stunt|jump|wave|perform|animat(?:e|ion)|sit|run|walk|go to sleep|sleep|hop|salute|wink|side read|read sideways|peek|moves?|do a trick)s?(?: |$)/.test(q)&&!/(?:lesson|chapter|wheel|scam|game|tour|guide|walk me through|slide|video|portfolio)/.test(q)){
+  previousAction=null;return entry('I can guide you around Kelvin’s study. Try asking about a lesson, a game or the results.',[ask('Tour'),ask('Lessons')])
+ }
+ if(/(?:tour|guide me|walk me through|show me around|take me around)/.test(q)&&!/tournament/.test(q)){
+  if(/custom|choose|pick/.test(q))return buildTour();
+  if(/game|workshop|activit|lesson/.test(q))return startTour('workshop');
+  if(/full|everything|complete|whole/.test(q))return startTour('full');
+  if(chap&&chap<=5)return startTour(routes.full.filter(s=>s[1].startsWith('Chapter '+chap)));
+  if(/^(?:tour|tours|guided tour|tour options|what tours.*)$/.test(q))return tourMenu();
+  return startTour('quick')
+ }
+ if(/quiz|test me|challenge me|ask me a question/.test(q))return quizMe(num>0&&num<5?num:0);
+ if(/^(?:who (?:created|designed|made|built|programmed|developed) you|your creator|who is your creator)/.test(q))return answer('Kelvin Sooknanan created me for his Practicum II portfolio. My blazer and tie are based on his college suit.',[link('home','Meet Kelvin'),ask('What is the study about?')]);
+ if(/your voice|whose voice|who (?:is )?(?:speak|voic)|sound like/.test(q))return answer('My voice is Liam. I use recorded clips for the tours, the quizzes and the answers I can narrate.',[ask('Tour')],'Talk','hello');
+ if(/^(?:and |what about |how about )(?:number )?([1-5])$/.test(q)&&before)return chapterAnswer(Number(q.at(-1)));
+ if(relative&&!cmd&&before&&!/lesson/.test(q))return chapterAnswer(clamp(before+(/next|following/.test(q)?1:-1),1,5));
+ if(relative&&n&&n<=4&&!q.includes('chapter')){
+  const m=clamp(n+(/next|following/.test(q)?1:-1),1,4);
+  return cmd?go('lesson-'+m):lessonInfo(m)
+ }
+ if(chap>0&&chap<=5&&(!cmd||question)&&!/read|listen|hear|narrate|how (?:do|can) i get/.test(q)&&/about|what|whats|describe|explain|summar|contents|covers|tell|in chapter/.test(q))return chapterAnswer(chap);
+ if(chap)return false;
+ if(/^(?:who|what).* (?:your|the|kelvins) (?:password|passcode)|(?:password|passcode) (?:for|to) (?:your|his|kelvins)/.test(q))return answer('I can explain how students learn to protect passwords in Lesson 4.',[link('lesson-4')],'Talk','pass');
+ if(!num&&/^(?:and |what about |show me |open |can i see )?(?:its|the|that lessons) (?:lesson )?(?:slides?|plans?|video|handouts?|presentation)\b/.test(q)&&n&&n<=4)
+  return resource(/slide|presentation/.test(q)?'slides':/video/.test(q)?'film':/handout/.test(q)?'handouts':'plan',n,Number(q.match(/(?:slide|page) (\d+)/)?.[1])||0,q);
+ const requested=Array.from(q.matchAll(/\b([1-4])\b/g),m=>Number(m[1]));
+ if(/lesson/.test(q)&&/difference|compare|versus|contrast|between| and | vs /.test(q)&&requested.length>=2){
+  const ns=[...new Set(requested)];lesson=ns.at(-1);topic='lesson-'+lesson;
+  return answer(ns.map(i=>'Lesson '+i+' · '+lessons[i-1].name+'\n'+script('plan-'+i)).join('\n\n'),ns.map(i=>link('lesson-'+i)))
+ }
+ if(/^(how do i play|how (?:does|did) (?:it|that) work|how (?:can|do) (?:i|we|they) (?:use|play|win)|how to play)/.test(q)&&(hereGame||lastGame&&!num)){
+  const g=lastGame=hereGame||lastGame;lesson=g.lesson;topic=lesson?'lesson-'+lesson:'classquest';
+  const key=gameSound(g);
+  return answer(g.title+'\n'+g.desc+' '+script(key),[play(g),link('film-'+g.lesson,'Watch how it was made')],'Talk',key)
+ }
+ if(/^(?:play|open|start|launch) (?:it|that|that game|the game)$/.test(q)&&lastGame)return launch(lastGame);
+ if(/^(?:and |what about |show me |open )?(?:its|that lessons|the|their|his) (?:activities|games?|exercises)$/.test(q)&&n&&n<=4)return gamesMenu(n);
+ if(/^(?:more|more details|another example|example|go on|tell me more|more about (?:this|that)|show me an example|give me an example|can you give (?:me )?an example)$/.test(q)){
+  if(lastGame){
+   const key=moreGame[lastGame.id];
+   return answer(script(key),[play(lastGame),link('film-'+lastGame.lesson,'How it was made')],'Talk',key)
+  }
+  if(before){const key=['limits','support','plan-3','hall','follow'][before-1],id=['limitations','target-group','games-3','lesson-reflections','oral-followup'][before-1];topic=id;return answer(script(key),[link(id)],'Talk',key)}
+  if(lesson&&topic==='lesson-'+lesson){
+   const key=['safe','scam','detective','voices'][lesson-1];
+   return answer(script(key),byLesson(games,lesson).map(play),'Talk',key)
+  }
+ }
+ if(!/^(?:open|play|show|read|watch|take|go|listen|where can|launch|choose|quiz|test|give me|bring)/.test(q)){
+  const say=(id,key,body='',opts=[])=>{
+   topic=id;lesson=/^lesson-[1-4]$/.test(id)?Number(id.at(-1)):0;lastGame=null;
+   return answer(body||script(key),[link(id),...opts],'Talk',key)
+  };
+  if(/(?:where|which|what).*(?:school|practicum held|conducted)|where.*(?:place|teach|taught)|who.*(?:supervis|mentor|observed|algu)|who (?:is|was) (?:mr |mahendra)/.test(q)&&!/feedback|advise|suggest|change|wrong/.test(q))
+   return say('classroom-setup','school',script('school'),[link('supervisor-feedback')]);
+  if(/(?:number of|how many|how much|total|size|age|old|what grade|which grade|who were|which class|how big|who took part|who participated).*(?:class|children|pupils?|students?|learners?|participants?|7a|they|kids|grade)|^who (?:took part|participated)|^how old (?:were|are) they|class size/.test(q)&&!/learned|pass|improv|game|plays?|attend|absent|score|missed|answered|lessons?/.test(q))return say('target-group','class',script('class')+' Kelvin taught them at Skeldon High School.',[ask('How did he support reading?')]);
+  if(/(?:what|which|how many).*(?:percent|pass mark|failed|scored|passed|missed the lesson|absent|improved by)|test score|pre test|post test|percentage/.test(q)&&!/powerpoint|slide/.test(q))return say('lesson-evaluations',null,'The report doesn’t give a count or a percentage for that. Kelvin describes what students could explain during the activities and in the oral follow-up.',[link('oral-followup'),['Ask Kelvin',()=>contact(raw)]]);
+  if(/(?:how (?:many|long|much)|total|duration).*(?:minute|time|hours?|altogether|in all|combined)|^how long (?:did it take|was it)$/.test(q)&&!/make|build|creat|project|prep|construction|game|study|video/.test(q))return say('plan-of-approach','duration','Each lesson lasted 70 minutes. The four lessons totalled 280 minutes, or 4 hours and 40 minutes.');
+  if(/(?:(?:what|how|why).*(?:after lesson 1|feedback|suggestion|changed|different after)|why.*(?:teams|individu)|(?:what|how).*algu)/.test(q))return say('supervisor-feedback','change',faq[5][2],[ask('Show me an example')]);
+  if(/(?:struggl|weak|difficul|poor|low|support|help|unable|couldnt|could not|cant|cannot|trouble|not able|non ).*read|read.*(?:struggl|difficult|support)|nonreaders/.test(q))return say('purpose','support',script('support'),[play(gameById('knock-knock-game')),ask('Show me an example')]);
+  if(/what.*(?:7a|student|children|they|learners).*(?:learn|achiev)|what.*(?:findings|results)|was (?:it|the study) (?:successful|effective)/.test(q)&&!num)return say('lesson-evaluations','results','Grade 7A studied digital citizenship and online safety. '+script('results'),[link('oral-followup'),ask('Show me an example')]);
+  if(/what (?:was|is) (?:the |his )?(?:main |research )?(?:problem|issue)|why.*(?:grade 7a|chosen|choose this topic)/.test(q))return say('problem','aim',faq[2][2]+' '+script('aim'),[link('purpose')]);
+  if(/how (many|much).*?(?:tickets|scenarios|colou?rs)/.test(q))return say('lesson-2','tickets','Kelvin prepared 16 scenarios, four for each colour.',[link('handouts-2')]);
+  if(/how many.*cards/.test(q)&&[3,4].includes(target)){const key=target===3?'box':'cards';return say('lesson-'+target,key,script(key),[link('handouts-'+target)])}
+  if(num>=1&&num<=4&&!/why|when|after|supervis|quiz|slide|page|video|film|handout|construction|days|timeline|week|how many|how long|duration|plan|reflect|feedback|changed/.test(q)&&/what (?:did|does|is|was|were)|about|tell me|explain|describe|summari|cover|teach|learn|^(?:lesson ?[1-4])$/.test(q)){
+   if(/games|materials|activities|resources|creat|make|built|use/.test(q))return gamesMenu(num);
+   return lessonInfo(num)
+  }
+  if(/what.*(?:study|practicum|project|portfolio).*(?:about|focus)|^tell me about (?:the )?(?:study|portfolio)/.test(q))return say('problem','why','Kelvin Sooknanan’s study explored digital citizenship and online safety with 22 Grade 7A students at Skeldon High School. '+script('why'),[link('objectives'),ask('What did Grade 7A learn?')])
+ }
+ if(!hereGame&&!/\b(it|its|that|this|there|more|example|another|next|previous)\b/.test(q))lastGame=null;
+ return false
+}
+
 function send(raw){
  raw=raw.trim();if(!raw)return;
  entry(raw,[],true);hush();if(checkQuiz(raw))return;
  const nums={one:1,two:2,three:3,four:4,five:5,first:1,second:2,third:3,fourth:4,fifth:5};
- let q=norm(raw).replace(/\b(one|two|three|four|five|first|second|third|fourth|fifth)\b/g,k=>nums[k]).replace(/\b(\d)(?:st|nd|rd|th)\b/g,'$1').replace(/(\d) (lesson|chapter)/g,'$2 $1').replace(/\b(?:ch|chap|chaptr|chaper|chpater|chaptre)\s*(\d)/g,'chapter $1').replace(/\b(?:leson|lessn|l|lession)\s*(\d)/g,'lesson $1');
+ let q=clean(raw).replace(/\b(one|two|three|four|five|first|second|third|fourth|fifth)\b/g,k=>nums[k]).replace(/\b(\d)(?:st|nd|rd|th)\b/g,'$1').replace(/(\d) (lesson|chapter)/g,'$2 $1').replace(/\b(?:ch|chap|chaptr|chaper|chpater|chaptre)\s*(\d)/g,'chapter $1').replace(/\b(?:leson|lessn|l|lession)\s*(\d)/g,'lesson $1');
  const cmd=/\b(go|take|bring|jump|navigate|open|play|watch|launch|visit|load|start|show|see|view|read|listen|hear|pull up|scroll|preview|display|find|lead|head)\b/.test(q);
  const question=/^(why|who|how|explain|tell|describe|what|which|did|when|is |was |summari)/.test(q);
  const chap=Number(q.match(/chapter *(\d+)/)?.[1]),num=Number(q.match(/lesson *(\d+)/)?.[1]),pg=Number(q.match(/(?:page|slide) *(\d+)/)?.[1]);
  const here=el(location.hash.slice(1))?.closest('.resource-lesson')?.dataset.lesson;
  const n=num||lesson||Number(here);
+ if(smart(q,raw,chap,num,n,cmd,question)!==false)return;
  if(!num&&/^(?:and |what about |show me |open )?(?:the |its )?(?:slides?|plans?|videos?|handouts?|games?)$/.test(q)&&/its|the |and |what about/.test(q)&&n&&n<=4){
   if(/game/.test(q))return gamesMenu(n);
   return resource(q.includes('slide')?'slides':q.includes('plan')?'plan':q.includes('video')?'film':'handouts',n,0,q)
  }
  if(!num&&/^(what about |and )(?:number )?[1-4]$/.test(q)&&lesson)return lessonInfo(Number(q.at(-1)));
  if(/^(next|previous) lesson/.test(q)&&n)return go('lesson-'+clamp(n+(q.startsWith('next')?1:-1),1,4));
- if(/how many lessons|number of lessons/.test(q))return answer('Kelvin taught four lessons, each lasting 70 minutes.',lessons.map((l,i)=>link('lesson-'+(i+1),l.name)));
+ if(/how many lessons|number of lessons/.test(q))return answer('Kelvin taught four lessons, each lasting 70 minutes.',lessons.map((l,i)=>link('lesson-'+(i+1),l.name)),'Talk','duration');
  if(/(why|how).*mystery (bag|box)/.test(q)&&/bag/.test(q))return answer('The Lesson 3 plan calls it Mystery Bag. Kelvin used a box for the finished set of illustrated cards.',[link('plan-3'),play(gameById('mystery-web'))]);
- if(/about you|yourself|what do you do/.test(q))return answer('I’m KelloBot. I know the chapters, the lesson materials and Kelvin’s activities. Pick a route or tell me what to open.',[ask('Tour'),ask('Games'),ask('Tricks')],'Wave');
+ if(/about you|yourself|what do you do/.test(q))return answer('I’m KelloBot. I know the chapters, the lesson materials and Kelvin’s activities. Pick a route or tell me what to open.',[ask('Tour'),ask('Games'),ask('Lessons')],'Wave','hello');
  if(/^(open|show|take|bring|go|visit|view|jump|lead|navigate|scroll)/.test(q)&&/\b(materials|resources)\b/.test(q)&&!num)return go('construction');
  if(/^(?:show me |open |take me to |go to )?(?:the )?(?:report|individual study|study)$/.test(q))return go('chapter-1');
  if(/\bgame library\b|\bbrowse games\b|(?:take|bring|send|direct|lead) me to (?:the )?games|^open games$/.test(q))return go('library');
@@ -653,20 +1185,15 @@ function send(raw){
  if(/\b(how|what|why|tell|explain|summarize)\b.*(subject|speciali[sz]ation|study title|title of the)/.test(q))return answer(faq[q.includes('title')?1:0][2],[link('home')]);
  if(/^(it|yes|sure|ok|okay|go ahead|please|do it|take me there|show me|go there|open it|play it|play that|show me that|lets go|yes please)$/.test(q)&&previousAction)return previousAction();
  if(/\b(ask kelvin|email|contact|message kelvin|question form|write to kelvin)\b/.test(q))return contact();
- if(/\b(settings|preferences|customi[zs]e|hide yourself|change your|stay still)\b/.test(q))return preferences();
+ if(/\b(settings|preferences|customi[zs]e|change your)\b/.test(q))return preferences();
  if(/^(stop|bye|goodbye|close|close chat|see you)$/.test(q)){closeChat();endTour();return}
  if(/\b(tour|guide me|walk me through|show me around)\b/.test(q))return tourMenu();
  if(/quiz|test me|ask me|challenge me/.test(q))return quizMe(num>=1&&num<=4?num:0);
- if(/\b(tricks|moves|animations|perform)\b/.test(q))return tricks();
- const moveText=q.replace(/^(?:please |can you |could you |kellobot |do a |do the |show me a |do |a )+/g,'').replace(/ please$/,'');
- if(/^(?:read sideways|sideways read|sit (?:sideways )?and read(?: a book)?|read on (?:a |the )?(?:ledge|platform)|side read)$/.test(moveText))return trick('Side Read');
- const name=KelloRig.moves.find(m=>m.toLowerCase()===moveText);
- if(name||/^(jump|backflip|back flip|peek (left|right|top|bottom)|go to sleep|do a flip|sit|wave at me)$/.test(moveText))return trick(name||(moveText.startsWith('peek')?'Peek '+moveText.slice(5):moveText==='jump'?'Leap':moveText==='sit'?'Perch':moveText.startsWith('wave')?'Wave':moveText.includes('sleep')?'Sleep':'Flip'));
- if(/\b(what (does|is) (the )?kb|why kb|kb stand|kb mean|your (badge|initials)|letters on your|\bkb$)/.test(q))return answer('KB stands for KelloBot. The badge on my blazer is mine. The KS beside me at the top of the page stands for Kelvin Sooknanan.',[ask('Who is Kelvin?'),ask('Tricks')],'Salute');
- if(/\b(what are you wearing|your (outfit|suit|jacket|tie|blazer|clothes|uniform|appearance)|why (are you|do you) dressed|who do you look like|why do you look like)\b/.test(q))return answer('I borrowed Kelvin’s college look from his exhibition photo. Navy blazer, white shirt, striped tie, grey pinstripe trousers and black shoes. The glowing earpieces are mine.',[link('home','See Kelvin’s photo'),['Show me the back',()=>trick('Spin')]],'Wink');
- if(/^(hi|hello|hey|hiya|good (morning|evening|afternoon)|yo)( kellobot| there)?$|who are you|what is your name|who is kellobot|how are you|who made you/.test(q))return answer('I’m KelloBot, Kelvin’s little robotic guide. I narrate parts of this portfolio and can help you find the lessons, open a game or explore the study.',[ask('Tour'),ask('Games'),ask('Tricks')],'Wave');
+ if(/\b(what (does|is) (the )?kb|why kb|kb stand|kb mean|your (badge|initials)|letters on your|\bkb$)/.test(q))return answer('KB stands for KelloBot. The badge on my blazer is mine. The KS beside me at the top of the page stands for Kelvin Sooknanan.',[ask('Who is Kelvin?'),ask('Lessons')],'Salute');
+ if(/\b(what are you wearing|your (outfit|suit|jacket|tie|blazer|clothes|uniform|appearance)|why (are you|do you) dressed|who do you look like|why do you look like)\b/.test(q))return answer('I borrowed Kelvin’s college look from his exhibition photo. Navy blazer, white shirt, striped tie, grey pinstripe trousers and black shoes. The glowing earpieces are mine.',[link('home','See Kelvin’s photo'),ask('Who is Kelvin?')],'Wink');
+ if(/^(hi|hello|hey|hiya|good (morning|evening|afternoon)|yo)( kellobot| there)?$|who are you|what is your name|who is kellobot|how are you|who made you/.test(q))return answer('I’m KelloBot, Kelvin’s little robotic guide. I narrate parts of this portfolio and can help you find the lessons, open a game or explore the study.',[ask('Tour'),ask('Games'),ask('Lessons')],'Wave','hello');
  if(/^(thanks|thank you|nice|cool|great|awesome)/.test(q))return answer('Anytime! I’ll be right here by the KS icon.',[ask('Tour'),ask('Quiz me')],'Wink');
- if(/help|what can you|commands|how (does|do) (this|you) work/.test(q))return answer('Try “What changed after Lesson 1?”, “Play CyberTown”, “Open slide 6 of Lesson 2” or “Peek left”. I search the portfolio on this device. Alt + K opens or closes our chat.',[ask('Chapters'),ask('Lessons'),ask('Tricks'),['Ask Kelvin',()=>contact()]]);
+ if(/help|what can you|commands|how (does|do) (this|you) work/.test(q))return answer('Try “What changed after Lesson 1?”, “Play CyberTown”, “Open slide 6 of Lesson 2” or “Compare Lessons 2 and 3”. Alt + K opens or closes our chat.',[ask('Chapters'),ask('Lessons'),ask('Tour'),['Ask Kelvin',()=>contact()]]);
  if(/next chapter|previous chapter|^next$|^back$/.test(q)){const i=Number(activePage.id.split('-')[1])||0;return go((q==='back'||q.includes('previous'))?(i>1?'chapter-'+(i-1):'home'):(i===5?'references':'chapter-'+(i+1)))}
  if(/where am i|this page|what page|this section/.test(q)){const id=location.hash.slice(1)||'home';return answer('You’re at '+(titles[id]||titles[activePage.id])+'. '+(activePage.querySelector('.story')?.textContent||''),[ask('Chapters'),ask('Tour')])}
  if(/example|more about (this|that)|tell me more/.test(q)&&topic){
@@ -709,9 +1236,9 @@ function send(raw){
  }
  const exact=games.find((g,i)=>gameRx[i].test(q))||games.find(g=>q.split(' ').some(w=>near(norm(g.title).replace(/ /g,''),w)));
  if(exact&&!/timeline|how long|why.*(spoken|read|audio|voice)/.test(q)){
-  lesson=exact.lesson;topic=lesson?'lesson-'+lesson:'classquest';
+  lastGame=exact;lesson=exact.lesson;topic=lesson?'lesson-'+lesson:'classquest';
   if((cmd&&!question)||/^play|^open|^launch/.test(q))return launch(exact);
-  return answer(exact.title+' · '+(lesson?'Lesson '+lesson:'All four lessons')+'\n'+exact.desc,[play(exact),link(topic),link('film-'+lesson,'How it was made')])
+  return answer(exact.title+' · '+(lesson?'Lesson '+lesson:'All four lessons')+'\n'+exact.desc,[play(exact),link(topic),link('film-'+lesson,'How it was made')],'Talk',gameSound(exact))
  }
  if(/game|activit/.test(q)&&!/(why|benefit|advantage|purpose|voice|reading|sound)/.test(q)&&(!question||/what games|list|how many games|which (games?|activities)/.test(q)))return gamesMenu(num||(/that|this|its|the games/.test(q)?n:0));
  if(num&&(!question||/what.*lesson|explain lesson|about lesson|which lesson/.test(q))&&!/why|feedback|after|when|how many/.test(q)){
@@ -738,5 +1265,6 @@ function send(raw){
  if(num&&q.length<28&&!question)return lessonInfo(num);
  return lookup(raw,num)
 }
+measure();readColour();
 requestAnimationFrame(tick);
 })();

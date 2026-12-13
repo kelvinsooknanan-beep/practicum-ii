@@ -1450,7 +1450,7 @@ function showPage(source=null){
  const toTop=target===view;
  if(!changed&&!lesson&&requested&&id!=='construction'&&Math.abs(scrollY-(toTop?0:scrollY+target.getBoundingClientRect().top-mainHeader.offsetHeight-18))>64)
    siteSound.cue(['library','chapters','home'].includes(id)?'scroll':'tap',1,.72);
- if(!inPlace){
+ if(!inPlace&&!document.body.classList.contains('kb-guided')){
    const dest=toTop?title:target;
    if(location.hash){dest.tabIndex=-1;dest.focus({preventScroll:true})}
    const top=toTop?0:Math.max(0,scrollY+target.getBoundingClientRect().top-mainHeader.offsetHeight-18);
