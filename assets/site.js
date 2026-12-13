@@ -351,7 +351,7 @@ const siteSound=(()=>{
  function refresh(){
    if(ctx){
      const reason=held(),gameOpen=reason==='Game open',unavailable=asleep()||prefs.muted||!prefs.siteLevel;
-     const narrating=!!kelActive&&!reason;
+     const narrating=(!!kelActive||!!window.kelloSpeaking)&&!reason;
      change(master,prefs.muted?0:prefs.siteLevel/115);
      change(bedBus,musicEnabled()?prefs.musicLevel/40:0);
      change(fxBus,fxEnabled()?prefs.effectsLevel/80*(narrating ? .30:1):0);
@@ -664,7 +664,7 @@ const siteSound=(()=>{
    save();enable();prepare(true);show();refresh();
  }
  function bind(){
-   const tabs=[el('tab-display'),el('tab-mixer'),el('tab-tones')];
+   const tabs=[el('tab-display'),el('tab-mixer'),el('tab-tones'),el('tab-kello')];
    function pickTab(tab,focus=false){
      for(const item of tabs){
        const on=item===tab;
@@ -1399,6 +1399,7 @@ function showMenu(open){
 menu.onclick=()=>showMenu(menu.getAttribute('aria-expanded')!=='true');
 let running;
 function showPage(source=null){
+ window.dispatchEvent(new Event("portfolio:move"));
  silenceKello();
  if(settings.open)settings.close();
  localExit?.();leaving?.();

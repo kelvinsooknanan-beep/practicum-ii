@@ -8,11 +8,13 @@
   <meta name="theme-color" content="#090923">
   <meta name="description" content="Explore Kelvin Sooknanan’s Practicum II study of digital citizenship at Skeldon High School. Play the games and see the materials used with Grade 7A.">
   <link rel="stylesheet" href="assets/site.css?v=14">
+  <link rel="stylesheet" href="assets/kello.css?v=16">
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
   <header class="site-header" id="site-header">
     <div class="wrap header-inner">
+      <button type="button" class="kb-face" id="kb-icon" aria-expanded="false" aria-controls="kb-panel" aria-label="Chat with KelloBot" title="Chat with KelloBot"><span>KB</span></button>
       <a class="brand" href="#home">
         <span class="brand-mark" aria-hidden="true">KS</span>
         <span class="brand-name">Kelvin Sooknanan<small>Practicum II e‑Portfolio</small></span>
@@ -349,6 +351,23 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 4 16 6-7 3-3 7Zm9 9 7 7"/></svg>
           Hover &amp; click
         </button>
+        <button type="button" role="tab" id="tab-kello" aria-controls="kello-panel" aria-selected="false" tabindex="-1">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="14" rx="6"/><path d="M12 6V3m-4 8v2m8-2v2m-6 3h4"/></svg>KelloBot
+        </button>
+      </div>
+      <div id="kello-panel" role="tabpanel" aria-labelledby="tab-kello" hidden>
+        <div class="kb-prefhead"><span class="kb-face" aria-hidden="true"></span><div><h3>KelloBot</h3><small>Your guide to Practicum II</small></div></div>
+        <label>Companion<select id="kb-mode"><option value="roam">Explore the site</option><option value="stay">Stay in one spot</option><option value="hide">Header icon only</option></select></label>
+        <label>Personality<select id="kb-style"><option>Friendly</option><option>Playful</option><option>Quiet</option></select></label>
+        <label>Movement<select id="kb-rate"><option>Occasional</option><option>Regular</option><option>Often</option></select></label>
+        <label>Size<select id="kb-size"><option>Small</option><option>Medium</option><option>Large</option></select></label>
+        <label>Lights<select id="kb-colour"><option>Match chapter</option><option>Ice</option><option>Violet</option><option>Rose</option><option>Lime</option><option>Gold</option></select></label>
+        <label>Follow my pointer<input id="kb-track" type="checkbox"></label>
+        <label>Read replies aloud<input id="kb-voice" type="checkbox"></label>
+        <label>Voice volume<input id="kb-volume" type="range" min="0" max="100" step="5"><output for="kb-volume"></output></label>
+        <p id="kb-voice-note"></p>
+        <div class="kb-actions"><button id="kb-home" type="button">Call him back</button><button id="kb-clear" type="button">Clear chat</button><button id="kb-reset" type="button">Reset</button></div>
+        <p id="kb-pref-status" role="status"></p>
       </div>
       <div id="display-panel" role="tabpanel" aria-labelledby="tab-display">
       <fieldset id="motion-options">
@@ -451,7 +470,10 @@
   <script src="assets/catalog.js?v=9"></script>
   <script src="assets/supplement.js?v=9"></script>
   <script src="assets/sound/gestures.js?v=14"></script>
-  <script src="assets/site.js?v=14"></script>
+  <script src="assets/site.js?v=15"></script>
+  <script src="assets/kello-rig.js?v=23"></script>
+  <script src="assets/kello-data.js?v=15"></script>
+  <script src="assets/kello.js?v=23"></script>
   <script>
     if (!document.getElementById('lesson-resources').childElementCount) {
       document.getElementById('archive-warning').hidden = false;
