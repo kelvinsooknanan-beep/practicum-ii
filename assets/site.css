@@ -1016,3 +1016,84 @@ html[data-motion=full] .tone-switch:before{transition:left .16s ease}
  #appearance .preference-body{padding-bottom:12px}
 }
 @media(forced-colors:active){.tone-switch{appearance:auto}.tone-switch:before{display:none}}
+
+/* Full Individual Study report */
+.article [data-report],.report-block,.reflection-text,.result-entry{overflow-wrap:anywhere}
+.topic :is(h2,h3,h4){text-wrap:balance;line-height:1.22}
+.topic h2 small{white-space:nowrap;min-width:3.4em;margin-right:.25em}
+.report-block,.result-entry{margin-block:clamp(28px,3.1vw,46px);max-width:78ch;min-width:0}
+.report-block:last-child,.result-entry:last-child{margin-bottom:0}
+.report-block:first-of-type{margin-top:14px}
+.topic p[data-report]{max-width:73ch;margin-bottom:1.08em}
+.topic p[data-report]:last-child{margin-bottom:0}
+.topic .report-block p,.topic .result-entry p{font-size:clamp(1rem,1.29vw,1.115rem);color:#d1d5ed;line-height:1.82}
+.report-block h3,.result-entry h3,.report-block h4{font-size:clamp(1.2rem,1.76vw,1.52rem);margin:0 0 14px;letter-spacing:-.019em;color:#fafaff}
+.report-block h4{font-size:clamp(1.1rem,1.65vw,1.33rem)}
+.report-block .report-block,.reflection-text .report-block{padding-top:26px;border-top:1px solid var(--line);margin-top:26px}
+.report-phase{color:var(--tone,var(--main-a));display:block;font-size:.78rem;letter-spacing:.105em;line-height:1.55;text-transform:uppercase;font-weight:700;margin-bottom:9px}
+.report-block .kello-listen{margin:0 0 14px}
+#supervisor-feedback h3{display:inline-block;vertical-align:middle;margin-right:16px}
+.study-list li::marker{color:var(--main-a);font-variant-numeric:tabular-nums;font-weight:700}
+.study-list li strong{color:var(--text)}
+.topic .citation{color:var(--main-a);text-decoration:underline;text-decoration-color:rgba(var(--aura),.43);text-underline-offset:.18em}
+.topic a.citation:hover{color:white;text-decoration-color:currentColor}
+.topic .paper-link{display:inline-block;color:var(--main-a);font-size:.9375rem;font-weight:640;line-height:1.5}
+.topic .paper-link:is(:hover,:focus-visible){text-decoration:underline;text-underline-offset:.25em}
+.study-jump{display:flex;align-items:center;flex-wrap:wrap;gap:.48rem 1.2rem;margin:4px 0 16px}
+.study-jump .paper-link{display:inline-flex;align-items:center;padding:4px 0}
+.reflection-text .study-jump .paper-link{color:var(--tone,var(--main-a))}
+.study-jump.further{margin-top:26px;margin-bottom:0;padding:16px 0 0;border-top:1px solid var(--line)}
+.find-parts{margin:0 0 15px}
+.find-parts summary{font-size:.955rem;color:var(--muted);padding:8px 0}
+.find-parts[open] .study-jump{margin:.25rem 0 .9rem;padding-left:1rem;border-left:2px solid var(--tone,var(--main-a))}
+#lesson-reflections .lesson-card{display:flex;flex-direction:column;align-items:stretch;min-width:0}
+#lesson-reflections .read-analysis{color:var(--tone,var(--main-a));margin-top:auto;padding-top:6px}
+#lesson-reflections h3{font-size:clamp(1.12rem,1.54vw,1.32rem)}
+#lesson-reflections .reflection-image{flex:none}
+#lesson-reflections .reflect{margin-top:10px}
+.reflection-text h2 small{color:var(--tone);min-width:4.3em}
+.result-entry{padding-left:clamp(15px,2vw,24px);border-left:2px solid var(--tone)}
+.result-entry .paper-link{color:var(--tone)}
+#chapter-3 .build-text{max-width:76ch;margin:40px auto 0}
+#chapter-3 .build-text>.report-block+.report-block{padding-top:32px;border-top:1px solid var(--line)}
+#chapter-3 .build-text>.report-block>h3{font-size:clamp(1.4rem,2.15vw,1.84rem);color:var(--sub-a)}
+.construction-dates td span{display:block;color:var(--muted);font-size:.875em;line-height:1.45;margin-top:5px}
+.construction-dates tbody th{white-space:nowrap}
+#references .reference-url{display:block;overflow-wrap:anywhere;font-size:.93em}
+.reference-url:hover{text-decoration:underline}
+.references li:target,.topic p:target{outline:2px solid var(--main-a);outline-offset:5px;border-radius:5px}
+#chapter-4 [id^="passage-"]:target{outline-color:var(--tone,var(--main-a))}
+[data-appearance=read] main :is(.report-phase,.report-block h3,.result-entry h3,.report-block h4,.find-parts summary,.topic .paper-link,.topic .citation,.construction-dates td span,.study-list li::marker,#lesson-reflections .read-analysis,.result-entry .paper-link,.reflection-text .study-jump .paper-link){color:var(--sea)}
+html[data-appearance=read] main .topic a.citation{color:var(--sea);text-decoration-color:currentColor}
+html[data-appearance=read] main .topic :is(.report-block,.result-entry) :is(h3,h4){font:700 1.36rem/1.32 var(--serif);color:var(--ink)}
+html[data-appearance=read] #chapter-3 .build-text{margin:24px 0 0;max-width:none}
+html[data-appearance=read] #lesson-reflections .lesson-card{padding:16px 0;display:block;margin:0}
+html[data-appearance=read] .result-entry{border-color:#c6dad6}
+html[data-appearance=read] main .topic .study-list li strong{color:#134847}
+html[data-appearance=read] .topic p:target,html[data-appearance=read] .references li:target{outline-color:var(--sea)}
+@media (max-width: 900px){
+ .chapter-body .article{max-width:100%}
+ .topic .report-block,.topic .result-entry{max-width:100%}
+ .report-block .report-block,.reflection-text .report-block{padding-top:22px}
+ .topic .study-jump{gap:6px 17px}
+ .study-jump .paper-link{font-size:.88rem;min-height:34px}
+ .topic h2{line-height:1.28}
+ .topic h2 small{font-size:.78rem;min-height:30px}
+ .topic .report-phase{font-size:.725rem}
+ #chapter-3 .build-text{margin-top:30px}
+ .construction-dates td,.construction-dates th{padding:12px}
+}
+@media(max-width:600px){#lesson-reflections .reflect{grid-template-columns:minmax(0,1fr)}}
+.plan-objectives{grid-column:1/-1;min-width:0;padding-top:22px;border-top:1px solid var(--line)}
+.plan-objectives h5{font-size:1.27rem;line-height:1.4;margin:0 0 1rem}
+.plan-objectives .study-list{padding-left:1.55rem;margin:0}
+.plan-objectives li{line-height:1.72;margin:.72rem 0;padding-left:.35rem}
+#materials .plan-objectives li::marker{color:var(--tone)}
+html[data-appearance=read] .plan-objectives{border-color:#c6dad6;margin-top:24px}
+html[data-appearance=read] #materials .plan-objectives li::marker{color:var(--sea)}
+.footer-inner p:last-child{text-wrap:balance}
+@media(max-width:680px){
+ .footer-inner .institution-divider{display:none}
+ .footer-inner .college-name{display:block}
+}
+#kb-tour #kb-journey #kb-tour-title{white-space:normal;text-wrap:balance}

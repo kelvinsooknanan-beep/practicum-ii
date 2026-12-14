@@ -34,7 +34,7 @@ function openSettings(){
 // Keep the nearest paragraph or resource in place as the two layouts reflow.
 function preservePlace(update){
  const top=mainHeader.offsetHeight;
- const sections=$$('.hero,.page-head,.library,.lesson-overview,.home-chapters,.topic,.topic>p,.lesson-card,#materials,.table-scroll,.references li,.kit-photo',activePage);
+ const sections=$$('.hero,.page-head,.library,.lesson-overview,.home-chapters,.topic,.topic p[data-report],.lesson-card,#materials,.table-scroll,.references li,.kit-photo',activePage);
  const anchor=sections.filter(n=>n.offsetHeight&&n.getBoundingClientRect().bottom>top).sort((a,b)=>Math.abs(a.getBoundingClientRect().top-top)-Math.abs(b.getBoundingClientRect().top-top))[0];
  const delta=anchor?anchor.getBoundingClientRect().top-top:0;
  const atStart=scrollY<8;
@@ -932,12 +932,7 @@ function grid(list,fn,style='') {return `<div class="tiles ${style}">${list.map(
 const box=el('materials');
 const types={games:'Games',film:'Videos',slides:'Slides',handouts:'Handouts',plan:'Lesson Plan'};
 function lessonPlan(d){
- const summary=[
- 'Students sort safe and unsafe choices in Roll and Decide, then explain how they would help a character in CyberTown.',
- 'Students identify cyberbullying, phishing and scams, then practise a safe response in Hallway Dash.',
- 'Students examine work from the Mystery Box and use clues in Credit Detective to identify and credit its creator.',
- 'Students correct false statements about digital rights and decide how to respond to visitors in Knock Knock.'
- ];
+ const objectives=[null, ["After a guided discussion on digital citizenship, students will state the meaning of “digital citizenship” in their own words with at least 80% accuracy.", "After playing the custom Roll and Decide game based on safe and unsafe online behaviours, students placed in teams of four will correctly identify at least 2 illustrations as safe or unsafe online behaviour.", "While playing the custom CyberTown digital game in teams of four, students will advise the in-game characters on how to handle cyber situations safely, correctly advising on at least 2 out of 3 situations presented to their team."], ["After a guided discussion on cyberbullying, students will correctly identify at least 3 out of 4 examples shown on the PowerPoint as cyberbullying or not cyberbullying.", "After playing the custom Spin the Wheel game, students will correctly identify at least 1 card presented to them as cyberbullying, phishing, a scam or a safe choice, and state a safe response.", "While playing the custom Hallway Dash digital game, students will choose the correct safe action in all 3 steps for at least one situation presented to them."], ["After drawing cards from the custom Mystery Bag containing illustrations of creative works, students will correctly choose the action to take before using the work (ask permission, give credit, make your own or find the owner) for at least 2 out of 3 creative works presented.", "While playing the custom Credit Detective digital game in teams, students will use the clues to identify the original creator and choose the correct credit line for the case presented to their team."], ["After picking cards from the custom True or False card game, students will correctly state whether at least 1 statement about the rights and responsibilities of digital citizens on their cards are true or false, and say how to correct the false ones.", "While playing the custom Knock Knock digital game, students placed in teams will correctly choose the response that protects their rights as digital citizens for at least 3 out of 4 visitors presented to their team."]];
  return `<article class="plan-view">
  <button class="plan-paper" type="button" data-doc="${docs.indexOf(d)}" aria-haspopup="dialog" aria-label="Preview ${d.title}">
   <img loading="lazy" src="${d.path}/1.webp" alt="">
@@ -945,14 +940,15 @@ function lessonPlan(d){
  <div class="plan-text">
   <p class="eyebrow">Grade 7A · 70 minutes · ${d.pages} pages</p>
   <h4>Lesson ${d.lesson} plan</h4>
-  <p>${summary[d.lesson-1]}</p>
+
    ${d.lesson===3?'<p class="note-box">The plan calls this activity “Mystery Bag”. I used a box for the finished set of cards.</p>':''}
   <div class="actions">
    <button type="button" class="button primary" data-doc="${docs.indexOf(d)}" aria-haspopup="dialog">Preview plan <span class="out-arrow" aria-hidden="true"></span></button>
    <a class="button" href="${d.path}/${d.original}" download="${escapeHTML(d.download)}">Download Word</a>
-   <a class="text-link" href="${d.path}/preview.pdf" download="Lesson-${d.lesson}-plan.pdf">PDF ↓</a>${kbutton("plan-"+d.lesson,"the plan summary")}
+   <a class="text-link" href="${d.path}/preview.pdf" download="Lesson-${d.lesson}-plan.pdf">PDF ↓</a>${kbutton("plan-"+d.lesson,"the lesson plan")}
   </div>
- </div></article>`;
+ </div>
+ <div class="plan-objectives"><h5>Specific Objectives</h5><ol class="study-list">${objectives[d.lesson].map(v=>'<li>'+escapeHTML(v)+'</li>').join('')}</ol></div></article>`;
 }
 function addEmblems(){
  const paths=[
@@ -1004,13 +1000,13 @@ function resourceRail(n,keys,name){
  return '<nav class="resource-jump" aria-label="'+name+' resources" style="--items:'+keys.length+'"><span class="rail-light" aria-hidden="true"><i></i></span>'+links.join('')+'</nav>';
 }
 function kbutton(key,subject){
- return '<button type="button" class="kello-listen" aria-label="Listen to '+escapeHTML(subject)+' with KelloBot" data-narration="'+key+'" aria-pressed="false"><span class="levels" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span>Listen</span></button>';
+ return '<button type="button" class="kello-listen" aria-label="Hear KelloBot summarise '+escapeHTML(subject)+'" data-narration="'+key+'" aria-pressed="false"><span class="levels" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span>Hear summary</span></button>';
 }
 const kelReader=new Audio();let kelActive=null;
 function silenceKello(){
  kelReader.onended=kelReader.onerror=null;
  kelReader.pause();
- if(kelActive){kelActive.setAttribute('aria-pressed','false');kelActive.lastElementChild.textContent='Listen';kelActive.setAttribute('aria-label',kelActive.dataset.listenLabel)}
+ if(kelActive){kelActive.setAttribute('aria-pressed','false');kelActive.lastElementChild.textContent='Hear summary';kelActive.setAttribute('aria-label',kelActive.dataset.listenLabel)}
  kelActive=null;
  siteSound.updateSoon();
 }
@@ -1055,7 +1051,7 @@ function renderMaterials(){
   };
   const keys=Object.keys(types).slice(0,n?5:2);
   return `<article class="resource-lesson l${n}" id="${n?'lesson-'+n:'classquest'}" data-lesson="${n}" ${n===1?'':'hidden'}>
-     <header class="resource-head"><h3>${l.name}</h3>${kbutton("lesson-"+n,l.name)}<p>${lessonSpeech[n]}</p></header>
+     <header class="resource-head"><h3>${l.name}</h3>${kbutton("lesson-"+n,l.name)}</header>
      ${resourceRail(n,keys,l.name)}
      ${keys.map(k=>`<section class="resource-block" id="${k}-${n}" aria-label="${types[k]}" ${k==='games'?'':'hidden'}>${tabs[k]}</section>`).join('')}
    </article>`;
@@ -1324,6 +1320,7 @@ function addReflections(){
 }
 function animateCopy(){
  for(const p of $$('.topic>p,.hero-copy>p:not(.eyebrow),.page-head p:not(.eyebrow),.lesson-card p')){
+   if(p.matches("[data-report]")&&p.textContent.length>430)continue;
    if(p.classList.contains("reader-only")||p.childElementCount||p.textContent.length<40)continue;
    const text=p.textContent;
    // Animate short groups of words and let the browser wrap the text naturally.
@@ -1351,7 +1348,7 @@ function decorate(){
    }
  }
  for(const h of $$('.topic>h2')){
-   const m=h.textContent.match(/^(\d\.\d) (.+)/);
+   const m=h.textContent.match(/^(\d\.\d(?:\.\d+)?) (.+)/);
    if(m)h.innerHTML=`<small>${m[1]}</small> ${escapeHTML(m[2])}`;
  }
  // Split text nodes only. Links, emphasis and the full accessible wording stay intact.
@@ -1390,6 +1387,10 @@ function updateScroll(){
  }
  if(active!==currentSection){
    currentSection?.removeAttribute('aria-current');active?.setAttribute('aria-current','location');currentSection=active;
+   if(active&&sidebar.scrollHeight>sidebar.clientHeight+2&&active.offsetParent===sidebar){
+    const y=active.offsetTop;
+    if(y<sidebar.scrollTop||y+active.offsetHeight>sidebar.scrollTop+sidebar.clientHeight)sidebar.scrollTop=Math.max(0,y-sidebar.clientHeight*.4)
+   }
  }
 }
 function showMenu(open){
@@ -1403,7 +1404,7 @@ function showPage(source=null){
  silenceKello();
  if(settings.open)settings.close();
  localExit?.();leaving?.();
- const id=location.hash==='#full-report'?'chapter-5':location.hash.slice(1)||'home';
+ const id=location.hash==='#full-report'?'chapter-1':location.hash.slice(1)||'home';
  let target=el(id)||pages[0];
  const view=target.closest('[data-page]')||pages[0];
  if(!view.contains(target))target=view;
