@@ -65,7 +65,7 @@ void main(){
   v=mix(mix(cuff,shaft,calfWeight),v,thighWeight)+(normalize(front)-front)*pos.z;
   n=normalize(mix(mix(ankleRotation*normal,calfRotation*normal,calfWeight),n,thighWeight));
  }
- if(mat< -1.5){v.xy+=n.xy*(-mat-2.);v.z-=(mat< -2.008?.026+.17*smoothstep(.42,.54,pos.z):.012);}
+ if(mat< -1.5){v.xy+=n.xy*(-mat-2.);v.z-=(mat< -2.008 ? .026+.17*smoothstep(.42,.54,pos.z):.012);}
  gl_Position=vec4(v.x*zoom,(v.y-1.67)*zoom,-v.z*.2,1.);
 }`;
 const frag=`
@@ -376,7 +376,7 @@ function sweptHair(){
   }
   groups[id].push(surface(14,24,(u,v)=>section(v)(u*tau)));
   if(accent)for(const off of [-.61,.67]){
-   const end=off<0?.88:.732;
+   const end=off<0 ? .88:.732;
    groups[off<0?3:0].push(surface(2,18,(u,v)=>{
     const t=mix(.18,end,v),phi=off+.171*sin(pi*t)+(.13*sin(pi*v))*(u-.5);
     return section(t)(phi,.0036)
@@ -596,7 +596,7 @@ const facings=[-1,1].map(d=>{
  // shows a fabric edge at the chest when the wearer twists.
  const foldBack=(edge,lo,hi,inside)=>surface(3,26,(u,v)=>{
   const y=mix(lo,hi,v),x=d*edge(y);
-  const start=lapelZ(x,y)+(lo>=1.661?.002:0);
+  const start=lapelZ(x,y)+(lo>=1.661 ? .002:0);
   return [x,y,mix(start,inside?szAt(x,y)-.006:jz(x,y)-.005,u)]
  },inside?d>0:d<0);
  const hemSide=d===1?0:1;
@@ -756,7 +756,7 @@ function orientHand(parent,fingers,palm){
 }
 const raw=[mesh(1,1,20,14),mesh(.57,.59,28,20),mesh(.32,.32,20,16),mesh(1,.27,24,10),mesh(.82,.78,24,16),mesh(1,1,10,8),mesh(.73,.72,48,32),...extra];
 function graphics(canvas){
- const gl=canvas.getContext('webgl',{antialias:true,preserveDrawingBuffer:true,alpha:true,premultipliedAlpha:true,powerPreference:'low-power'});
+ const gl=canvas.getContext('webgl',{antialias:true,preserveDrawingBuffer:true,alpha:true,premultipliedAlpha:true,powerPreference:'low-power',failIfMajorPerformanceCaveat:true});
  if(!gl)return software(canvas);
  const p=gl.createProgram();
  for(const [k,t] of [[gl.VERTEX_SHADER,vert],[gl.FRAGMENT_SHADER,frag]]){
@@ -834,6 +834,21 @@ function software(canvas){
  const models=[[1,1],[.57,.59],[.32,.32],[1,.27],[.82,.78],[1,1],[.73,.72]].map(([a,b],i)=>mesh(a,b,i===5?6:i===6?22:12,i===5?5:i===6?16:9)).concat(extra);
  let clothFrame,lowerFrame,motion;
  const skinMatrix=new Float32Array(12);
+ const faceBase=new Float64Array(models[faceMesh].v.length);
+ // Face pigmentation and neck blend weights do not depend on the pose.
+ {
+  const w=models[faceMesh].v;
+  for(let j=0;j<w.length;j+=6){
+    const X=abs(w[j]),Y=w[j+1],Z=w[j+2],side=sm((X-.15)/.28),edge=-.455+.335*(.475-Z)+.128*X*X+.084*(1-sm((Z-.064)/.106)),width=.014+.020*side;
+    const fade=1-sm((Y-edge+width)/(width*2)),temple=(1-sm((Z-.07)/.09))*sm((X-.32)/.16)*(1-sm((Y+.288)/.163));
+    const density=max(fade,temple*.75)*sm((Z-.007+.19*(Y+.313))/.066)*sm((Math.hypot(X,Z)-.202)/.068)*(.995-.096*side);
+    const shadow=1-.144*sm((Y-.178)/.182);
+    const shade=max((1-sm((Y+.263)/.143))*(1-sm((Z-.016)/.099)),(1-sm((Y+.38)/.141))*(1-sm((Math.hypot(X,Z)-.194)/.158)));
+    const neckLight=.49+.11*(1-sm((Y+.524)/.204));
+    faceBase[j]=density;faceBase[j+1]=shadow;faceBase[j+2]=shade;faceBase[j+3]=neckLight;
+    faceBase[j+4]=max(sm((Y+.537)/.285),sm((Math.hypot(X,Z)-.167)/.149))
+  }
+ }
  return {api:'CPU 3D',begin(zoom,chest,hips,sweep){
   motion=sweep;
   clothFrame=chest;lowerFrame=hips;
@@ -854,7 +869,7 @@ function software(canvas){
      t=skinMatrix
     }
    }else if(k===faceMesh&&w[j+1]<-.252){
-    const weight=max(sm((w[j+1]+.537)/.285),sm((Math.hypot(w[j],w[j+2])-.167)/.149));
+    const weight=faceBase[j+4];
     for(let q=0;q<12;q++)skinMatrix[q]=mix(world.cervical[q],world[q],weight);
     t=skinMatrix
    }else if(k===faceMesh)t=world;
@@ -884,7 +899,7 @@ function software(canvas){
    v[j]=size*.5+scale*(t[0]*a+t[3]*b+t[6]*d+t[9]);v[j+1]=size*.5-scale*(t[1]*a+t[4]*b+t[7]*d+t[10]-1.67);
    v[j+2]=t[2]*a+t[5]*b+t[8]*d+t[11];a=w[j+3]/x;b=w[j+4]/y;d=w[j+5]/z;
    const l=1/max(1e-7,sqrt(a*a+b*b+d*d)),u=l*(t[0]*a+t[3]*b+t[6]*d),q=l*(t[1]*a+t[4]*b+t[7]*d),n=l*(t[2]*a+t[5]*b+t[8]*d);
-   const key=max(0,-.41*u+.64*q+.64*n),sp=Math.pow(max(0,-.28*u+.42*q+.86*n),32)*.38,rim=(1-max(0,n))**3;
+   const key=max(0,-.41*u+.64*q+.64*n),spec=max(0,-.28*u+.42*q+.86*n),s2=spec*spec,s4=s2*s2,s8=s4*s4,s16=s8*s8,sp=s16*s16*.38,edgeLight=1-max(0,n),rim=edgeLight*edgeLight*edgeLight;
    if(m===8){
     const U=(w[j]-c[0])/.077,V=(w[j+1]-c[1])/.089,R=Math.hypot(U,V),shine=Math.hypot(U+.32,V-.37)<.205,glow=Math.hypot(U-.45,V+.38)<.117;
     let pigment=shine?[255,255,255]:glow?[135,232,255]:R>1?[251,240,235]:R>.85||Math.hypot(U,V-.071)<.52?[23,16,31]:[46+174*cl(-V),22+104*cl(-V),27+10*cl(-V)];
@@ -893,18 +908,14 @@ function software(canvas){
     const light=sm((key-.52)/.20),side=sm((.52*u+.42*q-.47*n-.35)/.44);
     for(let h=0;h<3;h++)v[j+3+h]=255*(rgb[h]*(.47+key*.62)+(.042+h*.022)*light+(.08+h*.039)*side+(.028+.029*h)*rim)
    }else if(m===3.25){
-    const X=abs(w[j]),Y=w[j+1],Z=w[j+2],side=sm((X-.15)/.28),edge=-.455+.335*(.475-Z)+.128*X*X+.084*(1-sm((Z-.064)/.106)),width=.014+.020*side;
-    const fade=1-sm((Y-edge+width)/(width*2)),temple=(1-sm((Z-.07)/.09))*sm((X-.32)/.16)*(1-sm((Y+.288)/.163));
-    const density=max(fade,temple*.75)*sm((Z-.007+.19*(Y+.313))/.066)*sm((Math.hypot(X,Z)-.202)/.068)*(.995-.096*side);
-    const warm=cl(.45+.55*(-.4*u+.455*q+.80*n)),shadow=1-.144*sm((Y-.178)/.182);
-    const shade=max((1-sm((Y+.263)/.143))*(1-sm((Z-.016)/.099)),(1-sm((Y+.38)/.141))*(1-sm((Math.hypot(X,Z)-.194)/.158)));
-    const neckLight=.49+.175*(-.52*u+.21*q+.83*n)+.11*(1-sm((Y+.524)/.204));
+    const warm=cl(.45+.55*(-.4*u+.455*q+.80*n));
+    const density=faceBase[j],shadow=faceBase[j+1],shade=faceBase[j+2],neckLight=faceBase[j+3]+.175*(-.52*u+.21*q+.83*n);
     for(let h=0;h<3;h++){
      const face=rgb[h]*(.54+.52*(.55*warm+.45*sm((warm-.53)/.14)))*shadow+sp*.13+.018+rim*.06;
-     const neck=.904*(rgb[h]*mix(h?.456:.7,h?(h===1?1:.943):1.046,neckLight)+.034*rim);
-     v[j+3+h]=255*mix(mix(face,neck,shade),(h===1?.10:.128)*(.77+.42*warm),density)
+     const neck=.904*(rgb[h]*mix(h ? .456:.7,h?(h===1?1:.943):1.046,neckLight)+.034*rim);
+     v[j+3+h]=255*mix(mix(face,neck,shade),(h===1 ? .10:.128)*(.77+.42*warm),density)
     }
-   }else for(let h=0;h<3;h++)v[j+3+h]=255*(m<0?rgb[h]:m>=2.5?rgb[h]*(.52+.56*(m===4?.38*key+.62*sm((key-.08)/.16):max(0,min(1,.42+q*.3+n*.44-u*.24))))+sp*(m===3?.2:m===4?.09:m===5?.18:.7)+rim*(m===5?.03:.057*(h+1)):m>1.5?rgb[h]*(.68+q*.33)+max(0,q-.15)*(.13+.09*h)+.1*rim:rgb[h]*(.47+.072*h+.56*key)+sp*m+rim*(.09+.16*h))
+   }else for(let h=0;h<3;h++)v[j+3+h]=255*(m<0?rgb[h]:m>=2.5?rgb[h]*(.52+.56*(m===4 ? .38*key+.62*sm((key-.08)/.16):max(0,min(1,.42+q*.3+n*.44-u*.24))))+sp*(m===3 ? .2:m===4 ? .09:m===5 ? .18:.7)+rim*(m===5 ? .03:.057*(h+1)):m>1.5?rgb[h]*(.68+q*.33)+max(0,q-.15)*(.13+.09*h)+.1*rim:rgb[h]*(.47+.072*h+.56*key)+sp*m+rim*(.09+.16*h))
   }
   for(let j=0;j<id.length;j+=3){
    const a=id[j]*6,b=id[j+1]*6,d=id[j+2]*6,X=v[a],Y=v[a+1],u=v[b]-X,r=v[b+1]-Y,f=v[d]-X,g=v[d+1]-Y,det=u*g-r*f;
@@ -949,14 +960,14 @@ function curve(q,keys){
 // The planted shoe rolls from heel to ball. The ankle follows that pivot.
 // During recovery, separate curves control clearance, advance and toe angle.
 function stepPath(q,run,span){
- const plant=run?.346:.616,mid=run?.109:.282;
- const heel=run?-.094:-.218,push=run?.872:.639;
+ const plant=run ? .346:.616,mid=run ? .109:.282;
+ const heel=run?-.094:-.218,push=run ? .872:.639;
  const roll=supportHeight;
- const pivot=(p,end)=>(1-cos(p))*(end?.318:-.157)+.14*sin(p);
+ const pivot=(p,end)=>(1-cos(p))*(end ? .318:-.157)+.14*sin(p);
  const from=mid*span+pivot(heel,false),to=(mid-plant)*span+pivot(push,true);
  let pitch,z,y;
  if(q<=plant){
-  pitch=heel*(1-sm(q/(run?.063:.102)))+push*sm((q-(run?.17:.456))/(run?.176:.16));
+  pitch=heel*(1-sm(q/(run ? .063:.102)))+push*sm((q-(run ? .17:.456))/(run ? .176:.16));
   z=(mid-q)*span+pivot(pitch,pitch>0);
   y=roll(pitch,pitch>0)
  }else if(run){
@@ -973,20 +984,20 @@ function stepPath(q,run,span){
 function locomotion(run,clock,span,amount){
  const q=fract(clock),beat=tau*q;
  const hip=run?1.305-.072*cos(2*beat-1.8):1.35-.034*cos(2*beat-.52);
- const sway=(run?.024:.044)*cos(beat-1.37)*amount;
- const yaw=-(run?.095:.066)*cos(beat-.11)*amount;
- const bank=(run?.034:.041)*cos(beat-1.34)*amount;
+ const sway=(run ? .024:.044)*cos(beat-1.37)*amount;
+ const yaw=-(run ? .095:.066)*cos(beat-.11)*amount;
+ const bank=(run ? .034:.041)*cos(beat-1.34)*amount;
  const legs=[];
  let height=mix(HEIGHT,hip,amount);
  for(const d of [-1,1]){
-  const ph=fract(q+(d<0?.5:0)),path=stepPath(ph,run,span);
-  const x=d*mix(.195,run?.123:.152,amount),y=supportHeight(path.pitch*amount)+path.clearance*amount,z=mix(-.009,path.z,amount);
+  const ph=fract(q+(d<0 ? .5:0)),path=stepPath(ph,run,span);
+  const x=d*mix(.195,run ? .123:.152,amount),y=supportHeight(path.pitch*amount)+path.clearance*amount,z=mix(-.009,path.z,amount);
   const hx=sway+d*.15*cos(yaw)*cos(bank),hy=d*.15*cos(yaw)*sin(bank);
   const hz=-d*.15*sin(yaw)-.018;
   const dx=x-hx,dz=z-hz;
   // Ease into the reach limit to prevent a snap at full extension.
-  const limit=y-hy+sqrt(max(.65,(INSEAM-(run?.009:.003))**2-dx*dx-dz*dz));
-  const cushion=(run?.036:.016)*amount+.00001;
+  const limit=y-hy+sqrt(max(.65,(INSEAM-(run ? .009:.003))**2-dx*dx-dz*dz));
+  const cushion=(run ? .036:.016)*amount+.00001;
   height=min(height,limit)-.25*cushion*cl(1-abs(limit-height)/cushion)**2;
   legs.push({x,y,z,dx,dz,hy,pitch:path.pitch*amount})
  }
@@ -1032,15 +1043,15 @@ function travelLegs(kind,clock,a){
  const toe=kind==='Tiptoe',glide=kind==='Skate',climb=kind==='Climb',phase=fract(clock),q=tau*phase;
  const waves=sin(q),weight=sin(q-.123);
  const height=toe?1.39-.029*cos(q*2):glide?1.181-.042*cos(q*2):climb?1.11-.022*cos(q*2):1.313-.044*cos(2*q-.49);
- const offset=weight*(toe?.057:glide?.145:climb?.055:.068);
+ const offset=weight*(toe ? .057:glide ? .145:climb ? .055:.068);
  return plant(height,offset,-.079*cos(q),-.038*weight,d=>{
-  const t=fract(phase+(d<0?.5:0)),hold=climb?.59:glide?.521:toe?.61:.56;
+  const t=fract(phase+(d<0 ? .5:0)),hold=climb ? .59:glide ? .521:toe ? .61:.56;
   const back=cl((t-hold)/(1-hold)),swing=sin(pi*back)**2;
   const travel=strideLength(kind)*(hold*.5-t+sm(back));
   if(climb)return [d*.216,.179+.107*swing,.33+travel,.146+.41*swing];
   if(glide)return [d*(.26+.28*sm(cl(t/hold))*(1-sm(back))),travel*.60,.243*swing,.36*swing];
-  const roll=toe?.414+.097*cos(tau*t)+.22*sin(tau*back):.047-.072*cos(tau*t)+.31*sin(tau*back);
-  return [d*(toe?.155:.183),travel+(toe?.128:.08)*swing+.14*sin(roll),swing*(toe?.147:.419),roll]
+  const roll=toe ? .414+.097*cos(tau*t)+.22*sin(tau*back):.047-.072*cos(tau*t)+.31*sin(tau*back);
+  return [d*(toe ? .155:.183),travel+(toe ? .128:.08)*swing+.14*sin(roll),swing*(toe ? .147:.419),roll]
  },a)
 }
 const moves=['Idle','Wave','Walk','Run','Leap','Climb','Perch','Fly','Flip','Peek','Spin','Point','Salute','Think','Talk','Listen','Shrug','Nod','Shake','Stretch','Yawn','Sleep','Dance','Disco','Cheer','Hop','Balance','Skate','Bow','Read','Game','Scan','Surprise','Wink','Shy','Laugh','Dizzy','Tiptoe','March','Land','Conduct','Float','Side Read'];
@@ -1052,7 +1063,7 @@ class KelloRig{
   canvas.addEventListener('webglcontextlost',e=>e.preventDefault());
   canvas.addEventListener('webglcontextrestored',()=>{this.g=graphics(canvas)});
  }
- draw({t=0,action='Idle',phase=0,variant=0,mood='',lookX=0,lookY=0,accent='#52f4ff',turn=0,tilt=0,zoom=.47,dir=1,strength=1,bank=0,spin=0,portrait=false,torso=false,legs=false,seat=false,speechLevel=null,attention=0,slipped=0,trick=null,handPoint=null,stepCycle=null,stepSpan=0}={}){
+ draw({t=0,action='Idle',phase=0,variant=0,mood='',lookX=0,lookY=0,accent='#52f4ff',turn=0,tilt=0,zoom=.47,dir=1,strength=1,bank=0,spin=0,portrait=false,torso=false,legs=false,seat=false,speechLevel=null,attention=0,slipped=0,trick=null,handPoint=null,stepCycle=null,stepSpan=0,pointHeight=0}={}){
  const g=this.g,draw=g.draw;
  const W='#edf5ff',N='#162142',G='#475675',D='#0a122a',B='#263562',L=accent,C='#b6ccee',F='#ffffff',H='#141b31';
  const i=variant%8,p=cl(phase),ramp=x=>cl(x)**2*(3-2*cl(x)),amp=[.82,1.1,.91,1.19,.7,1.05,.77,1.12][i],freq=[1,1.12,.9,1.17,.78,1.01,1.18,1.31][i];
@@ -1068,7 +1079,7 @@ class KelloRig{
  const settled=sm(a);
  let pages=null,readDX=0,readDY=0;
  const beat=sin(f*5.4),dance=4.64*f,rock=sin(dance),pulse=.5-.5*cos(2*dance);
- const rate=action==='March'?.91:action==='Tiptoe'?.736:action==='Climb'?.79:.65;
+ const rate=action==='March' ? .91:action==='Tiptoe' ? .736:action==='Climb' ? .79:.65;
  const clock=stepCycle==null?f*rate:stepCycle,rhythm=clock*tau;
  const liftOff=sm((p-.115)/.145),recover=sm((p-.715)/.176);
  const arc=liftOff*(1-recover),crouch=sin(pi*cl(p/.224))**2+.89*sin(pi*cl((p-.771)/.229))**2;
@@ -1106,8 +1117,8 @@ class KelloRig{
   hZ=.085*side;bodyZ=.033*side;torque=-.078*side;open=.24+.071*w;break;
  case 'Tiptoe':case 'March':{
   const tip=action==='Tiptoe';stride=.5*cos(rhythm);
-  bodyX=tip?.142:.013;hX=tip?-.121:-.04;hY+=tip?.168*sin(rhythm*.5):0;
-  arm=tip?.52:.161;elbow=tip?.77:.414;torque=.163*cos(rhythm);break}
+  bodyX=tip ? .142:.013;hX=tip?-.121:-.04;hY+=tip ? .168*sin(rhythm*.5):0;
+  arm=tip ? .52:.161;elbow=tip ? .77:.414;torque=.163*cos(rhythm);break}
  case 'Walk':case 'Run':break;
  case 'Leap':
   squat=.215*crouch;bodyX=.23*crouch+.079*arc;hX=-.135*arc;torque=.162*foldIn*side;
@@ -1125,11 +1136,11 @@ class KelloRig{
   torque=-.12*cos(rhythm);break;
  case 'Side Read':case 'Perch':case 'Read':case 'Game':case 'Sleep':{
   const perch=action==='Perch',sleep=action==='Sleep',read=reading;
-  hip=1.476;stride=(sleep?.007:perch?.049:.019)*sin(3.15*f);
-  knee=1.454;step=(perch?.306:sleep?.021:.128)*sin(3.15*f-.53);
-  bodyX=perch?.037:sleep?.159:.087;
-  hX=perch?-.073+.067*sway:sleep?.232+.026*w:read?.266:.202;
-  hY+=perch?.273*sway:read?.084*sin(3.78*f):.038*sway;
+  hip=1.476;stride=(sleep ? .007:perch ? .049:.019)*sin(3.15*f);
+  knee=1.454;step=(perch ? .306:sleep ? .021:.128)*sin(3.15*f-.53);
+  bodyX=perch ? .037:sleep ? .159:.087;
+  hX=perch?-.073+.067*sway:sleep ? .232+.026*w:read ? .266:.202;
+  hY+=perch ? .273*sway:read ? .084*sin(3.78*f):.038*sway;
   if(sleep){sleepy=1;hZ=.155*side;mouth=.04;bodyX+=.019*w}
   if(read||action==='Game'){prop=read?'Read':action;gaze=-.128;if(!read){mouth=.16;skew=.048*u;bodyZ=.045*sway}}
   break}
@@ -1140,7 +1151,7 @@ class KelloRig{
  case 'Peek':hZ=.154*side;hY=.176*side+.127*sway;hX=-.077;bodyX=.14;wide=.087;break;
  case 'Spin':bodyY=side*tau*sm((p-.077)/.846);arm=.131+1.34*sin(pi*p)**2;
   torque=.167*side*sin(tau*p);elbow=.157+.366*sin(tau*p)**2;squat=.069*sin(tau*p)**2;joy=1;break;
- case 'Point':raise=1.456+.046*w;hY=.563*dir;hZ=-.085*dir;bodyY=.198*dir;skew=.05;break;
+ case 'Point':raise=1.456+.046*w+pointHeight;hX=-.33*pointHeight;gaze=.064*pointHeight;hY=.563*dir;hZ=-.085*dir;bodyY=.198*dir;skew=.05;break;
  case 'Salute':hX=.126;hY=side*.051;hZ=.068*side;bodyY=.103*side;break;
  case 'Think':hY=.088*side;hZ=.096*side;hX=.077;skew=.092;gaze=.014;mouth=.03;break;
  case 'Talk':
@@ -1153,13 +1164,13 @@ class KelloRig{
  case 'Yawn':mouth=.017;open=sin(pi*p)**2;hX=-.16*open;blink=max(blink,sm(open/.68));hZ=.054*side;break;
  case 'Dance':case 'Disco':case 'Conduct':{
   const c=action==='Conduct';
-  squat=(c?.029:.09)+pulse*(c?.024:.092);
-  torque=(c?.097:.272)*cos(dance-.47);bodyZ=(c?.049:.148)*rock;hZ=-bodyZ*.7;
-  hX+=.052*sin(2*dance);joy=c?0:.839;mouth=c?.187:.92;
+  squat=(c ? .029:.09)+pulse*(c ? .024:.092);
+  torque=(c ? .097:.272)*cos(dance-.47);bodyZ=(c ? .049:.148)*rock;hZ=-bodyZ*.7;
+  hX+=.052*sin(2*dance);joy=c?0:.839;mouth=c ? .187:.92;
   if(action==='Disco'){wink=.92*max(0,rock)**2;joy=.38}break}
  case 'Cheer':case 'Hop':
   squat=.155*anticipation;bodyX=.16*anticipation;arm=.173+(action==='Cheer'?2.047:.87)*high;
-  elbow=.185+(action==='Cheer'?.84:.313)*(1-high);joy=.864;open=.577*high;break;
+  elbow=.185+(action==='Cheer' ? .84:.313)*(1-high);joy=.864;open=.577*high;break;
  case 'Balance':bodyZ=-.198*side+.036*w;bodyX=.167;arm=1.41;hZ=-bodyZ*.87;hX=-.12;squat=.05;break;
  case 'Skate':bodyX=.375+.041*cos(2*rhythm);bodyZ=.171*sin(rhythm);hX=-.283;
   torque=.299*cos(rhythm);arm=.659;elbow=.59;break;
@@ -1179,8 +1190,8 @@ class KelloRig{
   hX+=.029*lookY;
   hY+=(action==='Yawn'?-.33:.025)*lookX;
   if(i===6)hY-=.12*side;
-  const bias=action==='Listen'?.154*side:action==='Salute'?-.053*side:0;
-  hZ=mix(hZ,bias,.73);hX=mix(hX,action==='Think'?.081:action==='Salute'?.144:action==='Listen'?0:-.18*open,.69);
+  const bias=action==='Listen' ? .154*side:action==='Salute'?-.053*side:0;
+  hZ=mix(hZ,bias,.73);hX=mix(hX,action==='Think' ? .081:action==='Salute' ? .144:action==='Listen'?0:-.18*open,.69);
  }
  if(reading){
   // Page, hand and eye targets are all expressed in the torso's local space.
@@ -1194,7 +1205,7 @@ class KelloRig{
   const across=sm(row/.831)-sm((row-.831)/.169);
   const down=sm(line/.876)-sm((line-.876)/.124);
   const by=(sideRead?1.793:1.681)+.012*sin(f*2.04);
-  const bz=(sideRead?.851:.811)+.012*sin(1.52*f-.85);
+  const bz=(sideRead ? .851:.811)+.012*sin(1.52*f-.85);
   const ey=.191+.978*.004,ez=.047+.923*(fz(.212,.004)+.019);
   let pitch=.61;
   for(let n=0;n<6;n++){
@@ -1218,8 +1229,8 @@ class KelloRig{
   // Eyes stay responsive even when the hands and book are constrained.
   const focus=cl(attention);
   const yaw=reading?cl(.38*lookX-.28*dir,-.59,.59):cl(.63*lookX-.18*turn,-.72,.72);
-  hY=mix(hY,yaw,focus*(reading?.72:.85));
-  hX=mix(hX,-.34*lookY,focus*(reading?.71:.86));
+  hY=mix(hY,yaw,focus*(reading ? .72:.85));
+  hX=mix(hX,-.34*lookY,focus*(reading ? .71:.86));
   if(!sitting&&!onFoot&&!trick&&action!=='Slip'&&action!=='Climb')torque+=.16*lookX*focus;
   if(reading){readDX=mix(readDX,.045*lookX,focus);readDY=mix(readDY,.028*lookY,focus)}
   gaze*=1-focus
@@ -1236,15 +1247,15 @@ class KelloRig{
   let feet=d=>[d*.195,-.009],height=HEIGHT-squat,yaw=0,bankHip=0;
   if(['Dance','Disco','Conduct'].includes(action)){
    const conduct=action==='Conduct';
-   const amp=conduct?.34:1;
+   const amp=conduct ? .34:1;
    shift=rock*.117*amp;bankHip=-.046*rock*amp;yaw=.142*cos(dance)*amp;
    feet=d=>{
     const roll=amp*.31*max(0,-d*rock)**2;
-    return [d*(conduct?.222:.261),d*.043+.14*sin(roll),0,roll]
+    return [d*(conduct ? .222:.261),d*.043+.14*sin(roll),0,roll]
    }
   }else if(action==='Slip'){
    const pull=sm((p-.53)/.21);
-   feet=d=>[d*(.212+.08*slipped),slipped*(.36*d*sin(p*21)-.12),slipped*(d===dir?.09+.54*pull:.28+.13*sin(p*25)),slipped*(.48+.26*d*sin(p*25))]
+   feet=d=>[d*(.212+.08*slipped),slipped*(.36*d*sin(p*21)-.12),slipped*(d===dir ? .09+.54*pull:.28+.13*sin(p*25)),slipped*(.48+.26*d*sin(p*25))]
   }else if(action==='Interact'&&trick){
    shift=dir*trick.lean*.43;
    feet=d=>[d*(.201+trick.knee*.36),d*dir*.07*trick.extend,0,d===dir?0:trick.heel]
@@ -1255,29 +1266,29 @@ class KelloRig{
    const u=sm(p/.24)*sm((1-p)/.24);
    feet=d=>d===side?[side*mix(.195,.006,u),-.009,.0,.158*u]:[d*.234,-.009-.303*u,.277*u,.41*u];
   }else if(action==='Leap'){
-   feet=d=>[d*.183,d*side*(.04+.321*foldIn),(.32+(d===side?.249:.078))*foldIn,(d===side?.08:.59)*foldIn];
+   feet=d=>[d*.183,d*side*(.04+.321*foldIn),(.32+(d===side ? .249:.078))*foldIn,(d===side ? .08:.59)*foldIn];
   }else if(action==='Cheer'||action==='Hop'){
    const l=action==='Hop'?1:.74;
    height+=jump*.249*l;
-   feet=d=>[d*(.195+.07*jump),-.009-jump*(d===side?.245:.142),jump*(.427*l+.055),jump*.41];
+   feet=d=>[d*(.195+.07*jump),-.009-jump*(d===side ? .245:.142),jump*(.427*l+.055),jump*.41];
   }
   poseLegs=plant(height,shift,yaw,bankHip,feet,a)
  }
- const drive=gait?cos(gait.beat+(isRun?.28:.12)):0;
+ const drive=gait?cos(gait.beat+(isRun ? .28:.12)):0;
  if(gait){
   const rhythm=sin(gait.beat*2);
   lift=gait.height-HEIGHT;shift=gait.sway;
-  bodyX=isRun?.217+.021*rhythm:.058+.009*rhythm;
+  bodyX=isRun ? .217+.021*rhythm:.058+.009*rhythm;
   bodyZ=(isRun?-.027:-.024)*sin(gait.beat);
   hX+=(isRun?-.174:-.047)-.016*rhythm;
   hY-=.042*drive;hZ-=.024*sin(gait.beat);
-  arm=isRun?.155:.109;elbow=isRun?1.336:.289
+  arm=isRun ? .155:.109;elbow=isRun?1.336:.289
  }
  const airborne=['Flip','Fly','Float'].includes(action);
  const moving=action==='March'||action==='Tiptoe';
  const breathe=.009*sin(2.15*f)*a;
  const bend=airborne?0:bodyX*a,lean=airborne?0:bodyZ*vibe;
- const twist=(gait?(isRun?.135:.077)*drive*a-gait.yaw:torque*a)-(poseLegs&&!gait?poseLegs.yaw:0);
+ const twist=(gait?(isRun ? .135:.077)*drive*a-gait.yaw:torque*a)-(poseLegs&&!gait?poseLegs.yaw:0);
  const anchor=at(unit,poseLegs?poseLegs.sway:shift*a,1.67+(poseLegs?poseLegs.height-HEIGHT:lift*a),0,tilt,turn,bank);
  const unwind=ang=>a===1?ang:(ang-tau*Math.round(ang/tau))*a;
  const core=at(anchor,0,0,0,action==='Flip'?unwind(bodyX):bodyX*a-bend,(action==='Spin'?unwind(bodyY):bodyY*a)+spin,bodyZ*vibe-lean);
@@ -1377,7 +1388,7 @@ class KelloRig{
  part(base,1,0,1.492,-.295,.213,.223,.029,'#324878',.65);
  const rear=at(base,0,1.523,-.327,0,pi,0);
  badge(rear,1.47);
- for(let i=0;i<3;i++)part(base,1,0,1.293+i*.029,-.32,.115-i*.017,.009,.011,i?black:L,i?.4:-1);
+ for(let i=0;i<3;i++)part(base,1,0,1.293+i*.029,-.32,.115-i*.017,.009,.011,i?black:L,i ? .4:-1);
  for(let d of [-1,1]){
   part(base,3,d*.222,1.399,-.248,.071,.212,.089,'#414f72',.69);
   part(base,3,d*.222,1.24,-.248,.073,.017,.09,L,-1);
@@ -1394,8 +1405,8 @@ class KelloRig{
   const climbing=action==='Climb';
   const pump=d*drive,lead=d*cos(rhythm);
   let elev=active&&raise?raise:arm;
-  let armPitch=gait?((isRun?.409:.105)+(isRun?.666:.414)*pump*(.86+.14*amp)):-(.036+fold);
-  let flexion=elbow-(gait?(isRun?.106:.098)*pump:0),sweepArm=active?roll:0;
+  let armPitch=gait?((isRun ? .409:.105)+(isRun ? .666:.414)*pump*(.86+.14*amp)):-(.036+fold);
+  let flexion=elbow-(gait?(isRun ? .106:.098)*pump:0),sweepArm=active?roll:0;
   let goal=null,toward=null,palm=null,grip=null,pole=[d*.78,-.86,-.19],raiseSh=0,protract=0;
   function aim(x,y,z,tip,normal,curve,bend){
    goal=[d*x,y,z];toward=[d*tip[0],tip[1],tip[2]];palm=[d*normal[0],normal[1],normal[2]];
@@ -1412,7 +1423,7 @@ class KelloRig{
   case 'Interact':if(trick){
    const m=trick;
    if(d===dir){
-    raiseSh=m.height>1.85?.082:0;protract=.066;
+    raiseSh=m.height>1.85 ? .082:0;protract=.066;
     aim(m.width,m.height,m.depth,[.82,m.height-1.57,.24],[.14,-.15,-1],m.grip,[.83,-.93,-.33])
    }else{
     aim(m.otherX,m.otherY,.36,[.16,m.otherY-1.57,.76],[-.8,.26,.17],.28,[.91,-.43,-.25])
@@ -1429,7 +1440,7 @@ class KelloRig{
   case 'Leap':armPitch=.562*crouch-.446*arc-d*side*.245*arc;flexion=.18+.44*arc;break;
   case 'Flip':armPitch=.569*crouch-.958*foldIn;flexion=.176+.961*foldIn;elev=.151+.257*foldIn;grip=.221+.29*foldIn;break;
   case 'Climb':{
-   const q=fract(clock+(d===1?.5:0)),back=cl((q-.567)/.433),regrip=sin(pi*back)**2;
+   const q=fract(clock+(d===1 ? .5:0)),back=cl((q-.567)/.433),regrip=sin(pi*back)**2;
    const y=2.014+1.04*(.2835-q+sm(back));
    raiseSh=.05+.046*cos(tau*q);protract=.053;
    aim(.517+.071*regrip,y,.604-.1*regrip,[.045,.98,.135],[.04,-.18,1],.084+.132*regrip,[.61,-.47,-.91]);break}
@@ -1478,9 +1489,9 @@ class KelloRig{
    break;
   case 'Conduct':{
    const q=dance*1.187-(active?0:.82);
-   const x=active?.497+.157*sin(q):.62+.13*cos(q*.5);
+   const x=active ? .497+.157*sin(q):.62+.13*cos(q*.5);
    const y=active?1.599+.201*cos(q)+.057*sin(2*q):1.472+.143*sin(q*.5);
-   aim(x,y,.624+.039*sin(q),[active?.167:.516,active?.594+.36*cos(q-.459):.26,.907],[-.768,active?-.62:.57,-.22],active?.45:.178);break}
+   aim(x,y,.624+.039*sin(q),[active ? .167:.516,active ? .594+.36*cos(q-.459):.26,.907],[-.768,active?-.62:.57,-.22],active ? .45:.178);break}
   case 'Balance':elev=1.427+.124*d*side+.127*d*beat;armPitch=-.139+.206*d*sway;flexion=.219;grip=.09;break;
   case 'Skate':elev=.484+.316*lead;armPitch=.034+.846*lead;flexion=.59-.38*lead;grip=.291;break;
   case 'Spin':armPitch=-.214*sin(pi*p);grip=.157;break;
@@ -1499,8 +1510,8 @@ class KelloRig{
    const t=sm(a);
    const end=[d*.535,.88,.067],high=goal[1]>1.73;
    const target=goal.map((v,i)=>mix(end[i],v,t));
-   target[2]+=(high?.31:.104)*4*t*(1-t);
-   target[0]+=d*(high?.073:.035)*4*t*(1-t);
+   target[2]+=(high ? .31:.104)*4*t*(1-t);
+   target[0]+=d*(high ? .073:.035)*4*t*(1-t);
    [upper,lower]=reach(base,from,target,pole)
   }
   const armY=upper.slice(3,6),foreY=lower.slice(3,6);
@@ -1512,12 +1523,12 @@ class KelloRig{
   part(lower,3,0,-.364,0,.115,.034,.123,white,4);
   part(lower,3,0,-.403,0,.098,.023,.1,black,.44);
   part(lower,3,0,-.409,0,.099,.011,.104,d===1?'#141826':gold,.68);
-  const spread=(waveHand?.122:['Shrug','Surprise','Cheer'].includes(action)?.095:['Stretch','Talk','Balance'].includes(action)?.06:action==='Salute'?0:.014)*a;
+  const spread=(waveHand ? .122:['Shrug','Surprise','Cheer'].includes(action) ? .095:['Stretch','Talk','Balance'].includes(action) ? .06:action==='Salute'?0:.014)*a;
   // The back of the hand carries the watch. The palm faces the leg
   // at rest and rolls up as the arm opens for a greeting.
   let rotation=-d*1.527,cant=0,flex=-.041;
   if(waveHand){rotation=0;cant=d*(.272+.102*sin(f*7.37-.237));flex=.165}
-  else if(pointing){rotation=-d*.35;cant=d*(action==='Point'?.136:.058);flex=.104}
+  else if(pointing){rotation=-d*.35;cant=d*(action==='Point' ? .136:.058);flex=.104}
   else if(action==='Stretch'||action==='Cheer')rotation=-d*.727;
   else if(action==='Balance'||action==='Skate'||action==='Spin'){rotation=-d*1.558;flex=-.021}
   else if(isRun){rotation=-d*1.399;flex=-.088}
@@ -1560,7 +1571,7 @@ class KelloRig{
   part(hand,1,0,-.085,-.054,.063,.044,.013,'#acbdd9',.37);
   part(hand,1,0,-.081,.041,.068,.058,.021,N,.44);
   part(hand,3,0,-.082,.064,.034,.008,.034,L,-1,pi/2);
-  let close=grip??(isRun?.795:waveHand?.024:prop?.54:climbing?.118:.211+.019*sin(3.01*f+d));
+  let close=grip??(isRun ? .795:waveHand ? .024:prop ? .54:climbing ? .118:.211+.019*sin(3.01*f+d));
   if(action==='Talk')close=.086+.061*sin(4*f+d);
   if(action==='Surprise')close=.031;
   if(action==='Laugh')close=.31;
@@ -1568,15 +1579,15 @@ class KelloRig{
   if(action==='Fly'&&active)close=.769;
   if(action==='Stretch')close=.083;
   if(action==='Salute'&&active)close=.019;
-  if(action==='Think')close=active?.568:.255;
+  if(action==='Think')close=active ? .568:.255;
   if(action==='Cheer')close=.864;
   const relax=1-a;
   close=mix(close,.247,relax);
   // Index through little finger. Each joint flexes towards the palm.
   for(let j=0;j<4;j++){
    const index=j===0,point=pointing&&index;
-   const k=1.5-j,length=[1,1.066,.973,.809][j],r=j===3?.0185:.0205;
-   const bend=point?.018:pointing?.78:(index&&action==='Think'&&active?.278:close*(.83+.112*j));
+   const k=1.5-j,length=[1,1.066,.973,.809][j],r=j===3 ? .0185:.0205;
+   const bend=point ? .018:pointing ? .78:(index&&action==='Think'&&active ? .278:close*(.83+.112*j));
    const proximal=at(hand,d*k*.046,-.138+[.004,0,.004,.013][j],.006,
     -bend*1.21,0,d*k*spread);
    const L1=.055*length,L2=.039*length,L3=.031*length;
@@ -1589,8 +1600,8 @@ class KelloRig{
    part(tip,4,0,-L3*.5,0,r*.93,L3*.741,r*.97,'#d1e3fa',.44)
   }
   // The thumb opposes the fingers in a grip and splays away in a wave.
-  const tuck=pointing?.74:prop?.57:action==='Salute'&&active?.42:close;
-  const tap=prop==='Game'?.153*sin(13*f+d*1.51):0;
+  const tuck=pointing ? .74:prop ? .57:action==='Salute'&&active ? .42:close;
+  const tap=prop==='Game' ? .153*sin(13*f+d*1.51):0;
   const thumb=at(hand,.066*d,-.056,.025,-.31-tuck*.51+tap,0,d*(.518+.355*(waveHand?1:0)-.307*tuck));
   part(thumb,4,0,-.025,0,.032,.044,.031,'#98acca',.49);
   const jointThumb=at(thumb,0,-.055,0,-.125-tuck*.56,-d*tuck*.94,-d*(.213+tuck*.996));
@@ -1612,20 +1623,20 @@ class KelloRig{
     mix(.069,1.548+.019*sin(f*1.87),u);
    const shinAngle=raised?mix(-.064,shinForward,u)-.69*float:
     mix(-.064,-.051+.157*sin(f*2.48-.51),u);
-   const spread=raised?.177:.185;
+   const spread=raised ? .177:.185;
    thigh=at(pelvis,d*.15,.996,-.018,-hipAngle,d*spread*u);
    shin=at(thigh,0,-THIGH,0,hipAngle-shinAngle);
    ankle=at(at(shin,0,-SHIN,0,shinAngle),0,0,0,0,d*.073*u);
-   pitch=raised?.215*float:u*(.142-.092*sin(f*2.48-.92));
+   pitch=raised ? .215*float:u*(.142-.092*sin(f*2.48-.92));
   }else{
    const flex=cl(a*(knee+step*d),0,2.45);
    const seated=sitting;
    const angle=(hip+stride*d)*a+.069*(1-sm(flex/.38));
    const bend=flex+.133*(1-sm(flex/.38));
-   thigh=at(pelvis,d*.15,.996,-.018,-angle,0,d*(seated?.034:.042));
+   thigh=at(pelvis,d*.15,.996,-.018,-angle,0,d*(seated ? .034:.042));
    shin=at(thigh,0,-THIGH,0,bend);
    ankle=at(shin,0,-SHIN,0,0,d*.107,-d*.042);
-   pitch=cl(angle-bend,seated?-.34:-.46,seated?.36:.39)+.052*sm(flex/.45)
+   pitch=cl(angle-bend,seated?-.34:-.46,seated ? .36:.39)+.052*sm(flex/.45)
   }
   const boot=at(ankle,0,0,0,pitch);
   const calfFrame=at(shin,0,THIGH,0);
@@ -1651,7 +1662,7 @@ class KelloRig{
   if(a<.998){
    const gain=max(.01,sm((a-.08)/.92));
    for(let i=0;i<9;i++)book[i]*=gain;
-   book[10]-=(reading?.255:.139)*(1-gain)
+   book[10]-=(reading ? .255:.139)*(1-gain)
   }
   if(reading){
    // Bind the two covers at a single hinge. The cream leaves face the
@@ -1668,7 +1679,7 @@ class KelloRig{
     if(d===1)badge(at(cover,0,-.04,.018),.86);
     part(cover,2,0,.205,-.076,.13,.012,.002,'#264879',.26);
     for(let j=0;j<8;j++){
-     const half=j===2||j===7?.086:.151;
+     const half=j===2||j===7 ? .086:.151;
      part(cover,2,half-.15,.141-j*.046,-.076,half,.0035,.002,j===4?'#3d87a8':'#7386a7',.18)
     }
    }

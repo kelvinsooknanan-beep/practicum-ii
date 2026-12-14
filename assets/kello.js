@@ -60,8 +60,16 @@ const replyCue=document.createElement('div');
 replyCue.id='kb-dialogue';replyCue.hidden=true;replyCue.setAttribute('aria-hidden','true');
 panel.querySelector('.kb-top').after(replyCue);
 let speaking=null,playToken=0,manual=null,lastLine='',lastChatKey='',bubbleText='',bubbleWidth=0;
-const globalMute=()=>!listenEnabled||el('sound-mute').getAttribute('aria-pressed')==='true';
-function media(){return all('video',activePage).some(v=>!v.paused&&!v.ended)||!!activePage.querySelector('.external-recording[open]')}
+const globalMute=()=>!listenEnabled||el('site-level').value==='0'||el('sound-mute').getAttribute('aria-pressed')==='true';
+const playingVideo=new Set();
+document.addEventListener('play',e=>{if(e.target.tagName==='VIDEO')playingVideo.add(e.target)},true);
+for(const type of ['pause','ended','emptied'])document.addEventListener(type,e=>playingVideo.delete(e.target),true);
+let openedRecording=null;
+document.addEventListener('toggle',e=>{if(e.target.matches?.('.external-recording')&&e.target.open)openedRecording=e.target},true);
+function media(){
+ for(const v of playingVideo)if(!v.paused&&!v.ended&&activePage.contains(v))return true;
+ return !!openedRecording?.open&&activePage.contains(openedRecording)
+}
 function voiceControls(){
  const b=get('speak');
  b.setAttribute('aria-pressed',String(pref.voice));b.title=pref.voice?'Mute chat narration':'Hear recorded replies';b.setAttribute('aria-label',b.title);
@@ -86,7 +94,7 @@ function line(text,active=true){
 }
 function muteState(){
  narrator.muted=globalMute()||!!tour?.mute;
- const audible=!!speaking&&!narrator.paused&&!narrator.muted&&pref.volume>0;
+ const audible=!!(speaking||tour?.film&&!tour.audioFailed)&&!narrator.paused&&!narrator.muted&&pref.volume>0;
  if(window.kelloSpeaking!==audible){window.kelloSpeaking=audible;siteSound.refresh()}
 }
 function playClip(key,mode='chat',onFinish=null){
@@ -170,7 +178,8 @@ kelReader.addEventListener('playing',()=>{
  if(!kelActive||manual?.track===kelActive)return;
  if(tour)endTour();
  closeChat(false);hush();manual={onRight:x>=viewportW*.5,start:sec(),track:kelActive,cues:manualCues(kelActive.dataset.narration)};
- gather()
+ const subject=el(kelActive.dataset.narration)||kelActive.closest('.topic,.plan-view,.resource-lesson')||kelActive;
+ present(subject,manual)
 });
 kelReader.addEventListener('timeupdate',()=>{
  if(kelActive&&kelReader.currentTime>0&&kelReader.duration-kelReader.currentTime<.025)silenceKello()
@@ -185,11 +194,11 @@ document.addEventListener('visibilitychange',()=>{
 // Interpolate between frames so the jaw also relaxes in pauses.
 const envelopes={"scam-9-explain":"000136effedeeeb55deda66deceeec65ceedc9aadedda46cdc7368642000002becefeefec96ab55ddc86be937bbb9bb84100000","plan-2":"0002cfded7dfdcedd8beec939eeddcadcccbb812cc8cdbac834cec875200000018ee98ee74c97a823dda4ba45bddca439ca6dfeccc9aa8545420000","scam-8-explain":"0002dea9eeeddeeeb54cec7cc7beeb54898763000035dfd9bd97cd78eed96be937cccacda73000000","rollsum-1":"002cffed79ed858beeeefeb9cb8439d667dccca864410000","true-false-10-explain":"00258efec9d939edddcb78eedbc9a728d9accdeeb6bddcc75aec8520000019dab55cec9774100000","roll-6-explain":"00019efd9214cac97efe9adc64bffed98cbbab6beedda7aefedda42dfc9986420000","scam-5":"016effc56efe99da66dddb63bbdca8851002ceaceec67dec748b988a87530000","classroom-setup":"02de96aefeecbdb6ce9adeea4adaa623aeeaddbbed9439ca969ddcb75c7ccdecdc9abee85cdddeebeb7dfe976410000000004c9ed7bedfecdd98cefc9a635bccbed5957dfeb632dfeddbb924dedb58deeedb975300000000019ecacde86dfffdba61000001aefdedeffd725eeb64bc533de88ddbdeddbeecb9aba71002bfe832adcc8bb9dd96cedbeedc92497c75ca375586300000","true-false-2-explain":"0002dffe8326efb57deb9dc825c958b8400000002bfffeceb79efdcccdeecdccdb732bc9765200000","roll-11-explain":"019eee93aefeb646efc54badd76dd96ddacb67ddb59cb6bdcca42beb987531000","true-false-5":"01ad9efeea7cdaadb77dffd89ecb93139bbeea33b966bd975410000","scam-1":"004dffebdeddced9539dca523dfd527edca686448db876420000","roll-ask":"018eecedefe768eea49edc945aefeedc73aeb8630000000","mystery-4":"015dffe7dc55de814cdfd74ca32dfdcddb78eedba86313b74bdca9ceecbefdbcb933db8bca75300000","roll-7":"004dfc54dddc7247deedb7deeebaefebbbb5257deddbdec88977754200000","rollsum-8":"0028eec8bee932aea679dda965dd756ddacc9743200000","scam-13-explain":"0002cfd846bffdc7102cec92016ddceeedc73dfeca87510000002dffdeeaded85b79eeda6988db87ceedd96bea5acb9dd95a9754200000","scam-12-explain":"00014cffeeedefe727eddeec68876102cfeaec77eedda42deddedb8deda9dec749a434ceddd997542000000015deea6bea46ccc9ca74100000","plan-3":"00014deeeacdbbdfecdddcee732beedeea34cdabeca523100000002cfffd7445ddccacdb56dca6967d928ba65befcadeba83dedc9bb66efdbb8535beddb86520000","mystery-9":"016dffefed94dedcdb436eeddb79eedda7aeeed813bcdda5741100000","plan-of-approach":"02aeb6cffeb712deed824dddd8cefd97cd836543000000002ceb77cfffc85cffb39edd73becddcbabeda7a958dcaceddadedde923bebc99851002cd9eeaceebbeddc9ad95dfeeb45dd72585430000000000002cbcdeeeeeded77ca8eeaefb4004ddda34dd8644beeeedeea77aa982299465dfffe83aeedbddb764310000","roll-1":"0003dfffddfe8444dfe98efd957ccb99beeed74deb865100000","true-false-2":"01aeecdcefb6ceeb8b87cffefdb57ded848ccabb8edcacea422ac865420000","scam-15-explain":"00017eeb447efeda301aeda6136bfe9acda44cdddcbdc8aaccdec736bec852000000005dee96bea48cdcbdd93139c96420000","scam-16":"016efc58eeeddb52aeeeced86deeeddeeda49989764100000005decd75dc77cdbaa53bc59b54976530000","scam-4-explain":"0002bffcedceddccb857deceed9c827ce94100000017effeaad86beedba822bddbca6ab55ddc86bea37ccc9dda35bdcbcab975420000","mystery-1":"0002bfd98eeeeb68bbd7cb678dfffedccdd77cec845cdd93388761000015cfecefebcec8269bdc976420000","scam-10-explain":"000246effeedeffeb43dedeeecbec95bb86630000002bfea59b53dedcedbc95cedb67dd73abda9db73110000","roll-1-explain":"0002aeeda315daee8befc57dda53bc77cc78ca8eeeddc732deb765300000","scam-9":"018efffea6cfffdcba635dedb65dfea43ceb88beca8641100000","roll-intro":"016dfffebaeec64aeea631000000001aeebdcbeed9203bcadedeebbb738c853016eecd84dedbcdddea7dea67ceedddddb77cc8ba46ada89417ddb648cccca42ac842000000","mystery-intro":"004de8c677dfffe96bddeeea34ceccedb7433100000015b88efebcab85aed98cb8aca8dedbab79ddcdd9cccbab963110000","true-false-12":"018efebeea5aed99b99eeddb9abbbba8dccc8339cb713bddca66dec8652000000","limitations":"02dfe8645da39dbee529efeddedeba9dec9677620147eebbc844dd678cbb68b949deca7ab735cc951019ecee9422bebc9329efeddcdeed614deba754200000000000014dfdc95beedda23aed75aa946dabefddcd945cddb7856eea37a74adedbc859ed95320000000002aa3cfdb6beaedcceca66deca72001ad8cec934cec8bed95ada43cdefeddc9beeddddcca8ddddc979969aee83aeeecddabdcccba52acb966420000","true-false-1":"02bd79ea66ceeffddeddc8dedd83bec8320002dfed869eb44ba4ceddc967cca862100000","roll-3":"0003deefd94cdcada66ee937eddeea49a9745bdddeecc832bc9754200000","mystery-7":"02ce75deb78efced9399da5ca4aeedbeedccb63aeeca87630000049efeedcdbceeb7cdbbb97432010000","true-false-3-explain":"0036efdaced7333dec69ddded833cc95bec8ac98cc97bdc9641000002cebefdddddd9dcded84785cedb862554310000","true-false-ask":"01aedcee9767dfeedcaca53ddc97510000000","mystery-8-explain":"01aee8335deeeb7bdc88efeffeddb8a8aa7bedcca886520000","scam-6":"016efcaeec753ded945beb57efddd85bdccbba887530000","mystery-3-explain":"003dfe958efeffedbb9bd85ccbc76bedb9acba7565420000","scam-10":"0002aeec43dfedba739edeb7ccaeda58ca5adcb9439bcc975420000","scam-ask":"018efe63aefcebeddddc94cea7ccb78934aeeddb9cd94adc835ad964200000","scam-7-explain":"0016ed9ceeedeefc57dd74bdddb7420000019efffeee85bd95cfdb67dd73abca9ca74100000","lesson-evaluations":"00014dedc7b8644cedc939dc625aeeb567541000002cfdcedc7beedcbceddc949dcbb86bddec79a7aba710005dc5cdea5aeeeb7aca9b97cedb9410000002de9dfee83aca8bebadedceec623bc56ee967bcb75c74a85dd51176420000000002bfffdebaeee8547eeeedb79bba669edcbdb58edccca83987cec723dedc6955dedbbddca8cc964200000","reflective-teaching":"02aec7ed74dfecdd412aecca67cedbdeb8dedb52aec98eeedddd948ba9dedebbeb6ced958efd89ed75977530000000017eebefffdedee93adc75cdcba962135deb55dddb644dea338dffedcec667cdb53adda9a63000000000158effeccefec7cefdddeeec74bda751000002be943cedb75beaefecad83ccba6485320000","rollsum-5":"0003dfee729ee98aceeeeddbadc944ca46bb7aedb8763100000","plan-4":"00014deeeb55aeefd5322dfea315dd79b99ceea79ebbdecbedb61000000019eed77eeecceebdcc644cddc9cbecbbccb79deddec64ab963010000","roll-7-explain":"0002dffc413aefe844dd433ceefea59b9742bcecda35bedb6abedccedb79769eb33beddcdedba875420000","scam-8":"0002aeea44ceed943deecbedcba844dfc7dd8cfe85bdaaaaec5786420000","rollsum-2":"0026deb69ee969bedeefecacb8539d757c949ca765410000","true-false-3":"02aed9eeffb423beeed97bbbab8be96bec83adb6bedcca42ceca986520000","rollsum-9":"0003bfea7efc412dc746aeca64ad758ddeedb8676410000","scam-1-explain":"0002bffdeecedddcbb9efeec7cb56dec9743100000015dfdbeeec86bb853bfe948a43cedcdcabb55ddc86ae937bbb9bb85110000","teaching-approaches":"015dfeeddedbbbeda5aca67ca6be9348986441000001aefeed84567effa218edd83aecc839a7aedeea799997bbced8102becc73ada6334bdddb67cedb734b8aeeffebdcccb8651000001aefeddb55bd8deebacdeec964310000015dffeacca7ddcca5beadedb9b958da763100000003bfffe98efb45bcadeccaceeb9d923beab764200000000018ec67ed415dbcdaaedb622becca499a62bdacb88aa833ce95200000002dffddcaefc6bedbdc8cd76de93598852bcadfdacedceecacdc84bec8cdb5a96cb74200000002bebcd66deb8ccdedbefecb53cecbcdb869884125dd9beec8ba68dccbaa85310000002bfffffefedadec834cc97652000000002cb5c99effe98dca63bc567dfee8aca4addbbdb628eeac87befd9bddedc697cdda7dcacdc725dda4ab56cb587bb8cba66dfc53742000000000036efd68cc77dffdcca85125dd8efebac84a64287430000015cfe9446ee924ad97da5bb5a8add9775430000002b88ee8aecaed6337eebdddcc933aec965410000002dfedc8329dbdacb644ceeddc88aaa69b858ecdcdc98b9cdcb62adeca865300000004dffdddeddddddedbeeddaca66dfebbb963015ddb5dec9ca69ccb629b96410000","true-false-4":"01ad746effda7ded85aed87a9eedddedcccb8bcacec83487530000","scam-2-explain":"0001aeeceebedddcbbbeeee9ad86aeedc9bc97aeda730000000004dfdbeb9eddddca7339c75beedc65bc66ddc86be927bbb9bb74110000","true-false-11-explain":"0002dffeb4122cebefeefec8adccccc745ddb6bbdddbccbc74a85dc63276310000","roll-9-explain":"019eed83aefeb6104c9dedeeccdbaed734cedb995100018a45cec78bdcdb69ed6ab79734bddcb88643100000","true-false-7":"0002dfeffffed85beea4dedc87a46efebc99dd83224b949eb25ceeb46de94bdccb7bddca766420000","true-false-11":"016effc467eeddeddddbeeeeeb347ddcca7b75bdc97baecb97653000000","rollsum-3":"0015dfc69ee889bedeeeeb9cb8429c658ca47bb965410000","mystery-7-explain":"02cfe9334deeec8aa8730037effb67efedddcb612beeedc97da79dacced756cb66deb5887641000","true-false-8":"016efeeefeeebaeea479417dca43a967efdba425ca5aca32beeeec7addba98654300000","lesson-3":"0037efdda68efffb75deeeed838dc9bbb953118edb65dddbccddbcd934be912a77deedbdb78dc611000000002beec73deecdcb96aeeec78cb57dca6866d82564200000","oral-followup":"018ee76deea44debaeec64aee6497bcbba67bca3000018efdfdbecbdedab66dfb4a9523b99a42bedc97bec84200000000000004deeb68c78efe9534cda45deca983018ee96349dddcbaeecdddada34beeec8994cffeddc84a77cdeeb77532100000000002de99dec8cdfffe744beeeed97a997337eec623debca55dfffeedabefded83954bdc6102cedfeb6aa77efdcea4aedbddddca775300000","scam-16-explain":"0002dfd846cffec71002cc95100002ad7dffedd73cfdccbcc66dedddeeb9eec747b98dceea547dc954200000","true-false-intro":"004cfffeaed79effc8541000003ca8efecdeddcb43dd8cc7a9546befdbda42dfda7239ec7544beeeeda78beeeb73985b9422000000","mystery-2":"02dfffffe9efd934beb58c79da47effeb7aefc63ddabeea520000000015bec65cfeeee932deeedbbca639cb976530000","scam-5-explain":"0002dea8eeeceeee8255dc56dd7cdaccbdec68654100002cfeceb67dedd97dec845998733cedb66dd72abca9ca73000000","mystery-1-explain":"02cfe9335deeeb7aa872159cfffdeeeecc8203ccdb8cfffedb897ca69d9bcec656cb56dea4877520000","mystery-6":"0028effefedddec64bdeea5bed812ba46cdccbba87b83bdcbceddca774100000","roll-2":"02bfffe94bb87deedeefffeccb53cedcca76ddacecdca46deec865300000002dd6defc42978efeedadd93354200000","lesson-2":"00014beefeceeedb64cbdb34cc6c63cefeeffd77cc79c95bdcbbb8aeea7333bdddcdccb546dd95200000000002bfedde844deceeddc83bedcc85ac96dfecdc9ab9645530000","mystery-5":"015dfeefc9eec529c6bedbaeed839d843deddb63bcd85aeeeb8bb7200002ceaeebac88edcd76cc53cc9bcb631000000","rollsum-6":"0015aea753aeebbcdfeeeedbadca64bd75ac959b8442000000","supervisor-feedback":"018ec58ededdeecbedaefc9cec725cdb7bceeb58bdec9ccee829b724bcccc65cea459ba52874adb74320000000000018effdffeedeea58aa9300016edbeeab97ced813addca5a83bd941000003defc43db6bedcdcabc932aeca752000002bd9efb429dc96cea6333bdddddaccb54bba99da7cec87beea8cc9456420000","true-false-5-explain":"0002dffd8239eda6acc78ddedb8beeed9bc85bd9acb656dda75200016ee75ccc77dc729953aa8643000000","true-false-7-explain":"0047dffeda44cffeca5bb5dedca46dc67efecbbeacd83aeeed748eea5cedcbbb95aa64200000000","true-false-10":"02afeaddefebeb76efdca67eecba732cd95beec83bda755420000","scam-15":"02be749eeeedced937dc9dd94bedcbc86cec96102100002affe8439877410000","scam-6-explain":"0003dd9ceedbceeeeaad86beda74200002dfffffcaeed95dfeaed8dea4249dd946db9761004dfe96cfeeb56ca57eeddccdb7a956b852000000","true-false-6":"018ee9cecdfefeaeecbeddb749edb9539dd956ded86bb67db875300000","roll-10-explain":"0002dfec536c78dfd846decabeb4228dbed84ddeb55ca59a64cdeefdbddccacbbeb753100000","lesson-4":"015aeefd4332dfea313dd79ca6abced88dc9ccabddacec73000000000002dfffeea57dedd93229eb4ac8a6ac866beacacc9b94bb677debcddcbc946cc976420000","mystery-2-explain":"004bec658efdea302aeeed86ccccb76ce9a87643b97cefd62bdcccba66bcbba876410000","roll-5-explain":"01aeec63dfec5139ed85adb9da46dfd986200000036aefedddccce83beedcd85adc77bccdc75bca55cb85310000","lesson-reflections":"019ee84dedeeca95102dfc6cc764bedddc88dec78753300000002dfedffeed9bdba47edcb9522bdbb76c966ee9396cedcb68deedcdb58a79deed978777a412ceadea7dea5ba599ed86420000000004dffdfeacec42dfecdde824cea459a966ba9eb38cb8bcba89eed95a74b7acdc72aedb75ccdfea7a67bdc8489417c94200000016dfc6adb54dedb6102dfededbeeccb73beddcdddddb66644410000002aeddfe9414cccc847dddceaadb65cedcca57cb7bfecddb9dda7455300000002cffeddbc844b88d7b68ceedca53abba99ed32a63cec946deeb32beed83aa8449cc822bdb68cd7677431000019ee84dd738dfea6118eeaab458eeb7994a75cea4babec874000000000004dd6bea68eda5a75dc48a54aa8613ce9cee922bcbeddbecabcb65cc86347dedccc97545dfe94975beddbbb9eec852000000000019ee95dd7aeded84ba7cedcacea9addb923cdcbab89eefdb84ceddcdc9459eed9201aefffeaddbda8ceeeabab65339ddda865300000018eea4ce83dffda71002cb745deeeedffc69eca9b6be8277520000000018edeb547efe93bc83aed8316ed78cb8339efea6444ceedb67cfea7542000000000018effd54ceed75348ec6cdbeeddbbca756dd62214decca55dffedecabeecdc74954bca302deecdcdccdaccdc89b65cec84100004dd8ce94cdeec62adb62a956cb86420000","scam-7":"004beffe94dedcceed85aed99ccba98446da43cccb963200000","construction-timeline":"00029eebed63aec634ca6c87deeda9deedc937dedddc943410000000016efedebc845cdedca65a79eed93bedddca48cddedcc712cedcdaabeb5bc76ddba9643a7ad85429841000002beb5ceecddcb75dd7bdedddaa86420000002de9ada45dcb63cecdcbb97630015de9ada47ddc95dfdeeb68b9763000002de8bd93adeec75dedb6cedc99b98741015efb535dd9401aeeda59ddb89754200000","rollsum-10":"0013bffe87efb512cc747adba75ad75ac96cb867641000","lesson-1":"016dffffdabeec549eeb7520018a5dffcbecdcc6bed779dddda46c657cca9329eb74100000002dfeeedc73b825ddccdfecaddca5abed6a63dedca7ac739eecca58c965320000","scam-11-explain":"00014dffeeecefeeb46de820015eeacd9dc9efeec9bdecdeedc948a98868ee95b77dd73abdb8ca74100000","mystery-6-explain":"003dfe958efeffedbb9bd85ccbc76bedb9acba7565420000","scam-11":"002dfeceedddc526ddb74adcb839eedd95bbedca656da5bcb976310000","mystery-ask":"01aee844cfffc8accbade946ceed938ee96dffedca8b73dededbaa976530000","objectives":"02bd844cfeeeaedacdd63cdcaca7ab54aedefed8beeeceda6bd42deaeddeecced9420000000002de9bdceddb526beeeda9eeddeedbcddd9aaa849ddc633cdddc612bec73675300000001aee647d844ddb6badeadfedcb999832ce76deedcbedda5aec5c86cfd94794dedeb67cb611000000002c9558eeeecbebbdedcffd73adc934deb5abeddcbbb723cc7b95de6215dd74cdbba9cddb976420000","true-false-9":"018eceea33dec6cdabddbceeb6bc8ceddcba9996102bec9dcec56dfed538dd946be935bccacc85100000","roll-10":"01ad738efec87c8aec43bcdcaeeda8348edcdecbcc859dda5349875420000","scam-2":"02cebdfdddc94ceddb53dfedba8757db7ced824deddbcb99622200000","true-false-9-explain":"0147dffedb9dd76efedcdeea424ac6badedcdcca434bcb822aca712b9adabb8764300000","rollsum-12":"0016aeb854bfe922aea779ddb966db56cc9aedb985210000","true-false-8-explain":"0003dffe8325dfc6cdcb7cddcb96bb933bcb625ded9972000019844dd98bc95bc834bddcb88654100000","scam-12":"0002dfdec58ec52deddeecbccaeeccaaa8bed9439dd944ddb9ba632110000","scam-3-explain":"0002aefcedbecddcbaeeeec6cb56ddb96320000002cfebdb77efdb8bdbdeea4102cedbdb7bb55ddc86ae936bbb9bb84110000","purpose":"02dfdeebeddddc89efeffe832bdadffe83ba44bb79ddb75bdcbb953abde9422becc948ed7badedca7bed73232000000017dfd73ceb4ac55ceda49cb7117eeb7348dddddecba4aea85321000000000016ddea44cffc8bbbb5100015dfffd55ceb55accb67b944dd7bdbcddb85bee83014de92113decdb65dffeeddabeedec83867cb428d9216da6200000","pick":"000134dfffeceeedcaeddabeffd724c89c42bddddeec67cb79c95aca87761000002dd58eddbceb69b9ab89b82000003bffddcadcc935bca875300000","problem":"0002dfdc7cdbceee9429eda8761002cfe8beeeedeecac8aefc78b9bcb9302cfecdb9bb68eecdc7aa47dacdcb997533000000002cfffdecbed5a7644ceddcbcedb4aed5322bec739dc8acc945bed97a89a71000017eebefcefcdfea235aebcb7b65dd98bcecc76421000000000002dffeea5cefd9dd924beeeaaa429cc822cd93cea227eea428ccaaebacecdddb68ca511addecbb53956deda42aeedcec77bb7abeecbca66849c9742200000","roll-11":"019d73cedea6aeda635cd88edb5149efecdc73adcc9412dedccb99b9efc7bed94356420000","scam-13":"005dd6dfffd87dffdeebdeddd9bec77ceddccbaba44cea4996cda85310000","next-development":"02de87efda96db47eeedbbefdbdedd935deedcb945cddbefdc56cfebbb722adbb9224cc76dea38b54ceceda42aedcbbb86ac65debbc73a99dea53200000000002c96aefeca338ca7bebbcba7104dc88eea6bc745ddcebed614dddbcba539b66aeedd95cfeed9b98d897aa6487300000015efea6ca58dddc629eeddddd728b954420000","scam-14":"0026dd8ee7aeed85beb67eedbda7cffdab8338eeb966530000","roll-8-explain":"02dfeb43dffd92138d9de93dfddedcbcc85cc7dedd85beb5addcb7bdddb8ab76cb9765100000","true-false-4-explain":"0002dffea32beedcbaedaefd64cdcaeb5adcac98a7dd841000000018eceeefffdcddc65baaeeaba96beedbcdb79a739db7642100000","roll-12":"019d83cfeeb63de74dedefffcb7aeeb648bb8addec75bc838edaddabca8531000000","rollsum-11":"0004dffea46efc512cc746adb856db56beddcdeb986651000","roll-5":"02ce932aefeda59efccb52cfdccb9bdc76beda448887520000","benefits":"015dfebeffcbedcb946db38dc63cfea38b6bbb83bebdc9dedceec9314ddda33ceec61100000000002dfeedb3337effe84bedca88ca73665300000017ed8cbdb46eeeedb68c96ceb459aa728baec832becc733bee63b9897433aedddccdedbeec8ab957ccac7b97cdb743200000","mystery-8":"003cfe99efb54bddedc9bc735ceddc9bcb823ddc9875410002bfebdfeaaeea42addddca86420000","roll-4":"02bfffe94ccbbaeec6326c837efcda77955cc657dc8cc934da57a84200000018b64dfedceec649eecaefc524baada82210000","roll-3-explain":"02dfea33dffb5139efecb6bddda5beeeda4aa8bca769529edcccaa977654100000003dfd85ceadbdb9426ca5aedc846ed729bca7ca64100000","plan-1":"00014dfeea34de9212ded94ad9ded83aec736aeec69ca8bdcceffeda9dba63deb864200000019efd8444ceedecdeddddcced6a66cffd65cc7bd73aeecca5ac975320000","roll-8":"01ad739efed947edb62aa42ddccdcaab96ab47edbedbcb78626a96420000","rollsum-7":"004dffed8bee922aea647cda856da46bb63dd99766410000","scam-intro":"003aeffea24cd6db44ded97befb67cb958b84100000002dfdeeeb5dfdbc77ed8badeda49ba752bec7544beddddea7bdcb89b75320000","construction":"0027efeeeeea4aca6dcffdd7434beecb9725deedc9dc976520000001aee87eecdd748eeeedb7beeeedd87db39eb4bdc932aeeddc88bb9cedca9641000000","scam-14-explain":"0002cfd736bffdb7102cec934bbbeedc83dfecca9725cffcdd97bedcb6adc94366530000","mystery-4-explain":"017efe76dfffeddb953cd9eeeebaeeb73997bed89cddc959a44db9cdb864300000","roll-4-explain":"0001aefec516defffc8bdbadfd75beeca7ceb75b888610019ee85b87dea48dedbdfd822abacb74110000","mystery-3":"015debefeefc63ccbeedcca423cedddb7bdb7bc7ba79dddb8ddb98741100000","roll-2-explain":"019efd73dffd645deea645de74ca56efed9bdd834bedeeb79734cdc8543000000004bfeb5ceeed97cb989cdeeb5996aea47cccacc862100000","scam-4":"01aeededced85ceebdd85a8448cb877631000","mystery-9-explain":"0002dffedb9eeddc9615dffeddedcbcb9ee8aeeda43beb6accda632000000001ad7ddaefec6beeeb4a83deccb7368dc79daacceeb733adddb6acdb85420000","mystery-5-explain":"004bec658efdea315dfee97cdcdb76deaa887513ddddddcccb86adccba77530000","scam-3":"002cfffeeddcdfeb8dd746aedb6117eeeed726ba765200000","true-false-1-explain":"0037dffdcbda67db33cabeddb76cdca853bddcdeeb435bec942dfd87ba9cdca8664320000","roll-12-explain":"0002affc647eeefeedccbdfe9bcdda439dd945ab9add6347c79d927dc959c964100000","lesson-0":"0047efc535deb437da4beceea7bedcddacca42cedd8a745dedc8958eeb56dc8cea46ca742000000017effedb6b79b67eea37d95c9aa5bdd97a8765bec75aeea42bedcda6554310000","roll-6":"019d73cfefd79efb434bc7beeed97a8888b8db67dda59dda42dfeddedc9b627ec854310000","true-false-12-explain":"0002dffea34adceeeb89aeedddba7764101aeee85beec848cc856dc629aca9cb74100000","rollsum-4":"0002aefe87efb58aeeeeedcbada745da57cb53cca876420000","recommendations":"015dfeffeeeacdb44aeeca7b53dd937c9cec79deeec6aedcccdda7bbcffda4aeda535dddc63adaa75420000000001aee97bec43ceeeeddddb81002beed625ded97bba859b549eb6bb76dd941000016ed8bededc8dec63bc58ee94339b62becc85ceec8acde9455430000000003ccefeeb49bc97cfea985beb55aca97bd828ecdbabeebddc923ded835ca75310000000019ee9338db668ddcdb6bdb6458eeda67efda74aeeffc78a7aeeec97a9999b6bdcb9caca624320000","true-false-6-explain":"0037dffec8ac9eea32cedceffc9bcb999cefd6433dd85bb7bddec8cddcb945bc85310000","roll-9":"0002beeeffefcaeedca9eed9434cec62bedd8aefea764100000019c54dfed9aec9dd97dfeca8cc953000000","target-group":"019d83cedeceedeffe9436cc9b86cd93adcc936cc8dfec722cebdc8adda42bfedb835bddedcd99856dec86410000000002b89effc5aeceea63bdaeedb864200000000002dec62bdcc74ceddc839946dd79efdedcb54be967bcba57b84bdeefeda87741004dffc7dbdd89b9a944dd88cb66efd821002ce8c7a67d757bcb76cebdea65cfeedaca45bdca5565310000","hall":"03aedbcdbaefe8329dcdc749edddebcdb55dfecc959db6dfeceebaeda7565200000002dffeedcc757b7bdbc69dffdca53bcbaa8ec36a43ded956efea22cfed86ba744bcc722cdb59dc7778420000","safe":"0001ad79efc5deabedb5334cd869eeb549cbb87dfedeeeedcc84bed8776300000019efdedeb43ded636dfeb9534caedad98deea59dc838ddb54beda7851000","classquest":"015dabefc536efc7cedcec6335dfdbdd94cdec529a32cecca510005dfefe86ddbc8be96c9a9aeda9cb68ca7420000000","why":"03aedbcdbaeebeedddc98dfeffea33aebdefe94bb64ac87dec85adccba629bbeb4328ecdb57ee9bbdedda7aee84232000000016cfe94bec5ad75bfeb68cc8102dfc7443ceeddedbb68db964320000000","draw":"00001aeded737eeed757effed844ce95bc8aba5a98cddd97ab88ddcecdceb445ccc936da5ba43ab836db54bdc729eebdea68854310000000","hello":"2222125dffedced77efdfdacb9743320","course":"03aeebcdbcee98dffc9ed735dffeaba33bcc728ed77ee923bee922bddadeabdededea4ac9312ceeebca24a57efd932cffcdeb59cb8bdeeccd94874bc874210000","aim":"0000017ee8efeeeded85ccea314dddc614cec7bddbeeb6beddddcb77deb6365410000","group":"00002ceb7ceb24ddcec9ced8413decc99aa932cdbcb6aaa636dd7410000002cffeeeb9eea7dedbda9db45dd82598732c9befcaefddeeacdeb67debadd98b8ada63000000","tracker":"0002de96cfed648eeddcc538ec6ab8a949d656986300000004cfeceeeefc7bb9d9ad95cb5a8aeda7cb69ec68ba55ccceeddddcdda4bced639727dddb796bca6366310000","reason":"00015efebedb8dccefe84c829eedcdd429846ee979762003ccaefddecbeeeacedcbbb9ceedc936dcb836aa85210000000","detective":"0000019efb6dd54c936dfd7ad98beea422beceb34dd8644ceedc9debeeeeeddceeeedbdbdeb42000004dfcdec69985100019edcefdeeedb67ceca7730000","make":"0019efffddfe936c668dcadccca65bd749ec67aeeb9ceda8cec853100000001aeb623cdcc8ddeeda784aed73a939dceedccda88ba79ecaccc949cc9986674100","plan":"03aedacc926eeed932aeeeb52cebdb9dfec69db656541000000017ed767effea55dfd63cdea44dddcdba9dec79a65bda8dedbbeeddc614ddcb99710019ebbebbdecadddca8cc5aeffd86dea44774420000000","results":"00014dedc7b7644cddc939dc625aeeb566541000002cfdcedc7beedcbceddc949dcbb86bdddc79a7aba710005dc5cdea5adeeb7aca9b97cedb9410000002de9dfee83aca8bebadedceec623bb56ee967bcb65c74a85dd5117642000000","duration":"03aeebcda26effd932befeb52cebeb9efec69db656541000000","scam":"000000004cffea33dedb8c834beeedceda6300004dffe967efea5beeddfea7aca6ca5bedcda7cecbeee969a59bbcb75420000000000000000002bfffe65dfeedeaca35effebbdd469eeebdfc79b9c96ced9641000004dd63dedcdfdbeecc9ba547dc96432000000000000000","tickets":"005dfebeeefea42ab639dc79eeeeeeca86541000002bffd8bb7dc755cfeda9cccaadd979dc79844a8520000000000000000017ee878efdcec669efedec713cdc722cecc956bbceddcbdda865300000000000000","box":"0004cfebddaca7efecefeded99ddc54cedd957dc9642000000","wheel":"000002cfefeeb5cfeb523deccb65bc767dc75ceddda6aaadb677543000000000000000015dc89efffda9eea88edabc9b839dcbca79ccca7412000000000000","access":"000019eee834dfeb8bbba3000019efffc46eea45bcca68b845db6bdbcdcb75ced72015de52114decca45dfeeddcabeeddc75859da33ad723ad9520000","voices":"000014deec747effb4ad944dea413dea7cc9337dffc7543beedc779eeb8543100000000015dffe75ceee85334dd7cecdeedbbcb856ce92224decdb65dfffeddabeeded84965bcb412cfeddddccebcbec97b85bed95100002ce9beb5bdeed83adc73aa56cc96530000","board":"00001aeffdecadefc7efd64cd8314c72145ddc866ce935a78dddc97988769b7bddeeddcc967bb852100002b9ee657eea47dcd847dfd847cda64aed94aaacca51015deededcb7ac959ec78ddbc9accca76643100","recall":"0000019eeeb6ac68efd9435cd85aeeca98201aee8644adddccbeebeddbd944ceeeb7a86dffeddc74a68defea775320000000","giving":"0012dfe74de94dedceeda8beeeeccca647ec45dd55cffc9ceeecbdeda7421113cd64dedceeddceb425ddb749743000","change":"03aedaccba9eeaba7bed8139ddca6a83be941000003defd53db7beddddabc932aeda762000002bdaefb428dca6ceb6443bdddddacdb64bbaa9da7bec87beea8cc9456520000","cards":"015dfeaedada9efea446ceea66ddd83aeddb512cc7788410002cffffedda432aefe96cc67dc65bb8655300000","class":"019d83cedeceedeffe9436cc9b86cd93adbc936cc8dfec722cebdc8adda42bfedb835bcdedcd99856dec86410000000002b89effc5adceea63bdaeedb8642000000","stake":"000001aeeb79efffda61001ac52cecdbeecbedc7ceed9b8aeea48cecb42cd8bc76bdfe748cc87cb6ad76bccd76b8de96a732dea621000000000002dffcceeeddccc66efcdb6bbda9dfb413aed89c66d93bcbc75beecca58ddda514decada9885332000","equipment":"00004c9ed7bedfecde98cffc9a645cccced5957effb632dfeddbb934dedb58efeedb97530000000001aecadde86dfffdba61000001aefeedfffd725eeb64bc534de88ddbdeddceecbaaba81002bfe932adcc8bc9dd96cedbeedc92497c85ca386586300000","support":"000003ddb53bdcc78eeddb63a85aec6aefdddca44ce867bbba68b74bdeefec987620004deebbdced69b7a734dd7aca57efd720002de8c6a5bd657ccb66deaee967dfeedbca44cdc9456420000","limits":"0000019eeec75deeed726cea48aa74adadfeddec749ddca5847ed729a54ceddcb55dec84310000000002b73dfd97efdecceeb97aeeb961005dc5ddb647eda7dec65cc725dcefecdbadfeddecdc8bdeedb78a87adec43cfedbeb9cdccbc845cca86521000","pass":"0002bc5aeefd8eea754beeeefdb7cec7ada429efeb438efdea36eecedeeed88de937b6bec7ccbed944876410","time":"00029eebed63aec634ca6c87deeda9deedc937dddddc943410000000016efedebc845ceedca65a79eed93beddcca48cddedcc712cedcdaabeb5bc76ddba9643a7ad85429841000","school":"03aeebcda26dfffeacd75dd6cdfe84bd99424dedcdc9ddc734bba85bedba6bcadbedbebabdec59dedeeddd7aefc87520000","roll":"002bfffffffea7dfeb44dea6dd766ba985100002cb7dfeeee8548d768eeca84102b94dfec88dcdcdacbaddcbdd9a612bdc847deedc628ec830002bdadb9bbbca7553000000","follow":"0000019eeeb6ac68efd9434cc85aeec9972019ee8644adddccaeebdcdbd944cdedb7a86dffeddc64a68ddeea77532000000000002de89edb7defffd644ceeeec87a99633aeea514decca45dffedecabeeddc74944cdb3002deefeb6b97beedce83bedcdeddca76420000","together":"0002dfedfffed9cdc93aedcb8412cdcb66c866de9895dedca5aefeddda4997bdeec8787899312de9ee89ee95b95aaec863100000","rights":"002dffd8aed79efc622cfecdfeb633a832aefdcc65cda5abedc976420000000015efdda4adcaefdacc56c65da3bdc57db6aedcc7ceedb7754300000002dfddedb53ceb5aeeeedb54ad9ddc76dec835bc79ed95ad943954aec8530000002aed79eecdbcdeeda8deeeeec527ec6bdc66decbbab94bb88decb76300000016d84dea9cfecddb634cdda43cfed98d935dfdddccffdb8ab77ee839cdb8ed731000"};
 function articulation(){
- const key=manual?.track?.dataset.narration||speaking?.key,values=envelopes[key];
+ const key=tour?.shot?.key||manual?.track?.dataset.narration||speaking?.key,values=envelopes[key];
  if(!values)return null;
  const track=manual?kelReader:narrator;
  if(track.paused||track.ended||track.readyState<2||speaking?.failed)return 0;
- const frame=Math.max(0,track.currentTime*20-.22),i=Math.floor(frame);
+ const frame=Math.max(0,(track.currentTime-(tour?.shot?.voice||0))*20-.22),i=Math.floor(frame);
  const a=parseInt(values[i]||'0',16),b=parseInt(values[i+1]||'0',16);
  return .063*(a+(b-a)*(frame-i))
 }
@@ -221,7 +230,7 @@ let suspended=null,landing=null,pageToken=0,readAt=sec()+12,gearDue=sec()+1.65,c
 let planned=[],sinceSlip=1,reaction=null,afterFall=false,anim={action:'Wave',dir:-1,start:sec(),duration:1.1,variant:0};
 const rail=get('rail'),left=()=>size*.326,right=()=>viewportW-left(),bottom=()=>viewportH-11;
 const topY=()=>roofY+size*.80;
-const floor=()=>Math.max(topY(),tour?tourBox.getBoundingClientRect().top+3:bottom());
+const floor=()=>Math.max(topY(),tour?(tour.deckTop??tourBox.getBoundingClientRect().top+3):bottom());
 const flow=()=>pref.mode==='roam',facing=()=>x>viewportW*.5?-1:1;
 const easeIn=p=>smooth(clamp(p)),rest=a=>['Side Read','Read','Perch','Game'].includes(a);
 const variation=()=>Math.floor(Math.random()*8);
@@ -252,7 +261,7 @@ function place(cx,cy,bound,shadow){
  const X=cx-.3*size+(bound?scrollX:0),Y=cy-.4*size+(bound?scrollY:0);
  const tf='translate3d('+X.toFixed(3)+'px,'+Y.toFixed(3)+'px,0)';
  if(walker.style.transform!==tf)walker.style.transform=tf;
- walker.style.setProperty('--kb-shadow',shadow);
+ if(place.shadow!==shadow){place.shadow=shadow;walker.style.setProperty('--kb-shadow',shadow)}
 }
 const nodes=[
  ['lesson','.map-link,.lesson-card,.lesson-jump a'],
@@ -321,6 +330,8 @@ function ledgeFallback(){
  return {node:n,offset:Math.min(floor()-.28*size,Math.max(topY()+5,viewportH*.73))-r.top,x:px,y:Math.min(floor()-.28*size,Math.max(topY()+5,viewportH*.73)),frac:(px-r.left)/r.width,dir:px>viewportW*.5?-1:1,family:'study',lip:true}
 }
 function target(o){
+ if(o.mode==='board')return thumb();
+ if(o.world!=null)return {x:clamp(o.x,left(),right()),y:o.world-scrollY};
  if(o.spot)return edgePoint(o.spot);
  return {x:clamp(o.x,left(),right()),y:o.floor?floor():clamp(o.y,topY(),bottom())}
 }
@@ -330,6 +341,8 @@ function across(tx,ty=floor(),mode=''){return task(Math.abs(tx-x)>size*1.8?'Run'
 function jumpTo(spot,mode=''){return task('Leap',spot.x,spot.y,spot,mode)}
 function journeyTo(list,emergency=false){
  if(!list?.length)return;
+ if(ride||!handle.hidden)unride();
+ ground=null;
  const now=sec(),first=list[0],pt=target(first);
  if(!safeTarget(first,pt))return rescue();
  if(!move&&anim.action==='Slip')y=Math.min(bottom(),y+size*.585*slipAmount(clamp((now-anim.start)/anim.duration)));
@@ -339,6 +352,9 @@ function journeyTo(list,emergency=false){
  if(anchor)previousNode=anchor.node;
  const origin=anchor;
  const dx=pt.x-x,dy=pt.y-y,kind=first.kind,len=Math.hypot(dx,dy);
+ if(!tour&&!manual&&!first.spot&&!first.mode?.startsWith('guide')&&['Walk','Run'].includes(kind)&&Math.abs(dy)<.5){
+  first.world=y+scrollY
+ }
  const leap=kind==='Leap',up=kind==='Climb',run=kind==='Run';
  const dir=up?(first.spot?.gear||x>viewportW*.5?1:-1):Math.abs(dx)<1?facing():Math.sign(dx);
  const duration=leap?clamp(.72+len/(size*5.15),.8,1.67):clamp(len/(size*(up?1.28:run?2.65:1.15))+.135,.45,up?4.45:5.7);
@@ -352,15 +368,108 @@ function journeyTo(list,emergency=false){
  place(x,y-.386*size+seated*.246*size,false,0);
  pose('Idle',duration+rise,dir,0)
 }
-function rescue(){
- const t=sec();lastRescue=t;planned=[];mission=null;pursuit=false;
- const down=scrollV>=0;
- const hot=t-scrollAt<.18&&Math.abs(scrollV)>size*.3;
- const near=hot?null:ledges().filter(o=>!o.crowded&&lengthTo(o)<size*2.6&&Math.abs(o.y-y)>.47*size&&Math.sign(o.y-y)===(down?1:-1)).sort((a,b)=>lengthTo(a)-lengthTo(b))[0];
- const px=clamp(x+facing()*size*1.37,left(),right());
- if(readingNow()){readAt=t+7;afterFall=true}
- journeyTo([near?jumpTo(near,'scramble'):task('Leap',px,floor(),null,'recover')],true)
+// A travelling foot contact is stored in document space. Only jumps, ladder
+// transfers, and the scrollbar itself leave the page coordinate system.
+let ground=null,ride=null,rideAfter=-2,travelled=0,saves=[],scrollRange=0;
+const handle=document.createElement('div');
+handle.id='kb-rider';handle.hidden=true;handle.setAttribute('aria-hidden','true');
+document.body.append(handle);
+function travelFloor(){
+ return !anchor&&!move&&!ride&&isFree()
 }
+function unride(){
+ ride=null;handle.hidden=true;walker.classList.remove('kb-riding');
+ ground=null;travelled=0
+}
+function thumb(){
+ const p=clamp(scrollY/Math.max(scrollRange,1));
+ const fx=right(),fy=topY()+5+p*Math.max(0,bottom()-topY()-size*.2);
+ return {x:fx,y:fy}
+}
+function drawHandle(){
+ const pt=thumb(),h=size*.19;
+ handle.hidden=false;handle.style.width=(viewportW-pt.x+size*.179)+'px';
+ handle.style.height=h+'px';
+ handle.style.transform='translate3d(0,'+(pt.y-1.5)+'px,0)'
+}
+function board(t){
+ scrollRange=root.scrollHeight-viewportH;
+ if(scrollRange<100)return false;
+ rideAfter=t+8+Math.random()*5;
+ const pt=thumb();
+ if(readingNow()){readAt=t+9;afterFall=true}
+ planned=[];mission=null;pursuit=false;
+ journeyTo([task('Leap',pt.x,pt.y,null,'board')],true);
+ move.duration=Math.min(move.duration,1.17);
+ drawHandle();return true
+}
+function updateRide(t){
+ if(!isFree())return unride();
+ const pt=thumb();x=pt.x;y=pt.y;drawHandle();
+ if(t-ride.start>6.9||t-ride.start>.95&&t-scrollAt>1.24){
+  unride();
+  const landing=ledges().filter(o=>!o.crowded&&o.edge==='top'&&lengthTo(o)<size*2.73&&o.x<x-size*.46).sort((a,b)=>lengthTo(a)-lengthTo(b))[0];
+  return journeyTo([landing?jumpTo(landing,'scramble'):task('Leap',clamp(x-size*1.21,left(),right()),floor(),null,'recover')])
+ }
+}
+function rescue(){
+ const t=sec();lastRescue=t;planned=[];mission=null;pursuit=false;ground=null;
+ const down=scrollV>=0;
+ if(readingNow()){readAt=t+8;afterFall=true}
+ if(!saves.length){
+  saves=['hop','climb','ride','scramble'];
+  for(let n=saves.length-1;n>0;n--){const i=Math.floor(Math.random()*(n+1));[saves[i],saves[n]]=[saves[n],saves[i]]}
+ }
+ const choice=saves.pop();
+ if(choice==='ride'&&t>=rideAfter&&t-scrollAt<.38&&isFree()&&board(t))return;
+ const hot=t-scrollAt<.21&&Math.abs(scrollV)>size*.24;
+ const near=hot?null:ledges().filter(o=>!o.crowded&&lengthTo(o)<size*3.25&&Math.abs(o.y-y)>.47*size&&Math.sign(o.y-y)===(down?1:-1)).sort((a,b)=>lengthTo(a)-lengthTo(b))[0];
+ const px=clamp(x+facing()*size*(1.01+.62*Math.random()),left(),right());
+ const ty=down?floor():clamp(y-size*1.79,topY()+3,floor());
+ if(choice==='climb'&&Math.abs(ty-y)>size*.68){
+  const mid=clamp(y+(down?1:-1)*size*1.38,topY()+3,floor());
+  const nextY=down?floor():clamp(mid-size*.54,topY()+5,floor());
+  return journeyTo([task('Climb',x,mid,null,'rescue'),task('Leap',px,nextY,null,'recover')],true)
+ }
+ if(choice==='scramble')afterFall=true;
+ journeyTo([near?jumpTo(near,'scramble'):task('Leap',px,ty,null,'recover')],true)
+}
+function syncGround(){
+ if(ground===null)ground=y+scrollY;
+ const py=ground-scrollY;
+ if(py<topY()||py>bottom()){
+  y=clamp(py,Math.max(topY(),y-size*.19),Math.min(bottom(),y+size*.19));
+  return rescue()
+ }
+ y=py
+}
+function onScroll(){
+ const delta=scrollY-scrollPrev;if(!delta)return;
+ scrollPrev=scrollY;scrollV=delta;
+ const t=sec();if(t-scrollAt>.6)travelled=0;
+ scrollAt=t;active(t);
+ if(!isFree()||walker.hidden||ride||move?.mode==='board')return;
+ travelled+=Math.abs(delta);
+ if(anchor&&!move&&!anchor.gear)adjust(t);
+ else if(travelFloor())syncGround();
+ if(move||readingNow()||anchor?.gear||anim.action==='Slip'||t<rideAfter)return;
+ if(travelled>viewportH*.38){
+  travelled=0;
+  if(Math.random()<.34)board(t)
+ }
+}
+
+function canCatch(o){
+ return !!o&&!o.gear&&!o.lip&&o.edge==='top'&&o.node.offsetHeight>=size*.60&&o.node.offsetWidth>=size*.6
+}
+// The web page stays live. The back layer ends at the exact edge, while
+// front-facing knuckles hook over the edge in the transparent effects layer.
+function coverEdge(opts,cy){
+ if(opts.action!=='Slip'||!anchor){if(canvas.style.clipPath)canvas.style.clipPath='';return}
+ const edge=clamp(.5+(y-cy)/size);
+ canvas.style.clipPath='inset(0 0 '+((1-edge)*100).toFixed(3)+'% 0)'
+}
+
 function approach(spot,mode='work'){
  if(!spot)return;
  const dx=spot.x-x,dy=spot.y-y,dist=Math.hypot(dx,dy);
@@ -426,7 +535,10 @@ function startBook(s){
 function settle(spot,mode){
  const t=sec();
  if(tour||manual){pose('Point',1.2);return}
- if(mode==='chase'&&spot&&spot.y<floor()-.65*size&&++sinceSlip>=3&&Math.random()<.38){sinceSlip=0;pose('Slip',2.72,spot.dir,0);return}
+ if(mode==='board'){
+  ride={start:t};walker.classList.add('kb-riding');pose('Balance',8,1,2);drawHandle();return
+ }
+ if(mode==='chase'&&canCatch(spot)&&spot.y<floor()-.65*size&&++sinceSlip>=3&&Math.random()<.38){sinceSlip=0;pose('Slip',2.72,spot.dir,0);return}
  if(mode==='caught'||mode==='chase'){
   if(hasAttention(t)&&nearCursor())return win(t);
   pose('Scan',.52);return
@@ -438,7 +550,7 @@ function settle(spot,mode){
  }
  if(mode==='boogie'){pose('Dance',6.35,1,3);return}
  if(mode==='read')return startBook(spot);
- if(spot&&['row','scramble','arrival','chase'].includes(mode)&&safeY(spot.y,size*.63)&&spot.y>topY()+.07*size&&(mode==='scramble'||++sinceSlip>=3&&Math.random()<.65)){
+ if(canCatch(spot)&&['row','scramble','arrival','chase'].includes(mode)&&safeY(spot.y,size*.63)&&spot.y>topY()+.07*size&&(mode==='scramble'||++sinceSlip>=3&&Math.random()<.65)){
   sinceSlip=0;pose('Slip',2.72,spot.dir,0);return
  }
  if(mode==='row'&&planned.length){pose('Balance',.47,spot.dir,0);return}
@@ -525,6 +637,7 @@ function guideX(){
 }
 function gather(){
  if(!size)return;
+ unride();
  suspended=null;
  const tx=guideX(),ty=floor();
  if(still()){x=tx;y=ty;return}
@@ -564,7 +677,10 @@ function showRail(dest,weight=1,dir=x>viewportW/2?1:-1){
 }
 function strideAt(t){
  let m=move,pt=target(m);
- if(!safeTarget(m,pt)){
+ if(m.world!=null)m.fy=pt.y;
+ if(m.mode==='board')drawHandle();
+ if(!safeTarget(m,pt)||m.world!=null&&!safeY(pt.y)){
+  if(m.world!=null)y=clamp(pt.y,topY(),bottom());
   rescue();m=move;pt=target(m)
  }
  if(t<m.start&&m.rise>0){
@@ -624,15 +740,13 @@ function chase(t){
  if(Math.abs(dx)<size*.13&&Math.abs(dy)<size*.13){restAfter=t+.32;return}
  journeyTo([task('Leap',px,py,null,'chase')])
 }
-function onScroll(){
- const delta=scrollY-scrollPrev;if(!delta)return;
- scrollPrev=scrollY;scrollV=delta;scrollAt=sec();active(scrollAt);
- if(!isFree()||walker.hidden)return;
- if(anchor&&!move)adjust(scrollAt);
- if(!move&&!anchor&&Math.abs(delta)>viewportH*.46&&scrollAt-lastRescue>1.4)rescue()
-}
 window.addEventListener('scroll',onScroll,{passive:true});
-window.addEventListener('resize',()=>{measure();fitPanel();if(tour){alignScene(true);gather()}else if(manual)gather()});
+window.addEventListener('resize',()=>{ground=null;measure();fitPanel();
+ if(ride||move?.mode==='board')scrollRange=root.scrollHeight-viewportH;
+ if(tour?.film){
+  tour.deckTop=tourBox.getBoundingClientRect().top+3;cameraShot(tour.cut,true);cameraTick()
+ }
+ else if(tour){alignScene(true);gather()}else if(manual)gather()});
 document.addEventListener('pointermove',e=>{
  if(e.pointerType==='touch')return;
  if(pointer&&e.clientX===pointer[0]&&e.clientY===pointer[1])return;
@@ -666,7 +780,8 @@ function tick(ms){
  if(quiet&&speaking)hush();
  const hide=quiet||chat||pref.mode==='hide'&&!tour;
  if(walker.hidden!==hide)walker.hidden=hide;
- if(quiet||hide&&!chat){phrase.hidden=true;rail.hidden=true;clearProps();if(suspended==null)suspended=t;return}
+ if(quiet||hide&&!chat){
+  if(suspended==null||!handle.hidden||!stageFX.hidden||!phrase.hidden){hideBeam();unride();phrase.hidden=true;rail.hidden=true;clearProps()}if(suspended==null)suspended=t;return}
  if(suspended!=null){
   if(!chat&&!tour&&!manual)pauseTimers(Math.max(0,t-suspended));
   suspended=null
@@ -674,10 +789,12 @@ function tick(ms){
  if(mainHeader.offsetHeight+5!==roofY)measure();
  const stop=still();
  if(stop!==stillLast){stillLast=stop;if(stop){anchor=move=null;route=[];planned=[];unpin();clearProps();y=floor();pose('Idle',1)}else if(!chat&&!tour&&!manual)entrance()}
- frameNo++;if(tour)updateTour(t);
+ frameNo++;
+ if(tour?.paused)return;
+ if(tour)updateTour(t);
  timeAudio(t);
- rail.hidden=true;
- const aim=hasAttention(t);
+ if(!rail.hidden&&move?.kind!=='Climb'&&!anchor?.gear)rail.hidden=true;
+ const aim=!manual&&!tour&&hasAttention(t);
  const focus=chat?get('avatar').getBoundingClientRect():null;
  const fx=chat?focus.left+focus.width/2:x,fy=chat?focus.top+focus.height/2:y-size*.56;
  const dist=chat?125:Math.max(64,size*.92);
@@ -695,8 +812,10 @@ function tick(ms){
   rig.draw({t:stop?0:t,action,phase:clamp(p),portrait:true,zoom:.81,speechLevel:stop?null:articulation(),accent:colours[pref.colour]||ink,turn:-.095,strength:1,lookX,lookY,attention:attentionLevel});
   return
  }
+ if(ride)updateRide(t);
  if(anchor&&!move)adjust(t);
- if(isFree()&&!move){
+ if(travelFloor())syncGround();
+ if(isFree()&&!move&&!ride){
   chase(t);
   if(!move&&t>=next)wander(t)
  }
@@ -704,35 +823,39 @@ function tick(ms){
  if(move)opts=strideAt(t);
  else{
   const age=t-anim.start,phase=clamp(age/anim.duration);
-  const guide=!!(tour||manual),speaks=guide&&!tour?.paused&&tour?.phase!=='gap';
+  const guide=!!(tour||manual);
   let action=anim.action,weight=rest(action)?seatWeight(t):easeIn(Math.min(age,anim.duration-age)/.27),dir=anim.dir;
-  if(guide){
-   const elapsed=t-(tour?.sceneStart||manual?.start||anim.start);
-   action=speaks?(elapsed<1.65?'Point':'Talk'):'Listen';
-   weight=action==='Point'?easeIn(Math.min(elapsed,1.65-elapsed)/.3):easeIn((elapsed-1.42)/.3);
-   if(!speaks)weight=1;
-   dir=facing()
-  }else if(!rest(action)&&age>=anim.duration)action='Idle';
-  if(stop){weight=1;action='Idle'}
-  opts={action,dir,variant:guide?0:anim.variant,phase,strength:weight,turn:guide ? .22*dir:0};
+  if(!guide&&!rest(action)&&age>=anim.duration)action='Idle';
+  opts=guide?guideGesture(t):{action,dir,variant:anim.variant,phase,strength:weight,turn:0};
+  if(ride)opts={action:'Balance',dir:1,turn:.16,variant:2,phase:clamp((t-ride.start)/6.9),strength:.8};
+  if(stop)opts={action:'Idle',dir,variant:0,phase:0,strength:1};
   if(action==='Interact'&&anchor)opts.trick=sampleMotion(anim.spec,phase,dir);
  }
  const sitting=rest(opts.action)?opts.strength:0;
  const slipped=opts.action==='Slip'?slipAmount(opts.phase):0;
  const high=anchor?.gear||move?.gearTrip;
  x=clamp(x,left(),right());y=clamp(y,minimum()-.20*size*sitting,bottom());
+ walker.classList.toggle('kb-balcony',!!tour?.film&&!move&&y<floor()-size*.4);
  const cx=x,cy=y-.386*size+sitting*.246*size+slipped*.585*size;
- const bound=anchor&&!high&&!move&&!tour&&!manual;
+ const bound=!high&&!tour&&!manual&&!ride&&flow()&&(!move||move.world!=null);
+ if(bound&&!anchor&&!move&&ground==null)ground=y+scrollY;
+ if(!bound)ground=null;
+ coverEdge(opts,cy);walker.classList.toggle('kb-behind',opts.action==='Slip');
  walker.classList.toggle('kb-service',!!high);
  place(cx,cy,bound,slipped||sitting||high?0:(opts.shadow??1)*.8);
- const perched=!anchor&&!move&&y<floor()-3&&!manual&&!tour&&!stop;
+ const perched=!ride&&!anchor&&(!move||move.world!=null)&&y<floor()-3&&!manual&&!tour&&!stop;
  walker.classList.toggle('kb-rung',!!(anchor?.gear||perched));
- if(anchor?.gear||perched)showRail(Math.min(y+size*.45,floor()),.84);
+ if(anchor?.gear)showRail(Math.min(y+size*.45,floor()),.84);
  if(render){
   lastDraw=t;
   rig.draw({...opts,t:stop?0:t,speechLevel:stop?null:articulation(),attention:attentionLevel,lookX,lookY,seat:false,accent:colours[pref.colour]||ink,slipped,handPoint:collectHands});
  }
- drawProps(opts,cx,cy,bound);
+ if(render||!opts.trick&&opts.action!=='Slip')drawProps(opts,cx,cy,bound);
+ else if(!stageFX.hidden){paintLayer.style.left=cx+'px';paintLayer.style.top=cy+'px'}
+ if(tour||manual){
+  if(!tour?.film&&frameNo%3===0)locateSubject();
+  paintBeam(opts,cx,cy)
+ }else hideBeam();
  if(!phrase.hidden)placeLine(cx,cy)
 }
 
@@ -912,7 +1035,7 @@ function sampleMotion(spec,p,dir){
  otherX:wide?width:.49+.28*low,otherY:wide?height:1.18+.23*Math.cos(q*7)+.18*low,grip:['wrench','scribe','knock','screw','tape','key'].includes(motion) ? .76:.18}
 }
 function clearProps(){
- stageFX.hidden=true;gear.classList.remove('kb-turning');gear.style.removeProperty('--tool-angle');walker.classList.remove('kb-lip')
+ stageFX.hidden=true;canvas.style.clipPath='';walker.classList.remove('kb-behind');gear.classList.remove('kb-turning');gear.style.removeProperty('--tool-angle');walker.classList.remove('kb-lip')
 }
 function drawProps(o,cx,cy,bound){
  walker.classList.toggle('kb-lip',!!anchor?.lip);
@@ -949,10 +1072,28 @@ function drawProps(o,cx,cy,bound){
  const lip=y-cy;
  if(o.action==='Slip'){
   ctx.globalAlpha=easeIn((p-.13)/.12)*easeIn((.87-p)/.14);
-  line2(hx-11,lip,hx+11,lip,color,3);
+  function fingers(at,grip){
+   ctx.save();ctx.globalAlpha*=grip;
+   const xpos=clamp(at,-s*.256,s*.256);
+   ctx.translate(xpos,lip);ctx.scale(s/139,s/139);
+   ctx.fillStyle='#02072069';ctx.beginPath();ctx.ellipse(0,4,9.6,4,0,0,Math.PI*2);ctx.fill();
+   line2(-7,0,7,0,'#171d40',5.8);
+   line2(-6,0,6,0,'#bcc9ed',4.5);
+   for(let k=-1;k<=1;k++){
+    const end=k===0?5.4:4;
+    line2(4*k,0,4*k,end,'#151d3d',4.9);
+    line2(4*k,0,4*k,end,'#a3b6de',3.3);
+    line2(4*k,-.2,4*k,1.1,'#f2f9ff',2.7)
+   }
+   line2(-2,-2.3,2,-2.3,color,1.45);
+   ctx.restore()
+  }
+  fingers(hx,1);
+  if(p>.51)fingers((handData[-d]?.[0]??(-d*.18))*s,easeIn((p-.51)/.11));
+
   if(p>.26&&p<.55)flecks(hx,lip,4,(p-.26)/.29);
   if(p>.18&&p<.47){const b=(p-.18)/.29;line2(-13,-s*.42-b*7,-16,-s*.483-b*7,gold,2.6);dot(-12,-s*.391-b*7,1.7,gold)}
-  if(p>.61){const h=handData[-d];if(h)line2(h[0]*s-8,lip,h[0]*s+8,lip,color,2.8)}
+
   return
  }
  const spec=anim.spec,kind=spec.motion;
@@ -1182,7 +1323,7 @@ function openChat(from=icon){
  if(!panel.hidden){closeChat();return}
  if(tour)endTour();
  silenceKello();manual=null;hideLine();
- clearProps();unpin();savedStage={anim,move,route,anchor,next,at:sec()};move=null;route=[];anchor=null;reaction=null;
+ unride();clearProps();unpin();savedStage={anim,move,route,anchor,next,at:sec()};move=null;route=[];anchor=null;reaction=null;
  focusFrom=from;showMenu(false);panel.hidden=false;walker.hidden=true;
  get('avatar').append(canvas);fitPanel();
  for(const b of [icon,walker])b.setAttribute('aria-expanded','true');
@@ -1333,8 +1474,297 @@ routes.full=[
 ];
 const lights=get('focus'),meter=get('meter'),tourTitle=get('tour-title'),tourMeta=get('tour-meta');
 const back=get('prev'),forward=get('next'),hold=get('hold'),silence=get('silence'),finish=get('stop');
+// One clock for camera, recorded speech, live navigation and gestures.
+const film={"duration":328.1343,"shots":[{"id":"home","group":"Practicum II","title":"Welcome to Skeldon High School","key":"hello","frame":".hero-copy h1","second":"","cut":0,"zoom":1.14,"poses":["Wave","Wave"],"at":0.05,"voice":1.23,"end":2.8},{"id":"home","group":"Practicum II","title":"Kelvin Sooknanan  ·  Grade 7A","key":"school","frame":".exhibition-portrait","second":"","cut":0,"zoom":1.17,"poses":["Point","Talk","Nod"],"at":2.98,"voice":3.21,"end":8.1256},{"id":"library","group":"Practicum II","title":"One choice at a time","key":"aim","frame":".feature","second":"","cut":0,"zoom":1.14,"poses":["Scan","Point"],"at":8.3056,"voice":8.6321,"end":12.052},{"id":"purpose","group":"Chapter 1","title":"Why online choices matter","key":"why","frame":"#purpose","second":"","cut":0,"zoom":1.14,"poses":["Think","Point","Talk","Nod"],"at":12.232,"voice":13.412,"end":21.2705},{"id":"objectives","group":"Chapter 1","title":"Four things students should be able to do","key":"objectives","frame":"li:first-child","second":"li:nth-child(3)","cut":7.4,"zoom":1.14,"poses":["Point","Talk","Nod","Scan","Point","Talk","Nod"],"at":21.4505,"voice":21.975,"end":37.442},{"id":"limitations","group":"Chapter 1","title":"What the study could tell Kelvin","key":"limits","frame":"","second":"","cut":0,"zoom":1.14,"poses":["Listen","Think","Talk","Shrug"],"at":37.622,"voice":38.048,"end":48.035},{"id":"target-group","group":"Chapter 2","title":"Meet the 22 students in Grade 7A","key":"class","frame":"","second":"","cut":0,"zoom":1.14,"poses":["Wave","Point","Talk"],"at":48.215,"voice":49.3922,"end":55.8447},{"id":"target-group","group":"Chapter 2","title":"A way into the lesson for every learner","key":"support","frame":"p","second":"","cut":0,"zoom":1.08,"poses":["Listen","Talk","Nod"],"at":56.0247,"voice":56.1392,"end":63.7892},{"id":"teaching-approaches","group":"Chapter 2","title":"From a team answer to an individual reason","key":"group","frame":"li:nth-child(2)","second":"","cut":0,"zoom":1.14,"poses":["Talk","Point","Nod"],"at":63.9692,"voice":64.3594,"end":71.0272},{"id":"plan-of-approach","group":"Chapter 3","title":"Inside a 70-minute lesson","key":"plan","frame":"","second":"","cut":0,"zoom":1.14,"poses":["Point","Talk","Scan","Nod"],"at":71.2072,"voice":72.3872,"end":80.4958},{"id":"construction","group":"Chapter 3","title":"Explore the materials","key":"construction","frame":".lesson-jump","second":".resource-lesson:not([hidden]) .resource-jump","cut":2.9,"zoom":1.14,"poses":["Point","Talk","Point"],"at":80.6757,"voice":81.1974,"end":87.3654},{"id":"games-1","group":"Chapter 3  /  Lesson 1","title":"The choices inside CyberTown","key":"plan-1","frame":"@roll-web","second":"@cybertown","cut":3.26,"zoom":1.22,"poses":["Point","Talk","Point"],"at":87.5454,"voice":88.7046,"end":95.4183},{"id":"handouts-1","group":"Chapter 3  /  Lesson 1","title":"Twelve situations on one board","key":"board","frame":"%15","second":"","cut":0,"zoom":1.28,"poses":["Scan","Point","Talk","Nod"],"at":95.5982,"voice":96.101,"end":104.431},{"id":"handouts-1","group":"Chapter 3  /  Lesson 1","title":"A roll of the dice","key":"roll","frame":"%16","second":"%15","cut":2.45,"zoom":1.2,"poses":["Conduct","Talk","Point"],"at":104.611,"voice":104.788,"end":111.5763},{"id":"handouts-1","group":"Chapter 3  /  Lesson 1","title":"Would you share a password?","key":"safe","frame":"%14","second":"","cut":0,"zoom":1.29,"poses":["Think","Talk","Nod"],"at":111.7563,"voice":111.866,"end":118.156},{"id":"games-2","group":"Chapter 3  /  Lesson 2","title":"Which message would you trust?","key":"scam","frame":"@colour-wheel","second":"@scam-web","cut":3.47,"zoom":1.27,"poses":["Conduct","Point","Think","Talk","Nod"],"at":118.336,"voice":119.1947,"end":129.421},{"id":"handouts-2","group":"Chapter 3  /  Lesson 2","title":"Sixteen messages, four categories","key":"tickets","frame":"%18","second":"%20","cut":3.3,"zoom":1.24,"poses":["Point","Talk","Scan","Nod"],"at":129.601,"voice":130.2358,"end":138.068},{"id":"games-2","group":"Chapter 3  /  Lesson 2","title":"Put the warning signs to the test","key":"plan-2","frame":"@hallway-dash","second":"","cut":0,"zoom":1.23,"poses":["Scan","Point","Cheer"],"at":138.248,"voice":138.8876,"end":144.7814},{"id":"games-3","group":"Chapter 3  /  Lesson 3","title":"Who made the work?","key":"plan-3","frame":"@mystery-web","second":"@credit-detective","cut":3.05,"zoom":1.2,"poses":["Point","Talk","Point"],"at":144.9614,"voice":146.1252,"end":152.6389},{"id":"handouts-3","group":"Chapter 3  /  Lesson 3","title":"Nine illustrated clues","key":"box","frame":"%21","second":"","cut":0,"zoom":1.25,"poses":["Scan","Point"],"at":152.8189,"voice":153.3955,"end":155.8249},{"id":"games-3","group":"Chapter 3  /  Lesson 3","title":"Twenty seconds to decide","key":"draw","frame":"@mystery-web","second":"","cut":0,"zoom":1.2,"poses":["Point","Think","Talk"],"at":156.0049,"voice":156.5895,"end":162.0209},{"id":"games-3","group":"Chapter 3  /  Lesson 3","title":"A verdict needs evidence","key":"detective","frame":"@credit-detective","second":"","cut":0,"zoom":1.28,"poses":["Scan","Think","Point"],"at":162.2009,"voice":162.2189,"end":168.3989},{"id":"slides-4","group":"Chapter 3  /  Lesson 4","title":"Four rights and the actions that protect them","key":"rights","frame":"%5","second":"%6","cut":8.24,"zoom":1.18,"poses":["Point","Talk","Nod","Listen","Think","Talk","Salute"],"at":168.5789,"voice":169.7233,"end":185.4834},{"id":"handouts-4","group":"Chapter 3  /  Lesson 4","title":"Twelve statements to put to the test","key":"cards","frame":"%22","second":"","cut":0,"zoom":1.26,"poses":["Point","Talk"],"at":185.6634,"voice":186.3011,"end":190.6392},{"id":"games-4","group":"Chapter 3  /  Lesson 4","title":"Safe replies at the door","key":"stake","frame":"@true-false-web","second":"@knock-knock-game","cut":5.4,"zoom":1.26,"poses":["Think","Point","Talk","Listen","Nod"],"at":190.8192,"voice":191.2521,"end":201.1421},{"id":"classquest","group":"Chapter 3","title":"Whose turn is it?","key":"classquest","frame":"@classquest-game","second":"","cut":0,"zoom":1.22,"poses":["Point","Talk","Cheer"],"at":201.3221,"voice":202.485,"end":207.195},{"id":"construction-timeline","group":"Chapter 3","title":"How long the materials took to make","key":"time","frame":"h2","second":".table-scroll","cut":2.4,"zoom":1.14,"poses":["Scan","Point","Talk"],"at":207.375,"voice":207.894,"end":214.994},{"id":"lesson-reflections","group":"Chapter 4","title":"When everyone answered at once","key":"together","frame":".lesson-card.l1","second":"","cut":0,"zoom":1.14,"poses":["Listen","Think","Talk"],"at":215.174,"voice":216.2718,"end":221.3483},{"id":"supervisor-feedback","group":"Chapter 4","title":"Mr. Algu’s feedback in practice","key":"change","frame":"","second":"","cut":0,"zoom":1.14,"poses":["Nod","Talk","Point"],"at":221.5283,"voice":222.0683,"end":228.9804},{"id":"lesson-reflections","group":"Chapter 4","title":"A warning sign in Hallway Dash","key":"hall","frame":".lesson-card.l2","second":"","cut":0,"zoom":1.14,"poses":["Point","Think","Talk","Nod"],"at":229.1604,"voice":229.7004,"end":237.467},{"id":"lesson-reflections","group":"Chapter 4","title":"Why did the team make that choice?","key":"reason","frame":".lesson-card.l3","second":"","cut":0,"zoom":1.14,"poses":["Think","Point"],"at":237.647,"voice":237.7912,"end":242.5003},{"id":"lesson-reflections","group":"Chapter 4","title":"Hearing the visitor’s request","key":"voices","frame":".lesson-card.l4","second":"","cut":0,"zoom":1.14,"poses":["Talk","Listen","Point","Nod"],"at":242.6803,"voice":242.8314,"end":253.2495},{"id":"lesson-evaluations","group":"Chapter 5","title":"What Grade 7A could explain","key":"results","frame":"","second":"","cut":0,"zoom":1.14,"poses":["Point","Talk","Nod","Cheer"],"at":253.4295,"voice":254.5878,"end":263.7392},{"id":"oral-followup","group":"Chapter 5","title":"What stayed with the class","key":"follow","frame":"","second":"","cut":0,"zoom":1.14,"poses":["Listen","Talk","Think","Nod"],"at":263.9192,"voice":264.3388,"end":274.9211},{"id":"recommendations","group":"Chapter 5","title":"What Kelvin recommends for the next class","key":"recommendations","frame":"li:first-child","second":"li:nth-child(3)","cut":10.48,"zoom":1.1,"poses":["Talk","Point","Think","Nod","Talk","Point","Listen","Nod"],"at":275.1011,"voice":275.6294,"end":293.9754},{"id":"references","group":"References","title":"The syllabus behind the four lessons","key":"course","frame":".references li:nth-child(2)","second":"","cut":0,"zoom":1.12,"poses":["Scan","Point","Nod"],"at":294.1554,"voice":295.3354,"end":301.7814},{"id":"miscellaneous","group":"Miscellaneous","title":"From the classroom to the exhibition","key":"make","frame":".kit-gallery-lead .kit-photo","second":".kit-gallery-details .kit-photo:last-child","cut":2.9,"zoom":1.16,"poses":["Wave","Talk","Point"],"at":301.9614,"voice":303.0684,"end":309.4284},{"id":"miscellaneous","group":"Miscellaneous","title":"Inside the study kit","key":"equipment","frame":".kit-gallery-demonstrations .kit-photo:last-child","second":".kit-gallery-details .kit-photo:first-child","cut":4.65,"zoom":1.21,"poses":["Point","Talk","Scan","Nod"],"at":309.6084,"voice":309.7197,"end":319.7856},{"id":"miscellaneous","group":"Miscellaneous","title":"A place for every learner","key":"access","frame":".kit-gallery-lead .kit-photo:last-child","second":"","cut":0,"zoom":1.16,"poses":["Nod","Talk","Bow","Wave"],"at":319.9656,"voice":320.0281,"end":326.0143}]},watch=get('watch');
+const clockText=v=>Math.floor(v/60)+':'+String(Math.floor(v%60)).padStart(2,'0');
+const moviePath=film.shots.map(s=>[s.id,s.group,s.title,s.key]);
+watch.onclick=()=>startTour('full');
+function findFrame(s,selector){
+ const base=el(s.id);
+ if(!selector)return base;
+ if(selector[0]==='@')selector='[data-play="'+selector.slice(1)+'"]';
+ if(selector[0]==='%')selector='[data-doc="'+selector.slice(1)+'"]';
+ return base.matches(selector)?base:base.querySelector(selector)||base
+}
+function beginFilm(){
+ const job=tour;
+ journey.setAttribute('aria-live','off');tourTitle.setAttribute('aria-live','polite');
+ Object.assign(job,{film:true,step:-1,elapsed:0,lastAdvance:sec(),frame:null,sceneStart:sec(),audioFailed:false});
+ clearTimeout(timer);watch.setAttribute('aria-pressed','true');
+ document.body.classList.add('kb-cinema');
+ narrator.src='assets/kellobot/exhibition-tour.mp3';
+ narrator.muted=globalMute();narrator.volume=clamp(pref.volume/100*Number(el('site-level').value)/80);
+ narrator.onerror=()=>{
+  if(tour!==job||job.audioFailed)return;
+  job.audioFailed=true;job.base=sec()-job.elapsed;
+  narrator.pause();muteState();syncButtons()
+ };
+ narrator.onended=()=>{if(tour===job&&!job.audioFailed)endTour(true)};
+ // Start inside the play gesture, even on devices with autoplay restrictions.
+ playMovie(job);
+ openShot(0);hold.focus({preventScroll:true})
+}
+function playMovie(job){
+ if(job.audioFailed)return;
+ narrator.play().then(()=>{if(tour===job)muteState()}).catch(e=>{
+  if(job===tour&&!job.paused&&e.name!=='AbortError')narrator.onerror?.()
+ })
+}
+function seekMovie(i){
+ if(i>=film.shots.length)return endTour(true);
+ const job=tour;job.elapsed=film.shots[i].at;
+ job.base=sec()-job.elapsed;job.lastAdvance=sec();job.seekBegan=0;
+ if(!job.audioFailed){
+  try{narrator.currentTime=job.elapsed}catch{narrator.onerror?.()}
+ }
+ if(job.paused)pauseTour(false);
+ openShot(i)
+}
+function pauseMovie(on){
+ const job=tour;
+ if(on){
+  job.stopped=sec();narrator.pause();phrase.classList.remove('kb-voiced');
+  job.frozen=[...main.getAnimations({subtree:true}),...document.querySelectorAll('.departing,.edge')].flatMap(a=>a.getAnimations?a.getAnimations({subtree:true}):[a]).filter(a=>a.playState==='running'&&a.effect?.getTiming().iterations===1);
+  for(const a of job.frozen)a.pause()
+ }else{
+  const gap=sec()-job.stopped;
+  for(const a of job.frozen||[])if(a.playState==='paused')a.play();
+  job.frozen=[];job.sceneStart+=gap;
+  job.lastAdvance=sec();job.base=sec()-job.elapsed;
+  if(move)move.start+=gap;
+  if(job.guideStart)job.guideStart+=gap;
+  playMovie(job)
+ }
+ muteState();syncButtons()
+}
+function shutdownFilm(){
+ for(const a of tour.frozen||[])if(a.playState==='paused')a.play();
+ journey.setAttribute('aria-live','polite');tourTitle.removeAttribute('aria-live');
+ watch.removeAttribute('aria-pressed');document.body.classList.remove('kb-cinema');
+ main.style.removeProperty('transform');hideBeam()
+}
+function movieMeta(){
+ const stamp=Math.floor(tour.elapsed);
+ if(stamp===tour.stamp)return;
+ tour.stamp=stamp;tourMeta.textContent=tour.shot.group+'   ·   '+clockText(stamp)+' / '+clockText(film.duration)
+}
+function openShot(i){
+ const s=film.shots[i],prev=tour.shot,old=activePage;
+ const changed=prev?.id!==s.id;
+ Object.assign(tour,{step:i,shot:s,scene:moviePath[i],keys:[s.key],phase:'speaking',part:0,stamp:-1,sceneStart:sec(),cut:false});
+ hideLine();hideBeam();lights.hidden=true;
+ tourTitle.textContent=s.title;movieMeta();syncButtons();
+ main.style.transform='';
+ if(changed){
+  tourMoving=true;
+  try{
+   navigationRequest=s.id;
+   if(location.hash!=='#'+s.id){
+    if(tour.hasEntry)history.replaceState(history.state,'','#'+s.id);
+    else{history.pushState(null,'','#'+s.id);tour.hasEntry=true}
+   }
+   showPage()
+  }finally{tourMoving=false}
+  if(old!==activePage||i===0)window.scrollTo({top:0,behavior:'instant'});
+  readColour()
+ }
+ if(i===0&&old===activePage)siteSound.cue('intro',1,.84);
+ if(!reducedMotion.matches)journey.animate([{opacity:.28,transform:'translateY(5px)'},{opacity:1,transform:'none'}],{duration:370,easing:'ease-out'});
+ tour.deckTop=tourBox.getBoundingClientRect().top+3;
+ cameraShot(false);tour.shelf=false
+}
+// Layout coordinates ignore the temporary native chapter and tab slide transforms.
+function boxOf(node){
+ let x=0,y=0;
+ for(let n=node;n;n=n.offsetParent){x+=n.offsetLeft;y+=n.offsetTop}
+ return {x,y,w:node.offsetWidth,h:node.offsetHeight}
+}
+function listShot(s){return s.key==='objectives'||s.key==='recommendations'}
+function cameraShot(secondary,resize=false){
+ const job=tour,s=job.shot;
+ const list=listShot(s),m=list?(Number(secondary)||0):0;
+ let target=findFrame(s,list?'li:nth-child('+(m+1)+')':secondary?s.second:s.frame);
+ if(!target.offsetWidth||!target.offsetHeight){
+  target=(s.id==='home'?activePage.querySelector('.byline'):s.id==='library'?el('games-heading'):null)||el(s.id);
+  if(!target.offsetHeight)target=activePage.querySelector('h1')
+ }
+ const b=boxOf(target),room=Math.max(90,floor()-roofY-Math.max(105,size*.89)-24);
+ const start=resize?job.elapsed:secondary?s.voice+(list?data[s.key][m+1][0]:s.cut):s.at;
+ const exit=film.shots[job.step+1]?.at||film.duration;
+ const end=list?(m===3?exit:s.voice+data[s.key][m+2][0]):secondary||!s.second?exit:s.voice+s.cut;
+ const length=Math.max(.1,end-start);
+ const center=b.x+b.w*.5;
+ const close=Math.max(1,Math.min(list?1.055:s.zoom,(viewportW-28)/Math.max(1,b.w),(room*1.015)/Math.max(1,b.h)));
+ const sy=main.offsetTop,slot=roofY+room*.5+8;
+ const limit=Math.max(0,document.documentElement.scrollHeight-innerHeight);
+ const toY=clamp(b.y+Math.min(b.h,room)*.5-slot,0,limit);
+ const travel=Math.abs(toY-scrollY);
+ const sweep=list&&secondary ? .51:clamp(.79+travel/1800,.83,Math.min(1.92,length*.46));
+ job.cam={target,b,room,center,sy,slot,close,start,length,sweep,from:scrollY,toY};
+ job.cut=secondary;job.frame=null;
+ if(!list&&(secondary||!job.step&&travel>100||job.step&&film.shots[job.step-1].id===s.id)){
+  if(travel>60||secondary)siteSound.cue(travel>60?'scroll':'cards',toY<scrollY?-1:1,.46)
+ }
+ guideTo(b,secondary);
+}
+const glide=n=>{let t=clamp(n);return t*t*t*(10+t*(-15+6*t))};
+function cameraTick(){
+ const job=tour,c=job.cam,u=Math.max(0,job.elapsed-c.start);
+ const remain=c.length-u,enter=glide(u/c.sweep);
+ const strength=reducedMotion.matches?0:glide((u-.16)/Math.min(1.88,c.length*.47))*glide(remain/Math.min(1.45,c.length*.4));
+ const z=1+(c.close-1)*strength;
+ const top=reducedMotion.matches?c.toY:c.from+(c.toY-c.from)*enter;
+ if(job.lastScroll!==top||Math.abs(scrollY-top)>1){window.scrollTo({top,behavior:'instant'});job.lastScroll=top}
+ const tx=clamp((viewportW*.5-c.center*c.close)*strength,viewportW*(1-z),0);
+ const ty=Math.max((1-z)*(top+c.slot-c.sy),Math.min(0,roofY+12+top-c.sy-(c.b.y-c.sy)*z));
+ const transform=strength&&z>1.0001?'translate3d('+tx.toFixed(2)+'px,'+ty.toFixed(2)+'px,0) scale('+z.toFixed(5)+')':'';
+ if(job.transform!==transform){main.style.transform=transform;job.transform=transform}
+ // Compute the outline from the same projection as the lens. No per-frame layout read.
+ const r=c.b,l=Math.max(8,r.x*z+tx-10),t=Math.max(roofY+3,(r.y-c.sy)*z+c.sy+ty-top-9);
+ const width=Math.min(viewportW-8,(r.x+r.w)*z+tx+10)-l;
+ const height=Math.min(floor()-6,(r.y+r.h-c.sy)*z+c.sy+ty-top+9)-t;
+ const visible=u>.39&&width>24&&height>21;
+ if(lights.hidden===visible)lights.hidden=!visible;
+ if(visible){
+  const alpha=Math.min(glide((u-.39)/.46),glide(remain/.48));
+  lights.style.opacity=alpha;
+  lights.style.transform='translate3d('+l+'px,'+t+'px,0)';
+  lights.style.width=width+'px';lights.style.height=height+'px';
+  job.frame={l,t,width,height,alpha}
+ }
+}
+function movieTick(t){
+ const job=tour;
+ if(job.mutedLast!==globalMute()||window.kelloSpeaking===false&&!job.audioFailed&&!job.mute&&!globalMute()&&pref.volume&&!narrator.paused){job.mutedLast=globalMute();muteState();syncButtons()}
+ if(job.paused)return;
+ if(job.audioFailed)job.elapsed=t-job.base;
+ else{
+  const pos=narrator.currentTime;
+  if(pos!==job.elapsed){job.elapsed=pos;job.lastAdvance=t}
+  if(narrator.seeking){
+   if(!job.seekBegan)job.seekBegan=t;
+   if(t-job.seekBegan>12)narrator.onerror?.()
+  }else{
+   job.seekBegan=0;
+   if(t-job.lastAdvance>6.5)narrator.onerror?.()
+  }
+  if(narrator.ended)return endTour(true)
+ }
+ const e=job.elapsed;
+ if(e>=film.duration-.015)return endTour(true);
+ let i=job.step;
+ while(film.shots[i+1]?.at<=e)i++;
+ if(i!==job.step)openShot(i);
+ const s=job.shot,local=e-s.voice;
+ if(listShot(s)){
+  let idx=0;while(idx<3&&local>=data[s.key][idx+2][0])idx++;
+  if(idx!==Number(job.cut))cameraShot(idx)
+ }else if(s.second&&local>=s.cut&&!job.cut)cameraShot(true);
+ if(!readingMode&&s.id==='library'&&!job.shelf&&local>.7){
+  job.shelf=true;
+  const idx=lineup.findIndex(g=>g.id==='cybertown');
+  slide(idx===position?position+1:idx,1,true)
+ }
+ if(e>=s.voice-.055&&e<=s.end+.06)line(currentCue(data[s.key],local),!narrator.muted&&!job.audioFailed);
+ else if(!phrase.hidden)hideLine();
+ if(e>s.end&&job.phase!=='gap'){
+  job.phase='gap';
+  if(job.step===film.shots.length-1){
+   tourTitle.textContent='Kelvin Sooknanan  ·  Practicum II';
+   if(!reducedMotion.matches)journey.animate([{opacity:.2,transform:'translateY(5px)'},{opacity:1,transform:'none'}],{duration:540,easing:'ease-out'})
+  }
+ }
+ meter.style.transform='scaleX('+clamp(e/film.duration)+')';movieMeta();cameraTick()
+}
+
+// Guide the visitor's eye from a projected fingertip to the current detail.
+function present(target,guide){
+ if(!target||!guide||guide.film)return;
+ const r=target.getBoundingClientRect(),mid=r.left+r.width*.5;
+ guide.onRight=mid<viewportW*.47?true:mid>viewportW*.53?false:!guide.onRight;
+ guide.subject=target;
+ if(tour)tour.deckTop=tourBox.getBoundingClientRect().top+3;
+ gather()
+}
+function locateSubject(){
+ const j=tour||manual;if(!j||j.film||!j.subject)return;
+ const r=j.subject.getBoundingClientRect(),t=Math.max(roofY+5,r.top),b=Math.min(floor()-.68*size,r.bottom);
+ j.frame=r.width>16&&b>t+14?{l:r.left,t,width:r.width,height:b-t,alpha:.9}:null
+}
+const beam=document.createElementNS('http://www.w3.org/2000/svg','svg');
+beam.id='kb-beam';beam.setAttribute('aria-hidden','true');
+beam.innerHTML='<path fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2 5" stroke-linecap="round"/><circle r="7" stroke="currentColor" stroke-width="1.3" fill="none"/><circle r="2.5" fill="currentColor"/>';
+document.body.append(beam);
+function hideBeam(){if(beam.style.display!=='none')beam.style.display='none'}
+hideBeam();
+function paintBeam(o,cx,cy){
+ const r=(tour||manual)?.frame,d=o.dir,h=handData[d];
+ if(!r||o.action!=='Point'||!h||o.strength<.32||!panel.hidden||tour&&lights.hidden)return hideBeam();
+ const x1=cx+size*(h[0]+.019*d),y1=cy+size*(h[1]-.018);
+ const x2=clamp(r.l+r.width*(d===1 ? .21:.79),14,viewportW-14);
+ const y2=clamp(r.t+r.height*.7,roofY+10,r.t+r.height-5);
+ if(y2>y1-12)return hideBeam();
+ const bend=Math.min(62,Math.abs(x2-x1)*.25);
+ beam.style.display='block';beam.style.opacity=r.alpha*easeIn((o.strength-.32)/.68)*.86;
+ const parts=beam.children;
+ parts[0].setAttribute('d','M'+x1+' '+y1+' Q'+(x1+d*bend)+' '+(y2+8)+' '+x2+' '+y2);
+ for(let i=1;i<=2;i++){parts[i].setAttribute('cx',x2);parts[i].setAttribute('cy',y2)}
+}
+function guideTo(b,secondary=false){
+ const j=tour,box=tourBox.getBoundingClientRect();
+ const center=b.x+b.w*.5;
+ const onRight=center<viewportW*.41?true:center>viewportW*.59?false:(j.step%4<2);
+ const wing=clamp(size*.51,46,box.width*.19);
+ const inset=mobile()?0:Math.min(box.width*.17,size*(.55+.39*(j.step%3)));
+ const side=onRight?box.right-wing:box.left+wing;
+ let tx=clamp(side+(onRight?-1:1)*inset,left(),right());
+ let ty=floor();
+ const place=j.cam,margin=onRight?viewportW-b.x-b.w:b.x;
+ if(!mobile()&&margin>size*1.66&&b.h>100&&j.step>0&&j.step!==moviePath.length-1){
+  // Jump off the control bar onto a lit plinth beside the current display.
+  const dest=onRight?b.x+b.w+margin*.59:b.x*.41;
+  const pad=onRight?viewportW-dest:dest;
+  if(pad>size*.38){
+   tx=clamp(dest,left(),right());
+   ty=clamp(b.y-place.toY+b.h+size*.32,floor()-size*1.45,floor()-size*.68)
+  }
+ }
+ j.onRight=onRight;j.guideStart=sec();
+ if(still()){move=anchor=null;route=[];x=tx;y=ty;return}
+ if(!move&&!anchor&&Math.abs(tx-x)<12&&Math.abs(y-ty)<3)return;
+ const along=!move&&!anchor&&Math.abs(ty-y)<3&&Math.abs(ty-floor())<2;
+ const kind=along&&!secondary&&Math.abs(x-tx)>size*.66?(Math.abs(x-tx)>size*1.47?'Run':'Walk'):'Leap';
+ const dest=task(kind,tx,ty,null,'guide');
+ journeyTo([dest]);
+ if(move){
+  move.duration=Math.min(move.duration,Math.min(1.65,j.cam.length*.44));
+  if(along&&kind==='Leap'&&Math.abs(tx-x)<size)move.duration=Math.min(.83,move.duration)
+ }
+}
+function guideGesture(t){
+ const j=tour,shot=j?.shot,ct=j?.film?j.elapsed-shot.voice:(manual?kelReader.currentTime:narrator.currentTime);
+ const key=shot?.key||speaking?.key||manual?.track?.dataset.narration;
+ const scene=shot||film.shots.find(s=>s.key===key);
+ const actions=scene?.poses||['Point','Talk','Think','Nod'];
+ const length=shot?shot.end-shot.voice:(data[key]?.[0]||manual?.cues[0]||8);
+ const duration=clamp(length/actions.length,1.12,2.9);
+ const index=Math.floor(Math.max(0,ct)/duration);
+ const phase=clamp((ct-index*duration)/duration);
+ let action=actions[index%actions.length],weight=easeIn(Math.min(phase,1-phase)*duration/.23);
+ if(j?.film&&j.frame&&j.cam&&j.cut&&!listShot(shot)&&ct-shot.cut<2.38&&ct-shot.cut>1.28){
+  action='Point';weight=easeIn(Math.min(ct-shot.cut-1.28,2.38+shot.cut-ct)/.18)
+ }
+ if(ct<0||j?.phase==='gap'){
+  action=j?.step===0?'Wave':j?.step===moviePath.length-1?'Wave':'Listen';weight=.88
+ }
+ const r=(j||manual)?.frame,dir=r?(r.l+r.width/2>x?1:-1):facing();
+ const angle=r?Math.atan2(y-.45*size-r.t-.65*r.height,Math.max(35,Math.abs(r.l+.5*r.width-x))):.42;
+ return {action,phase,dir,variant:0,strength:weight,pointHeight:clamp(angle,.08,1.05),
+  turn:dir*(action==='Point' ? .21:.115)*weight,attention:0,lookX:0,lookY:0}
+}
+
 function tourMenu(){
- const length=key=>{const sum=routes[key].reduce((tot,s)=>tot+1.6+s.slice(3).reduce((a,q)=>a+data[q][0]+.26,0),0);return Math.round(sum/5)*5};
+ const length=key=>{if(key==='full')return Math.floor(film.duration);const sum=routes[key].reduce((tot,s)=>tot+1.6+s.slice(3).reduce((a,q)=>a+data[q][0]+.26,0),0);return Math.round(sum/5)*5};
  answer('Where would you like to start? I’ll show you each stop automatically. You can pause to read or end the tour on any page.',[
   ...[['quick','Five chapters'],['workshop','Games & lessons'],['full','Full portfolio']].map(([k,v])=>{
    const d=length(k),time=d<60?d+' sec':Math.floor(d/60)+' min'+(d%60?' '+d%60+' sec':'');
@@ -1367,18 +1797,20 @@ function syncButtons(){
  back.disabled=tour.step===0;
  forward.title=tour.step===tour.path.length-1?'Finish tour':'Next stop';forward.setAttribute('aria-label',forward.title)
 }
-function startTour(key='quick'){
+function startTour(key='full'){
+ unride();planned=[];pursuit=false;mission=null;clearProps();
  if(tour)endTour();
- closeChat(false);silenceKello();hush();pauseVideos(main);stopExternal();
- const path=Array.isArray(key)?key:routes[key]||routes.quick;
+ closeChat(false);silenceKello();manual=null;hush();pauseVideos(main);stopExternal();
+ const path=key==='full'?moviePath:Array.isArray(key)?key:routes[key]||routes.quick;
  if(!path.length)return;
  tour={path,onRight:x>=viewportW*.5,step:0,part:0,paused:false,mute:false,phase:'enter',progress:0};
  meter.parentElement.replaceChildren(meter);
- for(let i=1;i<path.length;i++){const marker=document.createElement('i');marker.style.left=100*i/path.length+'%';meter.after(marker)}
+ for(let i=1;i<path.length;i++){const marker=document.createElement('i');marker.style.left=100*(key==='full'?film.shots[i].at/film.duration:i/path.length)+'%';meter.after(marker)}
  tourBox.hidden=false;document.body.classList.add('kb-guided');walker.hidden=false;measure();
  // The first clip starts within the visitor's click, so the subsequent
  // scenes use the same audio element on phones with autoplay restrictions.
- enterScene(0);gather();hold.focus({preventScroll:true})
+ if(key==='full')return beginFilm();
+ enterScene(0);hold.focus({preventScroll:true})
 }
 function tourProgress(part){
  if(!tour)return;
@@ -1425,6 +1857,7 @@ function positionLight(){
  }
 }
 function enterScene(index){
+ if(tour?.film)return seekMovie(index);
  if(!tour)return;
  if(index>=tour.path.length)return endTour(true);
  hush();hideLine();lights.hidden=true;
@@ -1451,7 +1884,8 @@ function enterScene(index){
 function startLine(){
  if(!tour)return;
  const key=tour.keys[tour.part];
- if(tour.part){alignScene();positionLight()}
+ if(tour.part){alignScene();positionLight();siteSound.cue('scroll',1,.52)}
+ present(focusTarget(tour.scene[0]),tour);
  tour.audioFailed=false;syncButtons();tour.phase='speaking';line(data[key][1][1],!tour.mute);
  playClip(key,'tour',()=>{
   if(!tour)return;
@@ -1461,6 +1895,7 @@ function startLine(){
  })
 }
 function updateTour(t){
+ if(tour?.film)return movieTick(t);
  if(!tour)return;
  const p=tour.pan;
  if(tour.mutedLast!==globalMute()){tour.mutedLast=globalMute();syncButtons()}
@@ -1479,6 +1914,7 @@ function updateTour(t){
 function pauseTour(on){
  if(!tour||on===tour.paused)return;
  tour.paused=on;
+ if(tour.film)return pauseMovie(on);
  if(on){tour.stopped=sec();narrator.pause();phrase.classList.remove('kb-voiced');muteState()}
  else{
   const gap=sec()-tour.stopped;
@@ -1493,9 +1929,12 @@ function pauseTour(on){
 }
 function endTour(done=false){
  if(!tour)return;
- tour=null;hush();hideLine();tourBox.hidden=true;lights.hidden=true;
- document.body.classList.remove('kb-guided');measure();
- if(tourBox.contains(document.activeElement)||document.activeElement===document.body)icon.focus({preventScroll:true});
+ const wasFilm=tour.film;
+ if(wasFilm)shutdownFilm();
+ tour=null;hush();hideLine();tourBox.hidden=true;lights.hidden=true;lights.style.opacity='';
+ readAt=sec()+13;restAfter=sec()+1.5;ground=null;
+ document.body.classList.remove('kb-guided');cycle();measure();
+ if(tourBox.contains(document.activeElement)||document.activeElement===document.body)(wasFilm?watch:icon).focus({preventScroll:true});
  if(!still()&&pref.mode!=='hide')journeyTo([task('Leap',clamp(x+facing()*size*.91,left(),right()),floor(),null,done?'end':'recover')]);
  else{y=floor();next=sec()+1}
 }
@@ -1516,18 +1955,26 @@ document.addEventListener('keydown',e=>{
  if(e.key==='ArrowLeft'){e.preventDefault();back.click()}
  if(e.key===' '&&!e.target.closest('button')){e.preventDefault();hold.click()}
 });
-function interruptPan(){if(tour?.pan)tour.pan=null}
+function interruptPan(e){
+ if(tour?.film&&!tour.paused&&!e.target.closest?.('#kb-tour,#kb-watch'))pauseTour(true);
+ else if(tour?.pan)tour.pan=null
+}
 window.addEventListener('wheel',interruptPan,{passive:true});
-window.addEventListener('touchstart',interruptPan,{passive:true});
+window.addEventListener('touchmove',interruptPan,{passive:true});
 function placeLine(cx,cy){
  const offset=size*.238;
- const rightSide=tour?!tour.onRight:manual?!manual.onRight:cx<viewportW*.5;
+ const rightSide=tour?.film?cx<viewportW*.5:tour?!tour.onRight:manual?!manual.onRight:cx<viewportW*.5;
  const limit=rightSide?viewportW-cx-offset-14:cx-offset-14;
  const width=Math.min(390,Math.max(Math.min(172,viewportW*.49),limit));
  if(width!==bubbleWidth){phrase.style.width=width+'px';bubbleWidth=width}
- const h=phrase.offsetHeight;
+ if(placeLine.text!==lastLine||placeLine.width!==width||placeLine.vw!==viewportW){
+  placeLine.text=lastLine;placeLine.width=width;placeLine.vw=viewportW;placeLine.height=phrase.offsetHeight
+ }
+ const h=placeLine.height;
  const tx=clamp(rightSide?cx+offset:cx-offset-width,9,viewportW-width-9);
- const ty=clamp(cy-.195*size-h*.48,roofY+4,Math.max(roofY+4,floor()-h-5));
+ const elevated=tour?.film&&(y<floor()-.3*size||move);
+ const ty=elevated?Math.max(roofY+4,floor()-h-8):clamp(cy-.195*size-h*.48,roofY+4,Math.max(roofY+4,floor()-h-5));
+ phrase.classList.toggle('kb-detached',!!elevated);
  phrase.classList.toggle('kb-right',!rightSide);
  phrase.style.setProperty('--tip',clamp(cy-.15*size-ty,18,h-18)+'px');
  phrase.style.transform='translate3d('+tx+'px,'+ty+'px,0)'
@@ -1690,8 +2137,8 @@ function smart(q,raw,chap,num,n,cmd,question){
   if(/game|workshop|activit|lesson/.test(q))return startTour('workshop');
   if(/full|everything|complete|whole/.test(q))return startTour('full');
   if(chap&&chap<=5)return startTour(routes.full.filter(s=>s[1].startsWith('Chapter '+chap)));
-  if(/^(?:tour|tours|guided tour|tour options|what tours.*)$/.test(q))return tourMenu();
-  return startTour('quick')
+  if(/^(?:tours|tour options|what tours.*)$/.test(q))return tourMenu();
+  return startTour(/quick|short|brief/.test(q)?'quick':'full')
  }
  if(/quiz|test me|challenge me|ask me a question/.test(q))return quizMe(num>0&&num<5?num:0);
  if(/^(?:who (?:created|designed|made|built|programmed|developed) you|your creator|who is your creator)/.test(q))return answer('Kelvin Sooknanan created me for his Practicum II portfolio. My blazer and tie are based on his college suit.',[link('home','Meet Kelvin'),ask('What is the study about?')]);
@@ -1871,6 +2318,12 @@ function send(raw){
  if(direct)return go(direct[0]);
  if(num&&q.length<28&&!question)return lessonInfo(num);
  return lookup(raw,num)
+}
+if('IntersectionObserver' in window){
+ const decor=new IntersectionObserver(entries=>{
+  for(const e of entries)e.target.classList.toggle('kb-distant',!e.isIntersecting)
+ },{rootMargin:'240px 0px'});
+ for(const n of all('.hero,.page-head,.kit-gallery-row,.lesson-overview,.home-chapters,.resource-lesson',main))decor.observe(n)
 }
 measure();readColour();
 if(flow())entrance();

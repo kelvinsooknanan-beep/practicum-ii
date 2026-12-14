@@ -354,12 +354,12 @@ const siteSound=(()=>{
      const narrating=(!!kelActive||!!window.kelloSpeaking)&&!reason;
      change(master,prefs.muted?0:prefs.siteLevel/115);
      change(bedBus,musicEnabled()?prefs.musicLevel/40:0);
-     change(fxBus,fxEnabled()?prefs.effectsLevel/80*(narrating ? .30:1):0);
+     change(fxBus,fxEnabled()?prefs.effectsLevel/80*(narrating ? .52:1):0);
      change(toneBus,narrating ? .30 : 1);
      if(unavailable||reason)quietGestures();
-     if(unavailable||!fxEnabled()||reason||narrating){
+     if(unavailable||!fxEnabled()||reason){
        const opening=gameOpen&&activeFx?.id==='launch'&&!unavailable&&fxEnabled();
-       if(!opening)haltFx(narrating?130:52);
+       if(!opening)haltFx(52);
      }
      setMusicScene(gameOpen?'game':narrating?'speech':'normal');
      if(unavailable||!musicEnabled()||reason&&!gameOpen)retireMusic(110);
@@ -616,10 +616,10 @@ const siteSound=(()=>{
    if(!ctx||!fxEnabled()||silent()||!clips[id])return;
    if(!preview&&reducedMotion.matches&&id!=='close')id='tap';
    if(id==='tap'&&(!allowed('click')||performance.now()-lastClick<100))return;
-   if(!preview&&((settings.open&&id!=='tap')||kelActive))return;
+   if(!preview&&settings.open&&id!=='tap')return;
    const key=prefs.effects,requested=performance.now(),stamp=++lastTest;
    const play=buf=>{
-     if(!buf||key!==prefs.effects||stamp!==lastTest||silent()||(!preview&&kelActive)||!fxEnabled()||(!preview&&performance.now()-requested>145))return;
+     if(!buf||key!==prefs.effects||stamp!==lastTest||silent()||!fxEnabled()||(!preview&&performance.now()-requested>(document.body.classList.contains('kb-guided')?420:145)))return;
      const [from,duration]=clips[id];
      haltFx(id==='launch'?340:45);
      const g=gain(fxBus,0),source=ctx.createBufferSource();
@@ -1096,7 +1096,7 @@ function cycle(){
  clearTimeout(timer);
  toggle.setAttribute('aria-label',rotate?'Pause automatic slides':'Start automatic slides');
  toggle.innerHTML=rotate?'<span class="pause-icon" aria-hidden="true"></span>':playIcon;
- if(!settings.open&&!readingMode&&rotate&&!document.hidden&&visible&&!hold&&!player.open&&!photoViewer.open&&activePage===el('home')&&!feature.contains(document.activeElement)){
+ if(!document.body.classList.contains('kb-guided')&&!settings.open&&!readingMode&&rotate&&!document.hidden&&visible&&!hold&&!player.open&&!photoViewer.open&&activePage===el('home')&&!feature.contains(document.activeElement)){
   timer=setTimeout(()=>slide(position+1,1,true),5000);
  }
 }
@@ -1449,7 +1449,7 @@ function showPage(source=null){
  document.title=view===pages[0]?'Practicum II e‑Portfolio | Kelvin Sooknanan':title.textContent+' | Practicum II';
  const toTop=target===view;
  if(!changed&&!lesson&&requested&&id!=='construction'&&Math.abs(scrollY-(toTop?0:scrollY+target.getBoundingClientRect().top-mainHeader.offsetHeight-18))>64)
-   siteSound.cue(['library','chapters','home'].includes(id)?'scroll':'tap',1,.72);
+   siteSound.cue(document.body.classList.contains('kb-cinema')||['library','chapters','home'].includes(id)?'scroll':'tap',1,.72);
  if(!inPlace&&!document.body.classList.contains('kb-guided')){
    const dest=toTop?title:target;
    if(location.hash){dest.tabIndex=-1;dest.focus({preventScroll:true})}

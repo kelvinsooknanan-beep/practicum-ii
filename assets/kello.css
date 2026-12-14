@@ -157,3 +157,41 @@ body.kb-guided::after{content:"";position:fixed;inset:auto 0 0;pointer-events:no
 #kb-scroll-layer{position:absolute;top:0;left:0;width:100%;height:100%;overflow:clip visible;pointer-events:none}
 #kb-scroll-layer>#kb-walker:not(.kb-service){pointer-events:auto}
 #kb-walker.kb-rung:after{position:absolute;content:"";z-index:-1;height:4%;width:64%;left:18%;bottom:-.5%;border-radius:5px;background:linear-gradient(to bottom,#f4ffff,var(--main-a) 24%,#333579 55%,#172349);box-shadow:0 0 8px rgba(var(--aura),.68)}
+
+/* The tour and chat share the same spot in the masthead. */
+.kb-home-tools{flex:none;display:flex;flex-direction:column;align-items:center;gap:3px;margin-right:-7px}
+.kb-home-tools #kb-icon{margin:0;width:39px;height:39px}
+#kb-watch{font:650 11px/1 "Segoe UI",system-ui,sans-serif;letter-spacing:.02em;color:#eefaff;background:linear-gradient(125deg,rgba(var(--aura),.23),#37306975);display:inline-flex;align-items:center;justify-content:center;gap:4px;border-radius:12px;border:1px solid rgba(var(--aura),.5);height:21px;padding:0 8px;position:relative;cursor:pointer}
+#kb-watch svg{height:8px;width:7px;fill:var(--main-a);stroke:none}
+#kb-watch:hover,#kb-watch:focus-visible,#kb-watch[aria-pressed]{background:rgba(var(--aura),.26);box-shadow:0 0 12px rgba(var(--aura),.29);border-color:var(--main-a)}
+#kb-watch:before{content:"";position:absolute;inset:-2px -3px -4px}
+@media(max-width:1090px){.kb-home-tools{margin:0;gap:2px}.kb-home-tools #kb-icon{width:35px;height:35px}#kb-watch{padding:0 6px}}
+@media(max-width:650px){.kb-home-tools #kb-icon{width:33px;height:33px}#kb-watch{font-size:10.5px;height:22px}}
+body.kb-cinema{overflow-x:clip;overflow-anchor:none}
+body.kb-cinema #main{transform-origin:0 0;padding-bottom:min(27vh,240px);overflow-anchor:none}
+body.kb-cinema #kb-focus{box-shadow:0 0 0 120vmax rgba(3,6,23,.40),0 0 27px rgba(var(--aura),.2);border-color:rgba(var(--aura),.61)}
+body.kb-cinema #kb-tour-meta{letter-spacing:.065em;font-variant-numeric:tabular-nums}
+body.kb-cinema #kb-journey>div{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body.kb-cinema #kb-walker{pointer-events:none}
+#kb-beam{pointer-events:none;position:fixed;z-index:35;inset:0;width:100%;height:100%;color:var(--main-a)}
+#kb-rider{position:fixed;z-index:17;top:0;right:0;pointer-events:none;opacity:.96;border-radius:12px 0 0 14px;background:linear-gradient(180deg,#e8fffd 0,var(--main-a) 10%,#3d497d 18%,#121939 43%,#1a2241 72%,#3f4287);box-shadow:0 3px 8px #09113587,0 1px 12px rgba(var(--aura),.28);will-change:transform}
+#kb-rider:after{content:"";width:6px;height:270%;border:1px solid rgba(var(--aura),.73);position:absolute;bottom:0;right:1px;border-radius:5px;background:linear-gradient(0deg,#31486b,var(--main-a));box-shadow:0 0 9px rgba(var(--aura),.31)}
+#kb-rider:before{content:"";position:absolute;top:38%;width:30%;left:29%;height:22%;border-top:1px solid var(--main-a);border-bottom:1px solid var(--main-a)}
+#kb-walker.kb-riding{pointer-events:none!important}
+#kb-walker.kb-behind{pointer-events:none!important}
+#kb-walker.kb-behind canvas{filter:none}
+@media(max-width:480px){body.kb-cinema #kb-tour-meta{letter-spacing:.02em}body.kb-cinema #kb-line{font-size:.84rem;line-height:1.36}}
+@media(max-height:500px){body.kb-cinema #kb-line{font-size:.76rem;max-width:56vw;padding:7px 11px}body.kb-cinema .kb-speaker{display:none}}
+@media print{.kb-home-tools,#kb-rider,#kb-beam{display:none!important}}
+
+.kb-cinema .kb-lens{overflow:clip;contain:paint}
+#kb-walker.kb-balcony:after{content:"";position:absolute;left:2%;bottom:-2%;width:96%;height:5%;background:linear-gradient(180deg,#c0ffff,var(--main-a) 24%,#29334d 35%,#111a50 80%);border-radius:40%;box-shadow:0 1px 13px rgba(var(--aura),.35);z-index:-1}
+.kb-cinema #kb-tour{isolation:isolate}
+.kb-cinema #kb-line{z-index:37}
+@media(max-width:430px){.kb-cinema #kb-tour-meta{font-size:9px}.kb-cinema #kb-audio-state{font-size:9px}}
+
+#kb-line.kb-detached:before{display:none}
+
+@media screen{
+ .kb-distant :is(.pulse,.wire .diode,.aurora,.discharge,.bus i,.badge,.dial i,.emblem,.rail-light i),.kb-distant .portrait-frame:after,.kb-distant .kit-photo:before{animation-play-state:paused!important}
+}

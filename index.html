@@ -8,13 +8,16 @@
   <meta name="theme-color" content="#090923">
   <meta name="description" content="Explore Kelvin Sooknanan’s Practicum II study of digital citizenship at Skeldon High School. Play the games and see the materials used with Grade 7A.">
   <link rel="stylesheet" href="assets/site.css?v=14">
-  <link rel="stylesheet" href="assets/kello.css?v=37">
+  <link rel="stylesheet" href="assets/kello.css?v=38">
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
   <header class="site-header" id="site-header">
     <div class="wrap header-inner">
-      <button type="button" class="kb-face" id="kb-icon" aria-expanded="false" aria-controls="kb-panel" aria-label="Chat with KelloBot" title="Chat with KelloBot"><span>KB</span></button>
+      <div class="kb-home-tools">
+        <button type="button" class="kb-face" id="kb-icon" aria-expanded="false" aria-controls="kb-panel" aria-label="Chat with KelloBot" title="Chat with KelloBot"><span>KB</span></button>
+        <button type="button" id="kb-watch" title="Take the 5-minute tour with KelloBot" aria-label="Play KelloBot’s guided tour, 5 minutes 28 seconds"><svg viewBox="0 0 9 10" aria-hidden="true"><path d="M1 1L8 5L1 9Z"/></svg>Tour</button>
+      </div>
       <a class="brand" href="#home">
         <span class="brand-mark" aria-hidden="true">KS</span>
         <span class="brand-name">Kelvin Sooknanan<small>Practicum II e‑Portfolio</small></span>
@@ -51,6 +54,7 @@
     <p>Extract the entire <strong>Practicum_II_Website.zip</strong> first. Open <strong>index.html</strong> from the extracted folder and keep the <strong>assets</strong> folder next to it.</p>
   </aside>
 
+  <div class="kb-lens">
   <main id="main" tabindex="-1">
     <section id="home" data-page>
       <div class="hero">
@@ -266,6 +270,7 @@
       </div>
     </section>
   </main>
+  </div>
 
   <dialog id="player" aria-labelledby="player-title">
     <div class="stage">
@@ -470,10 +475,10 @@
   <script src="assets/catalog.js?v=9"></script>
   <script src="assets/supplement.js?v=9"></script>
   <script src="assets/sound/gestures.js?v=14"></script>
-  <script src="assets/site.js?v=37"></script>
-  <script src="assets/kello-rig.js?v=37"></script>
+  <script src="assets/site.js?v=38"></script>
+  <script src="assets/kello-rig.js?v=38"></script>
   <script src="assets/kello-data.js?v=15"></script>
-  <script src="assets/kello.js?v=37"></script>
+  <script src="assets/kello.js?v=38"></script>
   <script>
     if (!document.getElementById('lesson-resources').childElementCount) {
       document.getElementById('archive-warning').hidden = false;
