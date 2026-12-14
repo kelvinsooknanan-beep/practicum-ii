@@ -50,6 +50,232 @@ try{const saved=JSON.parse(localStorage.getItem('practicum.kello')||'{}');for(co
 }}catch{}
 let focusFrom,topic='',lesson=0,previousAction=null,tour=null,tourMoving=false,quiz=null,deck=[],score=0,tries=0;
 const norm=s=>String(s).toLowerCase().replace(/['’]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+// Load local assets on demand. Script chunks also work from a double-clicked index.html.
+const inference=(()=>{
+ const dir='assets/companion/',tasks=new Map(),loading={},loaded=new Set();
+ let worker,count=0;
+ function scriptFile(file){
+  return new Promise((ok,no)=>{
+   const el=document.createElement('script');el.src=dir+file+'.js?v=39';
+   el.onload=()=>{el.remove();ok()};el.onerror=()=>{el.remove();no(Error('Missing '+file))};
+   document.head.append(el)
+  })
+ }
+ function send(op,more={},move=[]){
+  return new Promise((resolve,reject)=>{
+   const id=++count;
+   tasks.set(id,{resolve,reject});worker.postMessage({id,op,...more},move)
+  })
+ }
+ const lengths={runtime:11210254,liam:92361116,style:522240,meaning:22972370};
+ const parts={};
+ window.KBpart=(name,index,str)=>{
+  const bytes=Uint8Array.fromBase64?Uint8Array.fromBase64(str):null;
+  let buf=bytes?.buffer;
+  if(!buf){
+   const a=new Uint8Array(str.length*.75-(str.endsWith('==')?2:str.endsWith('=')?1:0));
+   for(let p=0;p<str.length;p+=65536){
+    const block=atob(str.slice(p,p+65536));
+    for(let j=0;j<block.length;j++)a[p*.75+j]=block.charCodeAt(j)
+   }
+   buf=a.buffer
+  }
+  parts[name+index]=send('part',{name,ptr:index*12582912,len:lengths[name],buf},[buf])
+ };
+ async function model(name){
+  const n=Math.ceil(lengths[name]/12582912);
+  for(let i=0;i<n;i+=2)await Promise.all([i,i+1].filter(j=>j<n).map(async j=>{
+   const file=name+j;
+   await scriptFile(file);if(!parts[file])throw Error('Incomplete '+file);
+   await parts[file];delete parts[file]
+  }))
+ }
+ async function setup(key){
+  if(key==='runtime'){
+   await scriptFile('engine');
+   const url=URL.createObjectURL(new Blob([window.KBengine],{type:'text/javascript'}));
+   worker=new Worker(url);URL.revokeObjectURL(url);delete window.KBengine;
+   worker.onmessage=({data:{id,error,result}})=>{const t=tasks.get(id);if(!t)return;tasks.delete(id);if(error)t.reject(Error(error));else t.resolve(result)};
+   worker.onerror=e=>{for(const t of tasks.values())t.reject(Error(e.message||'Model worker failed'));tasks.clear();for(const k of Object.keys(loading))delete loading[k];loaded.clear()};
+   await model(key);await send('runtime')
+  }else{
+   await ready('runtime');
+   const speech=key==='liam';
+   await Promise.all([model(key),speech?model('style'):null,scriptFile(speech?'speech':'vocab')]);
+   const config=speech?window.KBspeech:window.KBvocab;
+   await send(key,{config});
+   if(speech)delete window.KBspeech;else delete window.KBvocab
+  }
+  loaded.add(key)
+ }
+ function ready(key){
+  return loading[key]??=setup(key).catch(e=>{delete loading[key];throw e})
+ }
+ return {ready,loaded,embed:async text=>{await ready('meaning');return send('embed',{text})},say:async text=>{await ready('liam');return send('say',{text})}}
+})();
+
+// The text node is the authority for spoken replies, including quizzes and settings.
+window.KBbank=Object.create(null);
+const bankMap={"Hi, I’m KelloBot.": "0", "Which lesson do you mean?": "0", "I couldn’t verify that in Kelvin’s portfolio.": "0", "Kelvin taught four lessons, each lasting 70 minutes.": "0", "I’m here to help with Kelvin’s study.": "0", "Which part of the study would you like to explore?": "0", "The four lessons are in Chapter 3.": "0", "I’m KelloBot, Kelvin’s little robotic guide. I narrate parts of this portfolio and help visitors find their way around.": "0", "Teacher": "0", "Learners": "0", "Anytime! I’ll be right here by the KS icon.": "0", "Maya made the poster.": "0", "My voice is Liam. I can read my chat replies aloud, including answers I put together from Kelvin’s portfolio.": "0", "Kelvin planned and taught the lessons at Skeldon High School under the supervision of Mr. Mahendra Algu.": "0", "The portfolio has four lesson plans, for Lessons 1 through 4.": "0", "Kelvin set four objectives for the study.": "0", "10 specific objectives in total.": "0", "What would you like to know about Kelvin’s portfolio?": "0", "Kelvin taught Digital Literacy to Grade 7A at Skeldon High School. His specialisation is Secondary TVET – Information Technology.": "0", "Enhancing Digital Citizenship and Online Safety Awareness among Grade 7A Students at Skeldon High School through Interactive Teaching Materials": "0", "The students could use familiar technology, but had difficulty explaining how to behave safely and responsibly and how rights relate to responsibilities online.": "0", "Knock Knock uses spoken dialogue. Spin the Scam has tickets you can listen to, and True or False reads the statements aloud. Try one below.": "0", "Kelvin worked with 22 students in Grade 7A at Skeldon High School. They were 11 to 12 years old, with different levels of reading ability.": "0", "Mr. Mahendra Algu noticed that too many questions went to teams in Lesson 1. From Lesson 2, Kelvin gave everyone thinking time and asked individual students to explain the clue or reason behind a choice.": "0", "Some learners needed help reading the scenarios. Pictures, spoken prompts and game dialogue let them make a choice and explain it aloud. In Knock Knock, for example, you hear a visitor’s request before you decide how to respond.": "0", "The dated working files span 39 days for Lesson 1, 40 for Lesson 2, 38 for Lesson 3, 35 for Lesson 4 and 34 for ClassQuest. Some sets were in progress at the same time.": "0", "There were four 70-minute lessons. Each started with an illustrated example, then a hands-on activity, a game and oral questions. Each student’s explanation helped Kelvin check their understanding.": "0", "Kelvin wants students to practise at home on phones and tablets. A private teacher view could show completed activities and common difficulties. That’s a proposal for future versions.": "0", "Give individual students time to think and explain decisions. Use short illustrated examples and spoken prompts, give the waiting students a question, and recap for anyone who missed the lesson.": "0", "Students who missed a lesson had little time to catch up when they returned. The study also involved only one class, and group answers sometimes made it difficult to tell what each student understood.": "0", "Kelvin revisited the topics orally with the same class at Skeldon High School. Students recalled key terms and explained how they would respond to familiar situations, including learners who needed reading support.": "0", "Grade 7A explained safe choices, spotted warning signs in messages, considered permission and credit, and linked rights to actions that protect them. Kelvin used individual explanations and an oral follow-up as evidence. The conclusion gives no percentage gain.": "0", "Kelvin learned to start with the decision a student should be able to make. He then used a slide, a physical activity and a game to give students different ways to explain that decision.": "0", "Kelvin used guided examples, individual questioning, small-group activities and games built around decisions. A student would make a choice and then explain why. Chapter 2 links each approach to the research.": "0", "Kelvin taught Grade 7A at Skeldon High School under Mr. Mahendra Algu’s supervision. A computer and shared display let the class follow the same scenario. Students could also use printed materials and listen to spoken prompts.": "0", "Kelvin’s Grade 7A students already used games, messages and online pictures. They needed practice explaining safe, responsible choices and how digital rights relate to responsibilities. The study used Module 2 of CCSLC Digital Literacy.": "0", "The four objectives were to explain digital citizenship, recognise online dangers and respond safely, act responsibly by giving others credit, and protect personal information while respecting digital rights.": "0", "Kelvin wanted students to recognise risks, choose a safe response and explain their reasoning. The materials let them practise with everyday situations, then try the same idea in a game.": "0", "In Lesson 1 students sometimes answered together. In Lesson 2 they named a warning sign individually. In Lesson 3 they defended a verdict with a clue. In Lesson 4 they explained which right a choice protected.": "0", "Kelvin Sooknanan is the teacher candidate behind this Practicum II portfolio. His specialisation is Secondary TVET – Information Technology. His individual study focused on digital citizenship and online safety in Grade 7A at Skeldon High School.": "0", "Netiquette means being polite and respectful online. Asking before sharing someone’s picture is one example.": "0", "Digital citizenship means using technology and the internet safely, responsibly and respectfully. Lesson 1 starts with familiar choices, like refusing to share a password.": "0", "Cyberbullying involves hurtful online behaviour. Phishing tries to trick someone into giving up private information. A scam may promise a fake prize or ask for money. Lesson 2 asks students to find a warning sign and choose a safe response.": "0", "Plagiarism means presenting someone else’s work as your own. Lesson 3 asks students to identify the creator, ask permission when needed and give credit. They practise with Mystery Box and Credit Detective.": "0", "Lesson 4 connects digital rights with actions. Privacy means protecting personal details and asking before posting someone’s photo. Safety includes keeping passwords and security codes private. Check information before sharing it.": "0", "Lesson 1 · Safe Online Behaviour": "0", "Roll both dice, decide whether the action in the picture is safe, then use the same reasoning to help a friend in CyberTown.": "0", "Lesson 2 · Online Dangers": "0", "Spin the wheel, pick a ticket from the matching container and explain your response. Then look for warning signs in Hallway Dash.": "0", "Lesson 3 · Plagiarism and Giving Credit": "0", "Choose a card from the Mystery Box and decide how to respect the creator’s work. Then follow the clues in Credit Detective.": "0", "Lesson 4 · Rights and Responsibilities": "0", "Correct false statements about your digital rights. In Knock Knock, listen to each visitor before choosing your reply.": "0", "Chapter 1 · Introduction": "0", "Chapter 2 · Literature Review": "0", "Chapter 3 · Design of Project": "0", "Chapter 4 · Reflective Analysis of Lessons": "0", "Chapter 5 · Conclusion": "0", "1. During the guided discussion, each student explains digital citizenship in their own words with at least 80% accuracy.": "0", "2. In Roll and Decide, teams of four classify at least two illustrations correctly as safe or unsafe.": "0", "3. In CyberTown, teams give safe advice in at least two of three situations.": "0", "1. Students classify at least three of the four PowerPoint examples correctly as cyberbullying or not cyberbullying.": "0", "2. Students classify at least one wheel card as cyberbullying, phishing, a scam or a safe choice and state a safe response.": "0", "3. In Hallway Dash, students must choose the safe action at all three steps for at least one situation.": "0", "1. Students choose the right action before using someone else’s work in at least two out of three cases.": "0", "2. In Credit Detective, the team identifies the original creator and selects the correct credit line.": "0", "1. Students decide whether at least one statement is true or false and correct any false statement.": "0", "2. In Knock Knock, teams choose a response that protects their rights for at least three of four visitors.": "0", "Lesson 1 · Previous knowledge": "0", "Lesson 1 · Topic": "0", "Lesson 1 · Evaluation": "0", "Lesson 1 · Lesson content": "0", "Lesson 1 · How each objective is checked": "0", "Lesson 1 · 70 minutes": "0", "Lesson 1 · Objective 1": "0", "Lesson 1 · Objective 2": "0", "Lesson 1 · Objective 3": "0", "Lesson 2 · Previous knowledge": "0", "Lesson 2 · Topic": "0", "Lesson 2 · Evaluation": "0", "Lesson 2 · Lesson content": "0", "Lesson 2 · How each objective is checked": "0", "Lesson 2 · 70 minutes": "0", "Lesson 2 · Objective 1": "0", "Lesson 2 · Objective 2": "0", "Lesson 2 · Objective 3": "0", "Lesson 3 · Previous knowledge": "0", "Lesson 3 · Topic": "0", "Lesson 3 · Evaluation": "0", "Lesson 3 · Lesson content": "0", "Lesson 3 · How each objective is checked": "0", "Lesson 3 · 70 minutes": "0", "Lesson 3 · Objective 1": "0", "Lesson 3 · Objective 2": "0", "Lesson 4 · Previous knowledge": "0", "Lesson 4 · Topic": "0", "Lesson 4 · Evaluation": "0", "Lesson 4 · Lesson content": "0", "Lesson 4 · How each objective is checked": "0", "Lesson 4 · 70 minutes": "0", "Lesson 4 · Objective 1": "0", "Lesson 4 · Objective 2": "0", "Digital Citizenship, Safety & Responsible Online Behaviour": "0", "Lesson 1 lasts 70 minutes.": "0", "Introduction lasts 5 minutes.": "0", "Developmental Stage 1 lasts 10 minutes.": "0", "Developmental Stage 2 lasts 10 minutes.": "0", "Developmental Stage 3 lasts 10 minutes.": "0", "Developmental Stage 4 lasts 20 minutes.": "0", "Closure lasts 5 minutes.": "0", "Conclusion lasts 10 minutes.": "0", "Digital Citizenship, Safety & Responsible Online Behaviour (Online Dangers: Cyberbullying, Phishing and Scams)": "0", "Lesson 2 lasts 70 minutes.": "0", "Developmental Stage 3 lasts 15 minutes.": "0", "Conclusion lasts 5 minutes.": "0", "Digital Citizenship, Safety & Responsible Online Behaviour (Respecting Others’ Work Online: Plagiarism and Giving Credit)": "0", "Lesson 3 lasts 70 minutes.": "0", "Developmental Stage 1 lasts 15 minutes.": "0", "Developmental Stage 2 lasts 15 minutes.": "0", "Developmental Stage 3 lasts 25 minutes.": "0", "Digital Citizenship, Safety & Responsible Online Behaviour (Rights and Responsibilities of Digital Citizens)": "0", "Lesson 4 lasts 70 minutes.": "0", "Developmental Stage 1 lasts 12 minutes.": "0", "Developmental Stage 2 lasts 12 minutes.": "0", "Developmental Stage 3 lasts 30 minutes.": "0", "Conclusion lasts 6 minutes.": "0", "1. Explain digital citizenship and why it matters in everyday life.": "0", "2. Recognise common online dangers and respond safely.": "0", "3. Act responsibly online, including giving proper credit to others’ work.": "0", "4. Explain digital rights and responsibilities and protect personal information.": "0", "Lesson 1 has 3 specific objectives.": "1", "Lesson 1": "1", "1. After a guided discussion on digital citizenship, students will state the meaning of “digital citizenship” in their own words with at least 80% accuracy.": "1", "2. After playing the custom Roll and Decide game based on safe and unsafe online behaviours, students placed in teams of four will correctly identify at least 2 illustrations as safe or unsafe online behaviour.": "1", "3. While playing the custom CyberTown digital game in teams of four, students will advise the in-game characters on how to handle cyber situations safely, correctly advising on at least 2 out of 3 situations presented to their team.": "1", "Students have basic experience using computers, tablets, or phones at home or school, but have not formally learned the term “digital citizenship” or studied online safety rules.": "1", "Digital citizenship: using technology and the internet safely, responsibly, and respectfully.": "1", "Netiquette: the accepted rules of polite and respectful behaviour when communicating online.": "1", "Online safety: keeping yourself and your personal information protected while using the internet.": "1", "Introduction · 5 minutes": "1", "Asks students, “Who here uses a phone, tablet, or computer at home?” Asks what students usually do online (games, videos, chatting). Introduces the term “digital citizenship” and states the lesson objective. Shows the participation tracker and explains how students earn points.": "1", "Greet the teacher. Share what devices and apps they use at home. Listen to the objective. Look at their avatars on the tracker.": "1", "Developmental Stage 1 · 10 minutes": "1", "Leads a guided discussion explaining digital citizenship in simple words. Introduces the key terms using the PowerPoint. Uses the tracker to randomly select who answers, and awards points.": "1", "Listen and take part in the discussion. Repeat the meaning of digital citizenship in their own words when asked. Answer when their avatar is selected.": "1", "Developmental Stage 2 · 10 minutes": "1", "Presents examples of safe and unsafe online behaviour on PowerPoint. Asks students to call out “safe” or “unsafe” for each example.": "1", "Listen to each example and respond safe or unsafe as a class.": "1", "Developmental Stage 3 · 10 minutes": "1", "Places students into teams. Introduces the “Roll and Decide: Safe or Unsafe Online” board game. Have students take turns rolling the dice and viewing the picture that comes up, reading any text aloud. Uses the tracker to randomly select who answers from each team.": "1", "Work in teams of four. Take turns rolling, viewing the picture, and describing/judging whether it shows safe or unsafe behaviour, with reasoning. Answer for the team when their avatar is selected.": "1", "Developmental Stage 4 · 20 minutes": "1", "Opens the CyberTown digital game on the computer. Explains that each team will take a turn helping a character decide what to do in a cyber situation, reading prompts aloud as needed. Uses the tracker to randomly select who plays CyberTown from each team.": "1", "Work in teams of four. Take turns playing CyberTown, discussing with teammates, and deciding how to advise the character in each situation. Play for the team when their avatar is selected.": "1", "Closure · 5 minutes": "1", "Summarizes the lesson, reminding students that making safe choices online protects them, just like it does offline. Thank the class for participating.": "1", "Listen to the closing remarks.": "1", "Conclusion · 10 minutes": "1", "Asks a few volunteers to say, in their own words, what digital citizenship means and to name one safe online behaviour. Reinforces any answers that need correcting. Administers a quick oral check against the specific objectives. Distribute printed handout. Highlight an event/ sneak peak of the next lesson.": "1", "Volunteer to share what digital citizenship means and give an example of safe online behaviour. Respond to the oral check. Receive printed handouts. View next lesson’s highlight.": "1", "Lesson 1 · Resources": "1", "• TV/smartboard": "1", "• Computer": "1", "• “CyberTown” digital game (displayed on screen)": "1", "• “Roll and Decide: Safe or Unsafe Online” physical board game (12 picture cards, 2 dice)": "1", "• Digital participation tracker": "1", "• PowerPoint presentation": "1", "• CCSLC Digital Literacy Syllabus": "1", "• Printed handout": "1", "Lesson 2 has 3 specific objectives.": "2", "Lesson 2": "2", "1. After a guided discussion on cyberbullying, students will correctly identify at least 3 out of 4 examples shown on the PowerPoint as cyberbullying or not cyberbullying.": "2", "2. After playing the custom Spin the Wheel game, students will correctly identify at least 1 card presented to them as cyberbullying, phishing, a scam or a safe choice, and state a safe response.": "2", "3. While playing the custom Hallway Dash digital game, students will choose the correct safe action in all 3 steps for at least one situation presented to them.": "2", "Students know the meaning of digital citizenship and the difference between safe and unsafe online behaviour from Lesson 1, but have not yet learned how to spot cyberbullying, phishing and scams.": "2", "Cyberbullying: using phones, computers or games to keep hurting, threatening or embarrassing someone.": "2", "Phishing: a fake message or website that tricks you into giving a password, money or personal details.": "2", "Scam: a dishonest offer that tries to take your money, things or information.": "2", "Cyberbullying signs: insults, sharing a secret or photo, or leaving someone out.": "2", "Greet the teacher. Share what strange messages they have seen online, without naming anyone. Think quietly, then answer the warm up questions when their avatar is selected. Listen to the objective. Look at their avatars on the tracker.": "2", "Leads a guided discussion on cyberbullying, phishing and scams in simple words. Introduces the key terms, warning signs and safe responses on the PowerPoint, reading all text aloud. Uses the tracker to randomly select who answers, and awards points.": "2", "Listen and take part in the discussion. Name a warning sign or a safe response when asked. Answer when their avatar is selected.": "2", "Presents 4 examples on the PowerPoint, some cyberbullying and some not, pairing each example with a simple image. Asks students to call out “cyberbullying” or “not cyberbullying” as a whole class check for each example.": "2", "Listen to each example and think quietly first, before answering. Respond cyberbullying or not cyberbullying as a class.": "2", "Developmental Stage 3 · 15 minutes": "2", "Places students into teams and/or individually. Introduces the “Spin the Scam” digital wheel and its four coloured boxes of message cards. Has each student spin the digital wheel on the screen, take a card from the box of the colour it lands on, and read the card aloud. Uses the tracker to randomly select who spins and who answers.": "2", "Work accordingly. Take turns spinning the digital wheel and drawing a card from the matching coloured box, then decide if the message is cyberbullying, phishing, a scam or a safe choice. Respond orally to identify what category the cards belong to. Answer when their avatar is selected.": "2", "Opens the Hallway Dash digital game on the computer. Explains that each team or student plays a short run, then helps a character check a message by choosing the safe action in 3 steps, reading aloud as needed. Uses the tracker to randomly select who plays Hallway Dash.": "2", "Work accordingly Take turns playing Hallway Dash and choose the safe action at each of the 3 steps. Play when their avatar is selected.": "2", "Summarizes the lesson, reminding students that spotting warning signs and telling a trusted adult keeps them safe online. Thanks the class for participating.": "2", "Conclusion · 5 minutes": "2", "Asks a few volunteers to name one warning sign and one safe response in their own words. Reinforces any answers that need correcting. Administers a quick oral check against the specific objectives. Highlight an event for the next lesson.": "2", "Volunteer to name a warning sign and a safe response. Respond to the oral check.": "2", "Lesson 2 · Resources": "2", "• “Hallway Dash” digital game (displayed on screen)": "2", "• “Spin the Scam Wheel” game (digital wheel on screen, 4 coloured boxes, 16 message cards)": "2", "Lesson 3 has 2 specific objectives.": "3", "Lesson 3": "3", "1. After drawing cards from the custom Mystery Bag containing illustrations of creative works, students will correctly choose the action to take before using the work (ask permission, give credit, make your own or find the owner) for at least 2 out of 3 creative works presented.": "3", "2. While playing the custom Credit Detective digital game in teams, students will use the clues to identify the original creator and choose the correct credit line for the case presented to their team.": "3", "Students know the meaning of digital citizenship and how to spot online dangers such as cyberbullying, phishing and scams from Lessons 1 and 2, but have not yet learned about plagiarism, copyright and giving credit for other people’s work.": "3", "Plagiarism: copying someone else’s work or ideas and saying they are yours.": "3", "Copyright: the law that says the creator owns the work and decides who can use it.": "3", "Intellectual property: work that comes from a person’s own mind, like a drawing, song, story, photo or video.": "3", "Credit: saying who made the work and where you found it.": "3", "Permission: the owner saying yes before you use their work.": "3", "Creator: the person who made the work.": "3", "Ask permission: the owner has not said yes yet.": "3", "Give credit: permission is given, so name the creator.": "3", "Make your own: the owner said no, or you would be claiming their work as yours.": "3", "Find the owner: no name is shown, so find out who made it. If you cannot, choose something else.": "3", "Asks students if they have ever used a picture, song or answer made by someone else, without naming anyone. Reminds students of Lessons 1 and 2 on digital citizenship, safe online behaviour and online dangers. Introduces the term “plagiarism” and states the lesson objectives. Shows the participation tracker with the points carried over from Lesson 2.": "3", "Greet the teacher. Share whether they have used someone else’s picture, song or answer, without naming anyone. Listen to the objectives. Look at their avatars on the tracker.": "3", "Developmental Stage 1 · 15 minutes": "3", "Listen and take part in the discussion. Say the key terms and their meanings after the teacher. Look at each example and respond “plagiarism” or “proper use” as a class. Answer when their avatar is selected.": "3", "Developmental Stage 2 · 15 minutes": "3", "Work in accordingly. Listen to the scenario read aloud and discuss it. Respond orally with the action to take: ask permission, give credit, make your own or find the owner. Pull a card from the bag or answer when their avatar is selected. Think about the card with no name and say what to do.": "3", "Developmental Stage 3 · 25 minutes": "3", "Work in teams. Take turns playing Credit Detective, finding the clues, deciding who made the work first and choosing the correct credit line. Discuss the clues with teammates. Play for the team when their avatar is selected. Take part in the class discussion after each case.": "3", "Summarizes the lesson, reminding students to ask permission, give credit and never say someone else’s work is theirs. Thanks the class for participating.": "3", "Asks a few volunteers to say what plagiarism means and how to give credit in their own words. Reinforces any answers that need correcting. Administers a quick oral check against the specific objectives.": "3", "Volunteer to say what plagiarism means and how to give credit. Respond to the oral check.": "3", "Lesson 3 · Resources": "3", "• “Credit Detective” digital game (displayed on screen)": "3", "• “Mystery Bag” physical game (bag and 9 illustrated cards of creative works)": "3", "Lesson 4 has 2 specific objectives.": "4", "Lesson 4": "4", "1. After picking cards from the custom True or False card game, students will correctly state whether at least 1 statement about the rights and responsibilities of digital citizens on their cards are true or false, and say how to correct the false ones.": "4", "2. While playing the custom Knock Knock digital game, students placed in teams will correctly choose the response that protects their rights as digital citizens for at least 3 out of 4 visitors presented to their team.": "4", "Students know the meaning of digital citizenship, how to recognize online dangers such as cyberbullying, phishing and scams, and why they should ask permission and give credit for other people’s work from Lessons 1 to 3, but have not yet learned about their rights and responsibilities as digital citizens or how to protect their personal information.": "4", "Digital citizen: a person who uses technology safely, responsibly and respectfully.": "4", "Right: something every person is allowed to expect.": "4", "Responsibility: what we must do to protect a right.": "4", "Personal information: details that identify you or help someone find you, like your name, address, phone number, school and photos.": "4", "Consent: getting someone’s permission before sharing their information or photo.": "4", "Password: a secret that protects an account.": "4", "Multi factor authentication: a second lock on an account, like a code sent to your phone.": "4", "Privacy settings: controls that decide who can see your profile.": "4", "Right to privacy: protect personal information.": "4", "Right to online safety: use strong passwords, keep them secret and avoid strangers.": "4", "Right to accurate information: check before I share.": "4", "Right to a safe online space: report harmful content to a trusted adult.": "4", "Greet the teacher. Share whether they would give out their password, address or a friend’s photo online, and why or why not. Listen to the objectives. Look at their avatars on the tracker.": "4", "Developmental Stage 1 · 12 minutes": "4", "Listen and take part in the discussion. Say the key terms and their meanings after the teacher. Look at each right and its responsibility on the PowerPoint. Call out the right that each responsibility protects as a class. Answer when their avatar is selected.": "4", "Developmental Stage 2 · 12 minutes": "4", "Get ready to think. Turn over a card, listen to the statement and discuss it. Say whether the statement is true or false. Correct the false statement or explain why the true statement is true. Turn over the card or answer when their avatar is selected.": "4", "Developmental Stage 3 · 30 minutes": "4", "Work in teams of five. Listen to each visitor and discuss the best response with teammates. Choose what to say at the door when their avatar is selected. Build a strong password from the tiles in the Lock Upgrade. Take part in the class discussion after each team’s turn.": "4", "Summarizes the lesson, reminding students that every right has a responsibility that protects it. Reviews the four pairs on the PowerPoint, with the class saying each pair aloud. Thanks the class for participating.": "4", "Say the four pairs of rights and responsibilities aloud with the class. Listen to the closing remarks.": "4", "Conclusion · 6 minutes": "4", "Asks a few volunteers to say one right and its responsibility in their own words. Reinforces any answers that need correcting. Administers a quick oral check against the specific objectives. Shows the final points on the participation tracker for all four lessons and announces the top students and the top team.": "4", "Volunteer to say one right and its responsibility. Respond to the oral check. Look at the final points on the tracker.": "4", "Lesson 4 · Resources": "4", "• “Knock Knock: Don’t Open the Door” digital game (displayed on screen)": "4", "• “True or False” physical game ( 12 illustrated cards)": "4"};
+const bankLoads={},recentSpeech=new Map();
+let soundCtx=null,latestReply=null;
+function chatOutput(){
+ if(!soundCtx)soundCtx=new (window.AudioContext||window.webkitAudioContext)({latencyHint:'playback'});
+ if(soundCtx.state!=='running')soundCtx.resume().catch(()=>{});
+ return soundCtx
+}
+function loadBank(n){
+ return bankLoads[n]??=new Promise((resolve,reject)=>{
+  const f=document.createElement('script');
+  f.src='assets/companion/bank'+n+'.js?v=39';
+  f.onload=()=>{f.remove();resolve()};f.onerror=()=>{delete bankLoads[n];f.remove();reject(Error('Missing voice bank'))};
+  document.head.append(f)
+ })
+}
+function partsToRead(text){
+ const lines=[];
+ for(const item of text.trim().split(/\n+/)){
+  let s=item.trim();if(!s||!/[a-z0-9]/i.test(s))continue;
+  if(bankMap[s]!=null){lines.push(s);continue}
+  for(let phrase of s.split(/(?<!^\d\.)(?<=[.?!])\s+(?=[A-Z0-9])/)){
+   if(/^(?:Mr|Ms|Mrs|Dr)\.$/.test(phrase)){lines.push(phrase);continue}
+   if(lines.length&&/\b(?:Mr|Ms|Mrs|Dr)\.$/.test(lines.at(-1)))phrase=lines.pop()+' '+phrase;
+   while(phrase.length>148){
+    let i=Math.max(phrase.lastIndexOf(', ',147),phrase.lastIndexOf(' · ',147));
+    if(i<59)i=phrase.lastIndexOf(' ',142);
+    if(i<1)i=140;lines.push(phrase.slice(0,i+1).trim());phrase=phrase.slice(i+1).trim()
+   }
+   if(phrase)lines.push(phrase)
+  }
+ }
+ return lines
+}
+const speakerIcon=svg('M11 4 5 9H2v6h3l6 5z M15 9q3 3 0 6m3-9q6 6 0 12');
+function labelVoice(item,state=''){
+ const {btn,row}=item;
+ const label=state==='loading'?'Preparing Liam’s voice…':state==='talk'?'Stop reading':state==='error'?'Voice unavailable · Retry':state==='mute'?'Site audio is muted':'Read this reply aloud';
+ btn.title=label;btn.setAttribute('aria-label',label);
+ btn.innerHTML=state==='talk'?svg('M6 6h12v12H6z'):state==='error'?svg('M12 5v9m0 4v1'):speakerIcon;
+ btn.classList.toggle('kb-busy',state==='loading');
+ row.classList.toggle('kb-narrated',state==='talk');
+ if(state==='error'||state==='mute'||state==='loading'){
+  item.tip.textContent=label;item.tip.hidden=false
+ }else item.tip.hidden=true
+}
+function shutVoice(job){
+ if(!job?.chatVoice)return;
+ for(const src of job.nodes){src.onended=null;try{src.stop()}catch{}src.disconnect()}
+ job.nodes.clear();labelVoice(job.item);
+ job.gain.disconnect()
+}
+function liveMouth(){
+ const job=speaking;
+ if(!job?.chatVoice||!job.track)return 0;
+ const index=Math.floor((job.ctx.currentTime-job.track.at)*25);
+ return job.track.lips[index]||0
+}
+function lips(a,rate){
+ const hop=Math.floor(rate/25),out=[];
+ for(let i=0;i<a.length;i+=hop){
+  let sum=0;
+  for(let j=i;j<Math.min(i+hop,a.length);j++)sum+=a[j]*a[j];
+  out.push(Math.min(.93,Math.sqrt(sum/hop)*5.2))
+ }
+ return out
+}
+async function synthesize(s){
+ try{return await inference.say(s)}
+ catch(e){
+  if(s.length<12||!String(e).includes('phrase too long'))throw e;
+  const split=s.lastIndexOf(' ',Math.ceil(s.length/2));
+  const i=split>2?split:Math.ceil(s.length/2);
+  const a=await synthesize(s.slice(0,i)),b=await synthesize(s.slice(i).trim());
+  const samples=new Float32Array(a.length+b.length);samples.set(a);samples.set(b,a.length);return samples
+ }
+}
+async function voiceAudio(s,ctx){
+ if(recentSpeech.has(s))return recentSpeech.get(s);
+ let buf=null;
+ const slot=bankMap[s];
+ if(slot!=null){
+  try{
+   await loadBank(slot);const blob=atob(window.KBbank[s]);
+   buf=await ctx.decodeAudioData(Uint8Array.from(blob,c=>c.charCodeAt(0)).buffer)
+  }catch{}
+ }
+ if(!buf){
+  const key=Object.keys(data).find(key=>script(key)===s);
+  if(key&&location.protocol!=='file:'){
+   try{
+    const res=await fetch(audioURL(key));if(res.ok)buf=await ctx.decodeAudioData(await res.arrayBuffer())
+   }catch{}
+  }
+ }
+ if(!buf){
+  const audio=await synthesize(s);
+  buf=ctx.createBuffer(1,audio.length,24000);buf.copyToChannel(audio,0)
+ }
+ const result={buf,lips:lips(buf.getChannelData(0),buf.sampleRate)};
+ recentSpeech.set(s,result);
+ if(recentSpeech.size>24)recentSpeech.delete(recentSpeech.keys().next().value);
+ return result
+}
+async function readReply(item,automatic=false){
+ if(!item||panel.hidden||tour||player.open||media()||automatic&&!pref.voice)return;
+ if(speaking?.item===item){hush();return}
+ hush();
+ if(globalMute()||!pref.volume){if(!automatic)labelVoice(item,'mute');return}
+ const clip=Object.keys(data).find(k=>script(k)===item.text);
+ if(clip&&!item.failedClip){
+  playClip(clip,'replay');
+  if(speaking){speaking.item=item;labelVoice(item,'talk')}
+  return
+ }
+ const token=playToken;
+ try{
+  const ctx=chatOutput(),gain=ctx.createGain();
+  gain.gain.value=Math.min(1,pref.volume/100*Number(el('site-level').value)/80);
+  gain.connect(ctx.destination);
+  const job=speaking={chatVoice:true,mode:'reply',token,ctx,gain,item,track:null,nodes:new Set()};
+  const valid=()=>speaking===job&&token===playToken&&!panel.hidden;
+  const lines=partsToRead(item.text);
+  labelVoice(item,'loading');
+  const synth=async s=>{try{return await voiceAudio(s,ctx)}catch(e){return {error:e}}};
+  let next=lines.length?synth(lines.shift()):null;
+  while(next&&valid()){
+   const part=await next;
+   if(!valid())return;
+   if(part.error)throw part.error;
+   if(globalMute()||!pref.volume){hush();return}
+   if(ctx.state!=='running')await ctx.resume();
+   if(!valid())return;
+   const src=ctx.createBufferSource();src.buffer=part.buf;src.connect(gain);
+   const done=new Promise(resolve=>{src.onended=resolve;job.wake=resolve});
+   job.nodes.add(src);job.track={at:ctx.currentTime+.023,lips:part.lips};
+   if(!window.kelloSpeaking){window.kelloSpeaking=true;siteSound.refresh()}
+   labelVoice(item,'talk');src.start(job.track.at);
+   next=lines.length?synth(lines.shift()):null;
+   await done;if(!valid())return;
+   job.nodes.delete(src);src.disconnect();job.track=null;
+   if(next){if(window.kelloSpeaking){window.kelloSpeaking=false;siteSound.refresh()}labelVoice(item,'loading')}
+  }
+  if(valid())hush()
+ }catch(e){
+  if(token!==playToken)return;
+  hush();labelVoice(item,'error');console.warn('KelloBot speech',e.message)
+ }
+}
+function offerVoice(row,text,choices){
+ const btn=document.createElement('button'),tip=document.createElement('small');
+ btn.type='button';btn.className='kb-replay';tip.className='kb-voice-status';
+ const item={btn,tip,row,text:text.trim()+(choices.length?'\n'+choices.map(c=>c[0]).join('. '):'')};
+ latestReply=item;btn.onclick=()=>readReply(item);
+ row.firstElementChild.append(btn);row.append(tip);labelVoice(item);
+ if(pref.voice&&!panel.hidden&&!globalMute()&&pref.volume){
+  readReply(item,true)
+ }
+}
+
 // Recorded Liam cues shared by chat, lesson cards and the guided visits.
 const narrator=new Audio(), phrase=get('line'), caption=get('caption'), journey=get('journey');
 const data={"hello": [1.57, [0, "Hi, I’m KelloBot."]], "school": [4.949, [0, "Kelvin planned and taught the lessons at Skeldon High School"], [2.75, "under the supervision of Mr. Mahendra Algu."]], "why": [7.991, [0, "Kelvin designed and used interactive teaching materials to help students recognise risks,"], [5.13, "choose safe responses and explain their decisions."]], "course": [6.446, [0, "Kelvin used Module 2 of the CCSLC Digital Literacy syllabus"], [4.1, "to plan four lessons around these decisions."]], "plan": [8.225, [0, "Kelvin planned four 70-minute lessons."], [2.68, "Each moved from an illustrated example to a hands-on activity, a digital game and oral questions."]], "duration": [2.515, [0, "Kelvin planned four 70-minute lessons."]], "change": [6.933, [0, "Kelvin gave the class time to think, selected individual students"], [3.76, "and asked them to explain the detail that led to their answer."]], "hall": [7.771, [0, "Kelvin gave students individual turns in Hallway Dash."], [3.21, "Naming a specific warning sign helped the student connect the message to a safe action."]], "class": [6.54, [0, "The study involved 22 students in Grade 7A, aged 11 to 12."], [4.8, "The class had mixed abilities."]], "support": [7.65, [0, "Some students needed support reading instructions and scenarios,"], [3.33, "so they could listen to spoken prompts, look at the pictures and give oral responses."]], "access": [6.04, [0, "Illustrations, oral questions and spoken game prompts helped students who needed reading support take part."]], "equipment": [10.08, [0, "The computer and shared display let the class follow the same scenario."], [3.96, "Printed materials, read-aloud prompts and spoken game dialogue gave students additional ways to participate."]], "group": [6.79, [0, "Each activity gave students a decision to discuss,"], [3.13, "followed by individual questions that made their reasoning easier to hear."]], "limits": [9.99, [0, "Students who missed lessons had limited time to practise when they returned."], [4.06, "The study covered one class, and some team answers provided limited information about individual understanding."]], "together": [5.19, [0, "In Roll and Decide, students could classify a familiar situation, but several answered together."]], "voices": [10.42, [0, "Students corrected false statements or explained true ones."], [3.58, "Knock Knock’s spoken dialogue helped students who needed reading support follow the visitor’s request and consider a safe reply."]], "results": [9.27, [0, "Students explained safe choices, identified warning signs in messages,"], [4.29, "considered permission and credit, and connected digital rights with actions that protect them."]], "recall": [4.99, [0, "Students recalled key terms and explained how they would respond to familiar situations."]], "follow": [10.598, [0, "Students recalled key terms and explained how they would respond to familiar situations."], [5.16, "Listening to their explanations gave students who needed reading support a way to show what they remembered."]], "time": [7.1, [0, "Several sets were prepared during the same weeks."], [2.82, "These are the spans between the earliest and latest dated working files for each set."]], "objectives": [15.48, [0, "Explain digital citizenship and why it matters in everyday life."], [3.8, "Recognise common online dangers and respond safely."], [7.31, "Act responsibly online, including giving proper credit to others’ work."], [11.37, "Explain digital rights and responsibilities and protect personal information."]], "construction": [6.168, [0, "Choose a lesson to read its plan, play the games, watch how the materials were made or open the slides and handouts."]], "recommendations": [18.36, [0, "Give individuals time to think and answer in their own words alongside team activities."], [4.55, "Use short scenarios, illustrations and spoken prompts, including brief recaps for students who miss a lesson."], [10.74, "Give the rest of the class a question to consider while one student plays."], [14.37, "Ask each learner to explain a choice in a new situation at the end of the lesson."]], "plan-1": [6.72, [0, "Students sort safe and unsafe choices in Roll and Decide, then explain how they would help a character in CyberTown."]], "plan-2": [5.904, [0, "Students identify cyberbullying, phishing and scams, then practise a safe response in Hallway Dash."]], "plan-3": [6.528, [0, "Students examine work from the Mystery Box and use clues in Credit Detective to identify and credit its creator."]], "plan-4": [5.784, [0, "Students correct false statements about digital rights and decide how to respond to visitors in Knock Knock."]], "aim": [3.42, [0, "The aim was to get students talking about online choices."]], "roll": [6.86, [0, "A roll points to a picture."], [1.939, "The team looks for clues, decides whether the behaviour is safe or unsafe, and gives a reason."]], "board": [8.33, [0, "The original artwork puts twelve short situations into a numbered grid."], [4.235, "The pictures cover passwords, messages, photos and personal information."]], "safe": [6.29, [0, "A person asks for a password, and the learner refuses."], [3.295, "That is a safe choice because the password stays private."]], "tracker": [6.77, [0, "After the team discusses the picture, Kelvin uses the participation tracker to randomly select a student to answer."]], "make": [6.36, [0, "A numbered picture board and two cardboard dice give students a way to practise the language of digital citizenship."]], "wheel": [6.255, [0, "The wheel tells students which container to open."], [3.395, "The card gives them a decision to make."]], "scam": [10.77, [0, "One student would spin the wheel, draw a card from the matching container, and read it aloud."], [5.55, "Then the team would decide what kind of message it was and say how they would respond."]], "tickets": [8.34, [0, "Kelvin wrote sixteen scenarios, four for each category in his answer key."], [4.83, "Each one was short enough for a student to read aloud."]], "box": [2.46, [0, "Kelvin prepared nine illustrated cards."]], "draw": [5.59, [0, "Students draw a card, listen to the situation, and have about twenty seconds to discuss one of four actions."]], "detective": [6.18, [0, "The detective cases ask students to explain how they know who made the work, what happened, and how they would credit it."]], "reason": [4.82, [0, "Kelvin could use the follow-up discussion to hear the reasoning behind the team’s choice."]], "giving": [4.68, [0, "Start by finding the creator, check what permission you have, and say where the work came from."]], "rights": [15.76, [0, "The lesson pairs four rights with four responsibilities."], [3.004, "Privacy goes with protecting personal information."], [5.879, "Online safety means keeping accounts and passwords secure."], [9.154, "Accurate information means checking a claim before sharing it."], [12.428, "A safe online space means reporting harm to a trusted adult."]], "classquest": [4.78, [0, "The class tracker helps Kelvin select the student and record the participation points."]], "pass": [4.37, [0, "The student can explain that a password stays private even when they trust the person asking."]], "cards": [4.418, [0, "Kelvin prepared twelve illustrated statements, arranged four to a print page."]], "stake": [9.889, [0, "With a card, a student identifies at least one statement correctly and fixes it if it is false."], [5.65, "In the game, the target is at least three protective replies out of four visitors."]]};
@@ -72,12 +298,14 @@ function media(){
 }
 function voiceControls(){
  const b=get('speak');
- b.setAttribute('aria-pressed',String(pref.voice));b.title=pref.voice?'Mute chat narration':'Hear recorded replies';b.setAttribute('aria-label',b.title);
- get('voice-note').textContent='KelloBot uses his original recordings. Other replies appear as text. Tours have a separate mute control.';
+ b.setAttribute('aria-pressed',String(pref.voice));b.title=pref.voice?'Mute chat narration':'Read chat replies aloud';b.setAttribute('aria-label',b.title);
+ get('voice-note').textContent='KelloBot reads replies in Liam’s voice. New wording may take a moment to prepare on this device. The tour has its own mute control.';
  narrator.volume=pref.volume/100;
  if(typeof tour!=='undefined'&&tour)syncButtons()
 }
 function hush(){
+ speaking?.wake?.();if(speaking?.item&&!speaking.chatVoice)labelVoice(speaking.item);
+ shutVoice(speaking);
  replyCue.hidden=true;replyCue.textContent='';
  ++playToken;narrator.onended=narrator.onerror=null;narrator.pause();speaking=null;
  if(window.kelloSpeaking){window.kelloSpeaking=false;siteSound.refresh()}
@@ -108,23 +336,26 @@ function playClip(key,mode='chat',onFinish=null){
   if(token!==playToken||job.failed)return;
   job.failed=true;job.start=(tour?.paused?tour.stopped:sec())-Math.min(narrator.currentTime||0,job.len);narrator.pause();
   if(mode==='tour'){get('audio-state').textContent='Captions only';tour.audioFailed=true}
-  else hush()
+  else if(job.item){job.item.failedClip=true;hush();readReply(job.item)}else hush()
  };
  narrator.onended=()=>{if(token===playToken&&!job.failed){hush();onFinish?.()}};
  narrator.onerror=fail;
  narrator.muted=globalMute()||!!tour?.mute;
  narrator.play().then(()=>{if(token===playToken)muteState()}).catch(e=>{if(!tour?.paused)fail()});
 }
-function speak(key){
- lastChatKey=key||'';
- if(key)playClip(key);else hush()
-}
+
 function currentCue(info,t){
  let result=info[1]?.[1]||'';
  for(const [at,s] of info.slice(1)){if(at>t)break;result=s}
  return result
 }
 function timeAudio(now){
+ if(speaking?.chatVoice){
+  if(globalMute()||!pref.volume){hush();return}
+  const volume=Math.min(1,pref.volume/100*Number(el('site-level').value)/80);
+  if(speaking.gain.gain.value!==volume)speaking.gain.gain.value=volume;
+  return
+ }
  const job=speaking;
  if(job){
   muteState();
@@ -194,6 +425,7 @@ document.addEventListener('visibilitychange',()=>{
 // Interpolate between frames so the jaw also relaxes in pauses.
 const envelopes={"scam-9-explain":"000136effedeeeb55deda66deceeec65ceedc9aadedda46cdc7368642000002becefeefec96ab55ddc86be937bbb9bb84100000","plan-2":"0002cfded7dfdcedd8beec939eeddcadcccbb812cc8cdbac834cec875200000018ee98ee74c97a823dda4ba45bddca439ca6dfeccc9aa8545420000","scam-8-explain":"0002dea9eeeddeeeb54cec7cc7beeb54898763000035dfd9bd97cd78eed96be937cccacda73000000","rollsum-1":"002cffed79ed858beeeefeb9cb8439d667dccca864410000","true-false-10-explain":"00258efec9d939edddcb78eedbc9a728d9accdeeb6bddcc75aec8520000019dab55cec9774100000","roll-6-explain":"00019efd9214cac97efe9adc64bffed98cbbab6beedda7aefedda42dfc9986420000","scam-5":"016effc56efe99da66dddb63bbdca8851002ceaceec67dec748b988a87530000","classroom-setup":"02de96aefeecbdb6ce9adeea4adaa623aeeaddbbed9439ca969ddcb75c7ccdecdc9abee85cdddeebeb7dfe976410000000004c9ed7bedfecdd98cefc9a635bccbed5957dfeb632dfeddbb924dedb58deeedb975300000000019ecacde86dfffdba61000001aefdedeffd725eeb64bc533de88ddbdeddbeecb9aba71002bfe832adcc8bb9dd96cedbeedc92497c75ca375586300000","true-false-2-explain":"0002dffe8326efb57deb9dc825c958b8400000002bfffeceb79efdcccdeecdccdb732bc9765200000","roll-11-explain":"019eee93aefeb646efc54badd76dd96ddacb67ddb59cb6bdcca42beb987531000","true-false-5":"01ad9efeea7cdaadb77dffd89ecb93139bbeea33b966bd975410000","scam-1":"004dffebdeddced9539dca523dfd527edca686448db876420000","roll-ask":"018eecedefe768eea49edc945aefeedc73aeb8630000000","mystery-4":"015dffe7dc55de814cdfd74ca32dfdcddb78eedba86313b74bdca9ceecbefdbcb933db8bca75300000","roll-7":"004dfc54dddc7247deedb7deeebaefebbbb5257deddbdec88977754200000","rollsum-8":"0028eec8bee932aea679dda965dd756ddacc9743200000","scam-13-explain":"0002cfd846bffdc7102cec92016ddceeedc73dfeca87510000002dffdeeaded85b79eeda6988db87ceedd96bea5acb9dd95a9754200000","scam-12-explain":"00014cffeeedefe727eddeec68876102cfeaec77eedda42deddedb8deda9dec749a434ceddd997542000000015deea6bea46ccc9ca74100000","plan-3":"00014deeeacdbbdfecdddcee732beedeea34cdabeca523100000002cfffd7445ddccacdb56dca6967d928ba65befcadeba83dedc9bb66efdbb8535beddb86520000","mystery-9":"016dffefed94dedcdb436eeddb79eedda7aeeed813bcdda5741100000","plan-of-approach":"02aeb6cffeb712deed824dddd8cefd97cd836543000000002ceb77cfffc85cffb39edd73becddcbabeda7a958dcaceddadedde923bebc99851002cd9eeaceebbeddc9ad95dfeeb45dd72585430000000000002cbcdeeeeeded77ca8eeaefb4004ddda34dd8644beeeedeea77aa982299465dfffe83aeedbddb764310000","roll-1":"0003dfffddfe8444dfe98efd957ccb99beeed74deb865100000","true-false-2":"01aeecdcefb6ceeb8b87cffefdb57ded848ccabb8edcacea422ac865420000","scam-15-explain":"00017eeb447efeda301aeda6136bfe9acda44cdddcbdc8aaccdec736bec852000000005dee96bea48cdcbdd93139c96420000","scam-16":"016efc58eeeddb52aeeeced86deeeddeeda49989764100000005decd75dc77cdbaa53bc59b54976530000","scam-4-explain":"0002bffcedceddccb857deceed9c827ce94100000017effeaad86beedba822bddbca6ab55ddc86bea37ccc9dda35bdcbcab975420000","mystery-1":"0002bfd98eeeeb68bbd7cb678dfffedccdd77cec845cdd93388761000015cfecefebcec8269bdc976420000","scam-10-explain":"000246effeedeffeb43dedeeecbec95bb86630000002bfea59b53dedcedbc95cedb67dd73abda9db73110000","roll-1-explain":"0002aeeda315daee8befc57dda53bc77cc78ca8eeeddc732deb765300000","scam-9":"018efffea6cfffdcba635dedb65dfea43ceb88beca8641100000","roll-intro":"016dfffebaeec64aeea631000000001aeebdcbeed9203bcadedeebbb738c853016eecd84dedbcdddea7dea67ceedddddb77cc8ba46ada89417ddb648cccca42ac842000000","mystery-intro":"004de8c677dfffe96bddeeea34ceccedb7433100000015b88efebcab85aed98cb8aca8dedbab79ddcdd9cccbab963110000","true-false-12":"018efebeea5aed99b99eeddb9abbbba8dccc8339cb713bddca66dec8652000000","limitations":"02dfe8645da39dbee529efeddedeba9dec9677620147eebbc844dd678cbb68b949deca7ab735cc951019ecee9422bebc9329efeddcdeed614deba754200000000000014dfdc95beedda23aed75aa946dabefddcd945cddb7856eea37a74adedbc859ed95320000000002aa3cfdb6beaedcceca66deca72001ad8cec934cec8bed95ada43cdefeddc9beeddddcca8ddddc979969aee83aeeecddabdcccba52acb966420000","true-false-1":"02bd79ea66ceeffddeddc8dedd83bec8320002dfed869eb44ba4ceddc967cca862100000","roll-3":"0003deefd94cdcada66ee937eddeea49a9745bdddeecc832bc9754200000","mystery-7":"02ce75deb78efced9399da5ca4aeedbeedccb63aeeca87630000049efeedcdbceeb7cdbbb97432010000","true-false-3-explain":"0036efdaced7333dec69ddded833cc95bec8ac98cc97bdc9641000002cebefdddddd9dcded84785cedb862554310000","true-false-ask":"01aedcee9767dfeedcaca53ddc97510000000","mystery-8-explain":"01aee8335deeeb7bdc88efeffeddb8a8aa7bedcca886520000","scam-6":"016efcaeec753ded945beb57efddd85bdccbba887530000","mystery-3-explain":"003dfe958efeffedbb9bd85ccbc76bedb9acba7565420000","scam-10":"0002aeec43dfedba739edeb7ccaeda58ca5adcb9439bcc975420000","scam-ask":"018efe63aefcebeddddc94cea7ccb78934aeeddb9cd94adc835ad964200000","scam-7-explain":"0016ed9ceeedeefc57dd74bdddb7420000019efffeee85bd95cfdb67dd73abca9ca74100000","lesson-evaluations":"00014dedc7b8644cedc939dc625aeeb567541000002cfdcedc7beedcbceddc949dcbb86bddec79a7aba710005dc5cdea5aeeeb7aca9b97cedb9410000002de9dfee83aca8bebadedceec623bc56ee967bcb75c74a85dd51176420000000002bfffdebaeee8547eeeedb79bba669edcbdb58edccca83987cec723dedc6955dedbbddca8cc964200000","reflective-teaching":"02aec7ed74dfecdd412aecca67cedbdeb8dedb52aec98eeedddd948ba9dedebbeb6ced958efd89ed75977530000000017eebefffdedee93adc75cdcba962135deb55dddb644dea338dffedcec667cdb53adda9a63000000000158effeccefec7cefdddeeec74bda751000002be943cedb75beaefecad83ccba6485320000","rollsum-5":"0003dfee729ee98aceeeeddbadc944ca46bb7aedb8763100000","plan-4":"00014deeeb55aeefd5322dfea315dd79b99ceea79ebbdecbedb61000000019eed77eeecceebdcc644cddc9cbecbbccb79deddec64ab963010000","roll-7-explain":"0002dffc413aefe844dd433ceefea59b9742bcecda35bedb6abedccedb79769eb33beddcdedba875420000","scam-8":"0002aeea44ceed943deecbedcba844dfc7dd8cfe85bdaaaaec5786420000","rollsum-2":"0026deb69ee969bedeefecacb8539d757c949ca765410000","true-false-3":"02aed9eeffb423beeed97bbbab8be96bec83adb6bedcca42ceca986520000","rollsum-9":"0003bfea7efc412dc746aeca64ad758ddeedb8676410000","scam-1-explain":"0002bffdeecedddcbb9efeec7cb56dec9743100000015dfdbeeec86bb853bfe948a43cedcdcabb55ddc86ae937bbb9bb85110000","teaching-approaches":"015dfeeddedbbbeda5aca67ca6be9348986441000001aefeed84567effa218edd83aecc839a7aedeea799997bbced8102becc73ada6334bdddb67cedb734b8aeeffebdcccb8651000001aefeddb55bd8deebacdeec964310000015dffeacca7ddcca5beadedb9b958da763100000003bfffe98efb45bcadeccaceeb9d923beab764200000000018ec67ed415dbcdaaedb622becca499a62bdacb88aa833ce95200000002dffddcaefc6bedbdc8cd76de93598852bcadfdacedceecacdc84bec8cdb5a96cb74200000002bebcd66deb8ccdedbefecb53cecbcdb869884125dd9beec8ba68dccbaa85310000002bfffffefedadec834cc97652000000002cb5c99effe98dca63bc567dfee8aca4addbbdb628eeac87befd9bddedc697cdda7dcacdc725dda4ab56cb587bb8cba66dfc53742000000000036efd68cc77dffdcca85125dd8efebac84a64287430000015cfe9446ee924ad97da5bb5a8add9775430000002b88ee8aecaed6337eebdddcc933aec965410000002dfedc8329dbdacb644ceeddc88aaa69b858ecdcdc98b9cdcb62adeca865300000004dffdddeddddddedbeeddaca66dfebbb963015ddb5dec9ca69ccb629b96410000","true-false-4":"01ad746effda7ded85aed87a9eedddedcccb8bcacec83487530000","scam-2-explain":"0001aeeceebedddcbbbeeee9ad86aeedc9bc97aeda730000000004dfdbeb9eddddca7339c75beedc65bc66ddc86be927bbb9bb74110000","true-false-11-explain":"0002dffeb4122cebefeefec8adccccc745ddb6bbdddbccbc74a85dc63276310000","roll-9-explain":"019eed83aefeb6104c9dedeeccdbaed734cedb995100018a45cec78bdcdb69ed6ab79734bddcb88643100000","true-false-7":"0002dfeffffed85beea4dedc87a46efebc99dd83224b949eb25ceeb46de94bdccb7bddca766420000","true-false-11":"016effc467eeddeddddbeeeeeb347ddcca7b75bdc97baecb97653000000","rollsum-3":"0015dfc69ee889bedeeeeb9cb8429c658ca47bb965410000","mystery-7-explain":"02cfe9334deeec8aa8730037effb67efedddcb612beeedc97da79dacced756cb66deb5887641000","true-false-8":"016efeeefeeebaeea479417dca43a967efdba425ca5aca32beeeec7addba98654300000","lesson-3":"0037efdda68efffb75deeeed838dc9bbb953118edb65dddbccddbcd934be912a77deedbdb78dc611000000002beec73deecdcb96aeeec78cb57dca6866d82564200000","oral-followup":"018ee76deea44debaeec64aee6497bcbba67bca3000018efdfdbecbdedab66dfb4a9523b99a42bedc97bec84200000000000004deeb68c78efe9534cda45deca983018ee96349dddcbaeecdddada34beeec8994cffeddc84a77cdeeb77532100000000002de99dec8cdfffe744beeeed97a997337eec623debca55dfffeedabefded83954bdc6102cedfeb6aa77efdcea4aedbddddca775300000","scam-16-explain":"0002dfd846cffec71002cc95100002ad7dffedd73cfdccbcc66dedddeeb9eec747b98dceea547dc954200000","true-false-intro":"004cfffeaed79effc8541000003ca8efecdeddcb43dd8cc7a9546befdbda42dfda7239ec7544beeeeda78beeeb73985b9422000000","mystery-2":"02dfffffe9efd934beb58c79da47effeb7aefc63ddabeea520000000015bec65cfeeee932deeedbbca639cb976530000","scam-5-explain":"0002dea8eeeceeee8255dc56dd7cdaccbdec68654100002cfeceb67dedd97dec845998733cedb66dd72abca9ca73000000","mystery-1-explain":"02cfe9335deeeb7aa872159cfffdeeeecc8203ccdb8cfffedb897ca69d9bcec656cb56dea4877520000","mystery-6":"0028effefedddec64bdeea5bed812ba46cdccbba87b83bdcbceddca774100000","roll-2":"02bfffe94bb87deedeefffeccb53cedcca76ddacecdca46deec865300000002dd6defc42978efeedadd93354200000","lesson-2":"00014beefeceeedb64cbdb34cc6c63cefeeffd77cc79c95bdcbbb8aeea7333bdddcdccb546dd95200000000002bfedde844deceeddc83bedcc85ac96dfecdc9ab9645530000","mystery-5":"015dfeefc9eec529c6bedbaeed839d843deddb63bcd85aeeeb8bb7200002ceaeebac88edcd76cc53cc9bcb631000000","rollsum-6":"0015aea753aeebbcdfeeeedbadca64bd75ac959b8442000000","supervisor-feedback":"018ec58ededdeecbedaefc9cec725cdb7bceeb58bdec9ccee829b724bcccc65cea459ba52874adb74320000000000018effdffeedeea58aa9300016edbeeab97ced813addca5a83bd941000003defc43db6bedcdcabc932aeca752000002bd9efb429dc96cea6333bdddddaccb54bba99da7cec87beea8cc9456420000","true-false-5-explain":"0002dffd8239eda6acc78ddedb8beeed9bc85bd9acb656dda75200016ee75ccc77dc729953aa8643000000","true-false-7-explain":"0047dffeda44cffeca5bb5dedca46dc67efecbbeacd83aeeed748eea5cedcbbb95aa64200000000","true-false-10":"02afeaddefebeb76efdca67eecba732cd95beec83bda755420000","scam-15":"02be749eeeedced937dc9dd94bedcbc86cec96102100002affe8439877410000","scam-6-explain":"0003dd9ceedbceeeeaad86beda74200002dfffffcaeed95dfeaed8dea4249dd946db9761004dfe96cfeeb56ca57eeddccdb7a956b852000000","true-false-6":"018ee9cecdfefeaeecbeddb749edb9539dd956ded86bb67db875300000","roll-10-explain":"0002dfec536c78dfd846decabeb4228dbed84ddeb55ca59a64cdeefdbddccacbbeb753100000","lesson-4":"015aeefd4332dfea313dd79ca6abced88dc9ccabddacec73000000000002dfffeea57dedd93229eb4ac8a6ac866beacacc9b94bb677debcddcbc946cc976420000","mystery-2-explain":"004bec658efdea302aeeed86ccccb76ce9a87643b97cefd62bdcccba66bcbba876410000","roll-5-explain":"01aeec63dfec5139ed85adb9da46dfd986200000036aefedddccce83beedcd85adc77bccdc75bca55cb85310000","lesson-reflections":"019ee84dedeeca95102dfc6cc764bedddc88dec78753300000002dfedffeed9bdba47edcb9522bdbb76c966ee9396cedcb68deedcdb58a79deed978777a412ceadea7dea5ba599ed86420000000004dffdfeacec42dfecdde824cea459a966ba9eb38cb8bcba89eed95a74b7acdc72aedb75ccdfea7a67bdc8489417c94200000016dfc6adb54dedb6102dfededbeeccb73beddcdddddb66644410000002aeddfe9414cccc847dddceaadb65cedcca57cb7bfecddb9dda7455300000002cffeddbc844b88d7b68ceedca53abba99ed32a63cec946deeb32beed83aa8449cc822bdb68cd7677431000019ee84dd738dfea6118eeaab458eeb7994a75cea4babec874000000000004dd6bea68eda5a75dc48a54aa8613ce9cee922bcbeddbecabcb65cc86347dedccc97545dfe94975beddbbb9eec852000000000019ee95dd7aeded84ba7cedcacea9addb923cdcbab89eefdb84ceddcdc9459eed9201aefffeaddbda8ceeeabab65339ddda865300000018eea4ce83dffda71002cb745deeeedffc69eca9b6be8277520000000018edeb547efe93bc83aed8316ed78cb8339efea6444ceedb67cfea7542000000000018effd54ceed75348ec6cdbeeddbbca756dd62214decca55dffedecabeecdc74954bca302deecdcdccdaccdc89b65cec84100004dd8ce94cdeec62adb62a956cb86420000","scam-7":"004beffe94dedcceed85aed99ccba98446da43cccb963200000","construction-timeline":"00029eebed63aec634ca6c87deeda9deedc937dedddc943410000000016efedebc845cdedca65a79eed93bedddca48cddedcc712cedcdaabeb5bc76ddba9643a7ad85429841000002beb5ceecddcb75dd7bdedddaa86420000002de9ada45dcb63cecdcbb97630015de9ada47ddc95dfdeeb68b9763000002de8bd93adeec75dedb6cedc99b98741015efb535dd9401aeeda59ddb89754200000","rollsum-10":"0013bffe87efb512cc747adba75ad75ac96cb867641000","lesson-1":"016dffffdabeec549eeb7520018a5dffcbecdcc6bed779dddda46c657cca9329eb74100000002dfeeedc73b825ddccdfecaddca5abed6a63dedca7ac739eecca58c965320000","scam-11-explain":"00014dffeeecefeeb46de820015eeacd9dc9efeec9bdecdeedc948a98868ee95b77dd73abdb8ca74100000","mystery-6-explain":"003dfe958efeffedbb9bd85ccbc76bedb9acba7565420000","scam-11":"002dfeceedddc526ddb74adcb839eedd95bbedca656da5bcb976310000","mystery-ask":"01aee844cfffc8accbade946ceed938ee96dffedca8b73dededbaa976530000","objectives":"02bd844cfeeeaedacdd63cdcaca7ab54aedefed8beeeceda6bd42deaeddeecced9420000000002de9bdceddb526beeeda9eeddeedbcddd9aaa849ddc633cdddc612bec73675300000001aee647d844ddb6badeadfedcb999832ce76deedcbedda5aec5c86cfd94794dedeb67cb611000000002c9558eeeecbebbdedcffd73adc934deb5abeddcbbb723cc7b95de6215dd74cdbba9cddb976420000","true-false-9":"018eceea33dec6cdabddbceeb6bc8ceddcba9996102bec9dcec56dfed538dd946be935bccacc85100000","roll-10":"01ad738efec87c8aec43bcdcaeeda8348edcdecbcc859dda5349875420000","scam-2":"02cebdfdddc94ceddb53dfedba8757db7ced824deddbcb99622200000","true-false-9-explain":"0147dffedb9dd76efedcdeea424ac6badedcdcca434bcb822aca712b9adabb8764300000","rollsum-12":"0016aeb854bfe922aea779ddb966db56cc9aedb985210000","true-false-8-explain":"0003dffe8325dfc6cdcb7cddcb96bb933bcb625ded9972000019844dd98bc95bc834bddcb88654100000","scam-12":"0002dfdec58ec52deddeecbccaeeccaaa8bed9439dd944ddb9ba632110000","scam-3-explain":"0002aefcedbecddcbaeeeec6cb56ddb96320000002cfebdb77efdb8bdbdeea4102cedbdb7bb55ddc86ae936bbb9bb84110000","purpose":"02dfdeebeddddc89efeffe832bdadffe83ba44bb79ddb75bdcbb953abde9422becc948ed7badedca7bed73232000000017dfd73ceb4ac55ceda49cb7117eeb7348dddddecba4aea85321000000000016ddea44cffc8bbbb5100015dfffd55ceb55accb67b944dd7bdbcddb85bee83014de92113decdb65dffeeddabeedec83867cb428d9216da6200000","pick":"000134dfffeceeedcaeddabeffd724c89c42bddddeec67cb79c95aca87761000002dd58eddbceb69b9ab89b82000003bffddcadcc935bca875300000","problem":"0002dfdc7cdbceee9429eda8761002cfe8beeeedeecac8aefc78b9bcb9302cfecdb9bb68eecdc7aa47dacdcb997533000000002cfffdecbed5a7644ceddcbcedb4aed5322bec739dc8acc945bed97a89a71000017eebefcefcdfea235aebcb7b65dd98bcecc76421000000000002dffeea5cefd9dd924beeeaaa429cc822cd93cea227eea428ccaaebacecdddb68ca511addecbb53956deda42aeedcec77bb7abeecbca66849c9742200000","roll-11":"019d73cedea6aeda635cd88edb5149efecdc73adcc9412dedccb99b9efc7bed94356420000","scam-13":"005dd6dfffd87dffdeebdeddd9bec77ceddccbaba44cea4996cda85310000","next-development":"02de87efda96db47eeedbbefdbdedd935deedcb945cddbefdc56cfebbb722adbb9224cc76dea38b54ceceda42aedcbbb86ac65debbc73a99dea53200000000002c96aefeca338ca7bebbcba7104dc88eea6bc745ddcebed614dddbcba539b66aeedd95cfeed9b98d897aa6487300000015efea6ca58dddc629eeddddd728b954420000","scam-14":"0026dd8ee7aeed85beb67eedbda7cffdab8338eeb966530000","roll-8-explain":"02dfeb43dffd92138d9de93dfddedcbcc85cc7dedd85beb5addcb7bdddb8ab76cb9765100000","true-false-4-explain":"0002dffea32beedcbaedaefd64cdcaeb5adcac98a7dd841000000018eceeefffdcddc65baaeeaba96beedbcdb79a739db7642100000","roll-12":"019d83cfeeb63de74dedefffcb7aeeb648bb8addec75bc838edaddabca8531000000","rollsum-11":"0004dffea46efc512cc746adb856db56beddcdeb986651000","roll-5":"02ce932aefeda59efccb52cfdccb9bdc76beda448887520000","benefits":"015dfebeffcbedcb946db38dc63cfea38b6bbb83bebdc9dedceec9314ddda33ceec61100000000002dfeedb3337effe84bedca88ca73665300000017ed8cbdb46eeeedb68c96ceb459aa728baec832becc733bee63b9897433aedddccdedbeec8ab957ccac7b97cdb743200000","mystery-8":"003cfe99efb54bddedc9bc735ceddc9bcb823ddc9875410002bfebdfeaaeea42addddca86420000","roll-4":"02bfffe94ccbbaeec6326c837efcda77955cc657dc8cc934da57a84200000018b64dfedceec649eecaefc524baada82210000","roll-3-explain":"02dfea33dffb5139efecb6bddda5beeeda4aa8bca769529edcccaa977654100000003dfd85ceadbdb9426ca5aedc846ed729bca7ca64100000","plan-1":"00014dfeea34de9212ded94ad9ded83aec736aeec69ca8bdcceffeda9dba63deb864200000019efd8444ceedecdeddddcced6a66cffd65cc7bd73aeecca5ac975320000","roll-8":"01ad739efed947edb62aa42ddccdcaab96ab47edbedbcb78626a96420000","rollsum-7":"004dffed8bee922aea647cda856da46bb63dd99766410000","scam-intro":"003aeffea24cd6db44ded97befb67cb958b84100000002dfdeeeb5dfdbc77ed8badeda49ba752bec7544beddddea7bdcb89b75320000","construction":"0027efeeeeea4aca6dcffdd7434beecb9725deedc9dc976520000001aee87eecdd748eeeedb7beeeedd87db39eb4bdc932aeeddc88bb9cedca9641000000","scam-14-explain":"0002cfd736bffdb7102cec934bbbeedc83dfecca9725cffcdd97bedcb6adc94366530000","mystery-4-explain":"017efe76dfffeddb953cd9eeeebaeeb73997bed89cddc959a44db9cdb864300000","roll-4-explain":"0001aefec516defffc8bdbadfd75beeca7ceb75b888610019ee85b87dea48dedbdfd822abacb74110000","mystery-3":"015debefeefc63ccbeedcca423cedddb7bdb7bc7ba79dddb8ddb98741100000","roll-2-explain":"019efd73dffd645deea645de74ca56efed9bdd834bedeeb79734cdc8543000000004bfeb5ceeed97cb989cdeeb5996aea47cccacc862100000","scam-4":"01aeededced85ceebdd85a8448cb877631000","mystery-9-explain":"0002dffedb9eeddc9615dffeddedcbcb9ee8aeeda43beb6accda632000000001ad7ddaefec6beeeb4a83deccb7368dc79daacceeb733adddb6acdb85420000","mystery-5-explain":"004bec658efdea315dfee97cdcdb76deaa887513ddddddcccb86adccba77530000","scam-3":"002cfffeeddcdfeb8dd746aedb6117eeeed726ba765200000","true-false-1-explain":"0037dffdcbda67db33cabeddb76cdca853bddcdeeb435bec942dfd87ba9cdca8664320000","roll-12-explain":"0002affc647eeefeedccbdfe9bcdda439dd945ab9add6347c79d927dc959c964100000","lesson-0":"0047efc535deb437da4beceea7bedcddacca42cedd8a745dedc8958eeb56dc8cea46ca742000000017effedb6b79b67eea37d95c9aa5bdd97a8765bec75aeea42bedcda6554310000","roll-6":"019d73cfefd79efb434bc7beeed97a8888b8db67dda59dda42dfeddedc9b627ec854310000","true-false-12-explain":"0002dffea34adceeeb89aeedddba7764101aeee85beec848cc856dc629aca9cb74100000","rollsum-4":"0002aefe87efb58aeeeeedcbada745da57cb53cca876420000","recommendations":"015dfeffeeeacdb44aeeca7b53dd937c9cec79deeec6aedcccdda7bbcffda4aeda535dddc63adaa75420000000001aee97bec43ceeeeddddb81002beed625ded97bba859b549eb6bb76dd941000016ed8bededc8dec63bc58ee94339b62becc85ceec8acde9455430000000003ccefeeb49bc97cfea985beb55aca97bd828ecdbabeebddc923ded835ca75310000000019ee9338db668ddcdb6bdb6458eeda67efda74aeeffc78a7aeeec97a9999b6bdcb9caca624320000","true-false-6-explain":"0037dffec8ac9eea32cedceffc9bcb999cefd6433dd85bb7bddec8cddcb945bc85310000","roll-9":"0002beeeffefcaeedca9eed9434cec62bedd8aefea764100000019c54dfed9aec9dd97dfeca8cc953000000","target-group":"019d83cedeceedeffe9436cc9b86cd93adcc936cc8dfec722cebdc8adda42bfedb835bddedcd99856dec86410000000002b89effc5aeceea63bdaeedb864200000000002dec62bdcc74ceddc839946dd79efdedcb54be967bcba57b84bdeefeda87741004dffc7dbdd89b9a944dd88cb66efd821002ce8c7a67d757bcb76cebdea65cfeedaca45bdca5565310000","hall":"03aedbcdbaefe8329dcdc749edddebcdb55dfecc959db6dfeceebaeda7565200000002dffeedcc757b7bdbc69dffdca53bcbaa8ec36a43ded956efea22cfed86ba744bcc722cdb59dc7778420000","safe":"0001ad79efc5deabedb5334cd869eeb549cbb87dfedeeeedcc84bed8776300000019efdedeb43ded636dfeb9534caedad98deea59dc838ddb54beda7851000","classquest":"015dabefc536efc7cedcec6335dfdbdd94cdec529a32cecca510005dfefe86ddbc8be96c9a9aeda9cb68ca7420000000","why":"03aedbcdbaeebeedddc98dfeffea33aebdefe94bb64ac87dec85adccba629bbeb4328ecdb57ee9bbdedda7aee84232000000016cfe94bec5ad75bfeb68cc8102dfc7443ceeddedbb68db964320000000","draw":"00001aeded737eeed757effed844ce95bc8aba5a98cddd97ab88ddcecdceb445ccc936da5ba43ab836db54bdc729eebdea68854310000000","hello":"2222125dffedced77efdfdacb9743320","course":"03aeebcdbcee98dffc9ed735dffeaba33bcc728ed77ee923bee922bddadeabdededea4ac9312ceeebca24a57efd932cffcdeb59cb8bdeeccd94874bc874210000","aim":"0000017ee8efeeeded85ccea314dddc614cec7bddbeeb6beddddcb77deb6365410000","group":"00002ceb7ceb24ddcec9ced8413decc99aa932cdbcb6aaa636dd7410000002cffeeeb9eea7dedbda9db45dd82598732c9befcaefddeeacdeb67debadd98b8ada63000000","tracker":"0002de96cfed648eeddcc538ec6ab8a949d656986300000004cfeceeeefc7bb9d9ad95cb5a8aeda7cb69ec68ba55ccceeddddcdda4bced639727dddb796bca6366310000","reason":"00015efebedb8dccefe84c829eedcdd429846ee979762003ccaefddecbeeeacedcbbb9ceedc936dcb836aa85210000000","detective":"0000019efb6dd54c936dfd7ad98beea422beceb34dd8644ceedc9debeeeeeddceeeedbdbdeb42000004dfcdec69985100019edcefdeeedb67ceca7730000","make":"0019efffddfe936c668dcadccca65bd749ec67aeeb9ceda8cec853100000001aeb623cdcc8ddeeda784aed73a939dceedccda88ba79ecaccc949cc9986674100","plan":"03aedacc926eeed932aeeeb52cebdb9dfec69db656541000000017ed767effea55dfd63cdea44dddcdba9dec79a65bda8dedbbeeddc614ddcb99710019ebbebbdecadddca8cc5aeffd86dea44774420000000","results":"00014dedc7b7644cddc939dc625aeeb566541000002cfdcedc7beedcbceddc949dcbb86bdddc79a7aba710005dc5cdea5adeeb7aca9b97cedb9410000002de9dfee83aca8bebadedceec623bb56ee967bcb65c74a85dd5117642000000","duration":"03aeebcda26effd932befeb52cebeb9efec69db656541000000","scam":"000000004cffea33dedb8c834beeedceda6300004dffe967efea5beeddfea7aca6ca5bedcda7cecbeee969a59bbcb75420000000000000000002bfffe65dfeedeaca35effebbdd469eeebdfc79b9c96ced9641000004dd63dedcdfdbeecc9ba547dc96432000000000000000","tickets":"005dfebeeefea42ab639dc79eeeeeeca86541000002bffd8bb7dc755cfeda9cccaadd979dc79844a8520000000000000000017ee878efdcec669efedec713cdc722cecc956bbceddcbdda865300000000000000","box":"0004cfebddaca7efecefeded99ddc54cedd957dc9642000000","wheel":"000002cfefeeb5cfeb523deccb65bc767dc75ceddda6aaadb677543000000000000000015dc89efffda9eea88edabc9b839dcbca79ccca7412000000000000","access":"000019eee834dfeb8bbba3000019efffc46eea45bcca68b845db6bdbcdcb75ced72015de52114decca45dfeeddcabeeddc75859da33ad723ad9520000","voices":"000014deec747effb4ad944dea413dea7cc9337dffc7543beedc779eeb8543100000000015dffe75ceee85334dd7cecdeedbbcb856ce92224decdb65dfffeddabeeded84965bcb412cfeddddccebcbec97b85bed95100002ce9beb5bdeed83adc73aa56cc96530000","board":"00001aeffdecadefc7efd64cd8314c72145ddc866ce935a78dddc97988769b7bddeeddcc967bb852100002b9ee657eea47dcd847dfd847cda64aed94aaacca51015deededcb7ac959ec78ddbc9accca76643100","recall":"0000019eeeb6ac68efd9435cd85aeeca98201aee8644adddccbeebeddbd944ceeeb7a86dffeddc74a68defea775320000000","giving":"0012dfe74de94dedceeda8beeeeccca647ec45dd55cffc9ceeecbdeda7421113cd64dedceeddceb425ddb749743000","change":"03aedaccba9eeaba7bed8139ddca6a83be941000003defd53db7beddddabc932aeda762000002bdaefb428dca6ceb6443bdddddacdb64bbaa9da7bec87beea8cc9456520000","cards":"015dfeaedada9efea446ceea66ddd83aeddb512cc7788410002cffffedda432aefe96cc67dc65bb8655300000","class":"019d83cedeceedeffe9436cc9b86cd93adbc936cc8dfec722cebdc8adda42bfedb835bcdedcd99856dec86410000000002b89effc5adceea63bdaeedb8642000000","stake":"000001aeeb79efffda61001ac52cecdbeecbedc7ceed9b8aeea48cecb42cd8bc76bdfe748cc87cb6ad76bccd76b8de96a732dea621000000000002dffcceeeddccc66efcdb6bbda9dfb413aed89c66d93bcbc75beecca58ddda514decada9885332000","equipment":"00004c9ed7bedfecde98cffc9a645cccced5957effb632dfeddbb934dedb58efeedb97530000000001aecadde86dfffdba61000001aefeedfffd725eeb64bc534de88ddbdeddceecbaaba81002bfe932adcc8bc9dd96cedbeedc92497c85ca386586300000","support":"000003ddb53bdcc78eeddb63a85aec6aefdddca44ce867bbba68b74bdeefec987620004deebbdced69b7a734dd7aca57efd720002de8c6a5bd657ccb66deaee967dfeedbca44cdc9456420000","limits":"0000019eeec75deeed726cea48aa74adadfeddec749ddca5847ed729a54ceddcb55dec84310000000002b73dfd97efdecceeb97aeeb961005dc5ddb647eda7dec65cc725dcefecdbadfeddecdc8bdeedb78a87adec43cfedbeb9cdccbc845cca86521000","pass":"0002bc5aeefd8eea754beeeefdb7cec7ada429efeb438efdea36eecedeeed88de937b6bec7ccbed944876410","time":"00029eebed63aec634ca6c87deeda9deedc937dddddc943410000000016efedebc845ceedca65a79eed93beddcca48cddedcc712cedcdaabeb5bc76ddba9643a7ad85429841000","school":"03aeebcda26dfffeacd75dd6cdfe84bd99424dedcdc9ddc734bba85bedba6bcadbedbebabdec59dedeeddd7aefc87520000","roll":"002bfffffffea7dfeb44dea6dd766ba985100002cb7dfeeee8548d768eeca84102b94dfec88dcdcdacbaddcbdd9a612bdc847deedc628ec830002bdadb9bbbca7553000000","follow":"0000019eeeb6ac68efd9434cc85aeec9972019ee8644adddccaeebdcdbd944cdedb7a86dffeddc64a68ddeea77532000000000002de89edb7defffd644ceeeec87a99633aeea514decca45dffedecabeeddc74944cdb3002deefeb6b97beedce83bedcdeddca76420000","together":"0002dfedfffed9cdc93aedcb8412cdcb66c866de9895dedca5aefeddda4997bdeec8787899312de9ee89ee95b95aaec863100000","rights":"002dffd8aed79efc622cfecdfeb633a832aefdcc65cda5abedc976420000000015efdda4adcaefdacc56c65da3bdc57db6aedcc7ceedb7754300000002dfddedb53ceb5aeeeedb54ad9ddc76dec835bc79ed95ad943954aec8530000002aed79eecdbcdeeda8deeeeec527ec6bdc66decbbab94bb88decb76300000016d84dea9cfecddb634cdda43cfed98d935dfdddccffdb8ab77ee839cdb8ed731000"};
 function articulation(){
+ if(speaking?.chatVoice)return liveMouth();
  const key=tour?.shot?.key||manual?.track?.dataset.narration||speaking?.key,values=envelopes[key];
  if(!values)return null;
  const track=manual?kelReader:narrator;
@@ -345,7 +577,7 @@ function journeyTo(list,emergency=false){
  ground=null;
  const now=sec(),first=list[0],pt=target(first);
  if(!safeTarget(first,pt))return rescue();
- if(!move&&anim.action==='Slip')y=Math.min(bottom(),y+size*.585*slipAmount(clamp((now-anim.start)/anim.duration)));
+ if(!move&&anim.action==='Slip')y=Math.min(bottom(),y+size*.526*slipAmount(clamp((now-anim.start)/anim.duration)));
  const startPose=move?.prior||anim;
  const seated=move?.rise?move.weight*easeIn((move.start-now)/move.rise):seatWeight(now);
  const carried=anchor?.gear||move?.gearTrip;
@@ -462,14 +694,6 @@ function onScroll(){
 function canCatch(o){
  return !!o&&!o.gear&&!o.lip&&o.edge==='top'&&o.node.offsetHeight>=size*.60&&o.node.offsetWidth>=size*.6
 }
-// The web page stays live. The back layer ends at the exact edge, while
-// front-facing knuckles hook over the edge in the transparent effects layer.
-function coverEdge(opts,cy){
- if(opts.action!=='Slip'||!anchor){if(canvas.style.clipPath)canvas.style.clipPath='';return}
- const edge=clamp(.5+(y-cy)/size);
- canvas.style.clipPath='inset(0 0 '+((1-edge)*100).toFixed(3)+'% 0)'
-}
-
 function approach(spot,mode='work'){
  if(!spot)return;
  const dx=spot.x-x,dy=spot.y-y,dist=Math.hypot(dx,dy);
@@ -803,7 +1027,7 @@ function tick(ms){
  lookY+=((aim?Math.tanh((fy-pointer[1])/dist):0)-lookY)*gain;
  attentionLevel+=((aim?1:0)-attentionLevel)*gain;
  const budget=rig.api==='CPU 3D' ? .052:move||aim||anim.spec ? .011:readingNow() ? .027:.021;
- const render=t-lastDraw>=budget;
+ const render=t-lastDraw>=budget||anim.action==='Slip'&&t<next;
  if(chat){
   if(!render)return;
   lastDraw=t;
@@ -836,11 +1060,11 @@ function tick(ms){
  const high=anchor?.gear||move?.gearTrip;
  x=clamp(x,left(),right());y=clamp(y,minimum()-.20*size*sitting,bottom());
  walker.classList.toggle('kb-balcony',!!tour?.film&&!move&&y<floor()-size*.4);
- const cx=x,cy=y-.386*size+sitting*.246*size+slipped*.585*size;
+ const cx=x,cy=y-.386*size+sitting*.246*size+slipped*.526*size;
  const bound=!high&&!tour&&!manual&&!ride&&flow()&&(!move||move.world!=null);
  if(bound&&!anchor&&!move&&ground==null)ground=y+scrollY;
  if(!bound)ground=null;
- coverEdge(opts,cy);walker.classList.toggle('kb-behind',opts.action==='Slip');
+ walker.classList.toggle('kb-behind',opts.action==='Slip');
  walker.classList.toggle('kb-service',!!high);
  place(cx,cy,bound,slipped||sitting||high?0:(opts.shadow??1)*.8);
  const perched=!ride&&!anchor&&(!move||move.world!=null)&&y<floor()-3&&!manual&&!tour&&!stop;
@@ -848,7 +1072,7 @@ function tick(ms){
  if(anchor?.gear)showRail(Math.min(y+size*.45,floor()),.84);
  if(render){
   lastDraw=t;
-  rig.draw({...opts,t:stop?0:t,speechLevel:stop?null:articulation(),attention:attentionLevel,lookX,lookY,seat:false,accent:colours[pref.colour]||ink,slipped,handPoint:collectHands});
+  rig.draw({...opts,t:stop?0:t,speechLevel:stop?null:articulation(),attention:attentionLevel,lookX,lookY,seat:false,accent:colours[pref.colour]||ink,slipped,ledge:slipped?clamp(.5+(y-cy)/size):1,handPoint:collectHands});
  }
  if(render||!opts.trick&&opts.action!=='Slip')drawProps(opts,cx,cy,bound);
  else if(!stageFX.hidden){paintLayer.style.left=cx+'px';paintLayer.style.top=cy+'px'}
@@ -1072,25 +1296,6 @@ function drawProps(o,cx,cy,bound){
  const lip=y-cy;
  if(o.action==='Slip'){
   ctx.globalAlpha=easeIn((p-.13)/.12)*easeIn((.87-p)/.14);
-  function fingers(at,grip){
-   ctx.save();ctx.globalAlpha*=grip;
-   const xpos=clamp(at,-s*.256,s*.256);
-   ctx.translate(xpos,lip);ctx.scale(s/139,s/139);
-   ctx.fillStyle='#02072069';ctx.beginPath();ctx.ellipse(0,4,9.6,4,0,0,Math.PI*2);ctx.fill();
-   line2(-7,0,7,0,'#171d40',5.8);
-   line2(-6,0,6,0,'#bcc9ed',4.5);
-   for(let k=-1;k<=1;k++){
-    const end=k===0?5.4:4;
-    line2(4*k,0,4*k,end,'#151d3d',4.9);
-    line2(4*k,0,4*k,end,'#a3b6de',3.3);
-    line2(4*k,-.2,4*k,1.1,'#f2f9ff',2.7)
-   }
-   line2(-2,-2.3,2,-2.3,color,1.45);
-   ctx.restore()
-  }
-  fingers(hx,1);
-  if(p>.51)fingers((handData[-d]?.[0]??(-d*.18))*s,easeIn((p-.51)/.11));
-
   if(p>.26&&p<.55)flecks(hx,lip,4,(p-.26)/.29);
   if(p>.18&&p<.47){const b=(p-.18)/.29;line2(-13,-s*.42-b*7,-16,-s*.483-b*7,gold,2.6);dot(-12,-s*.391-b*7,1.7,gold)}
 
@@ -1294,7 +1499,11 @@ function adjustPreferences(raw){
  entry(feedback);previousAction=null;
  if(flow()){
   serviceRequested=true;
-  confirmTimer=setTimeout(()=>{if(!panel.hidden&&!field.value.trim()&&document.activeElement!==get('custom'))closeChat(false)},1250)
+  confirmTimer=setTimeout(function finish(){
+   if(panel.hidden||field.value.trim()||document.activeElement===get('custom'))return;
+   if(speaking){confirmTimer=setTimeout(finish,450);return}
+   closeChat(false)
+  },1250)
  }
  return true
 }
@@ -1306,7 +1515,7 @@ for(let n=1;n<=5;n++){
 }
 titles['film-0']='ClassQuest video';titles['games-0']='ClassQuest';
 const abridge=(s,n=325)=>s.length>n?s.slice(0,n-1).replace(/\s+\S*$/,'')+'…':s;
-const link=(id,label)=>[label||titles[id]||'Show me',()=>go(id)];
+const link=(id,label)=>[label||titles[id]||'Show me',()=>go(id),id];
 const play=g=>['Play '+g.title,()=>launch(g)];
 const doc=(d,num=1)=>[d.title+(num>1?' · '+num:''),()=>launch(d,num)];
 const ask=q=>null;
@@ -1331,6 +1540,7 @@ function openChat(from=icon){
  (mobile()?get('close'):field).focus({preventScroll:true})
 }
 function closeChat(focus=true){
+ cancelSearch();
  if(panel.hidden)return;
  hush();panel.hidden=true;walker.append(canvas);
  for(const b of [icon,walker])b.setAttribute('aria-expanded','false');
@@ -1354,7 +1564,7 @@ get('speak').onclick=()=>{
  pref.voice=!pref.voice;save();hush();
  if(pref.voice){
   if(globalMute()||!pref.volume)return entry('Site audio or narration is turned down. You can change it in Settings.',[['Open settings',preferences]]);
-  speak(lastChatKey||'hello')
+  if(latestReply)readReply(latestReply)
  }
 };
 document.addEventListener('pointerdown',e=>{if(!panel.hidden&&!panel.contains(e.target)&&!icon.contains(e.target))closeChat(false)},true);
@@ -1375,6 +1585,7 @@ function entry(text,choices=[],user=false){
   row.append(group)
  }
  log.append(row);
+ if(!user)offerVoice(row,text,choices);
  while(log.children.length>80)log.firstElementChild.remove();
  log.scrollTop=log.scrollHeight;
  if(row.offsetHeight>log.clientHeight-12)log.scrollTop-=row.offsetHeight-log.clientHeight+14;
@@ -1382,30 +1593,19 @@ function entry(text,choices=[],user=false){
 }
 
 function answer(text,opts=[],act='Talk',record=null){
- if(!record){
-  const i=faq.findIndex(a=>a[2]===text);
-  record=({2:'aim',4:'class',5:'change',6:'access',7:'time',8:'plan',10:'recommendations',11:'limits',12:'follow',13:'results',15:'group',16:'equipment',17:'course',18:'objectives',19:'why',20:'together'})[i];
- }
  const out=entry(text,opts);
  previousAction=opts.find(Boolean)?.[1]||null;
  if(!panel.hidden)pose(act,act==='Talk'?1.84:2.7,1,0);
- if(record){
-  const b=document.createElement('button');b.className='kb-replay';b.type='button';
-  b.setAttribute('aria-label','Play this recording');b.title='Play this recording';
-  b.innerHTML=svg('M11 4 5 9H2v6h3l6 5z M15 9q3 3 0 6m3-9q6 6 0 12');
-  b.onclick=()=>{
-   if(globalMute()||!pref.volume)return entry('Enable narration and audio in Settings to hear this clip.',[['Settings',preferences]]);
-   if(speaking?.key===record)hush();
-   else if(!media()&&!player.open){lastChatKey=record;playClip(record,'replay')}
-  };
-  out.firstElementChild.append(b)
- }
- speak(record);log.scrollTop=log.scrollHeight;return out
+ if(record===false)return out;
+ const hit=faq.find(a=>a[2]===text);
+ const src=hit?.[0]||opts.find(Boolean)?.[2]||(/^Chapter \d/.test(text)?'chapter-'+text[8]:/^Lesson \d ·/.test(text)?'lesson-'+text[7]:null);
+ dialogue={};
+ if(src&&el(src)){dialogue={kind:'report',text,refs:[src],n:src.startsWith('lesson-')?+src.slice(-1):0};cite(out,[src])}
+ return out
 }
-function welcome(){
- entry('Hi, I’m KelloBot.');speak('hello')
-}
+function welcome(){entry('Hi, I’m KelloBot.')}
 function clearChat(){
+ cancelSearch();latestReply=null;dialogue={};
  hush();lastChatKey='';lastGame=null;log.replaceChildren();topic='';lesson=0;previousAction=quiz=null;deck=[];score=tries=0;field.value=''
 }
 get('form').onsubmit=e=>{e.preventDefault();const q=field.value.trim();if(q){field.value='';send(q)}};
@@ -1994,7 +2194,7 @@ function checkQuiz(raw){
  const q=quiz;if(!q)return false;
  const opt=q.set.options.find(x=>norm(x)===norm(raw));
  if(!opt){quiz=null;return false}
- all('button',q.row).forEach(b=>b.disabled=true);
+ all('.kb-options button',q.row).forEach(b=>b.disabled=true);
  tries++;if(opt===q.key)score++;quiz=null;
  data[q.sound+'-explain']=[6,[0,q.key+'. '+q.why]];
  answer((opt===q.key?'You got it! ':'The answer is “'+q.key+'”. ')+q.why+'\nScore · '+score+' / '+tries,[['Another question',()=>quizMe(q.only)],link('lesson-'+q.n),['Finish quiz',()=>{answer('You got '+score+' out of '+tries+' right this round.',[ask('Games'),ask('Lessons')],'Cheer');tries=score=0;deck=[]}]],opt===q.key?'Cheer':'Nod',q.sound+'-explain');
@@ -2039,39 +2239,7 @@ function near(a,b){
 }
 const skip=new Set('the and can you about how please give tell where when which have was are for this that there did does could who what with were get why kelvin kellobot lesson his she they students student from some like their will has show more would any here your explain want find research grade online digital tell'.split(' '));
 const words=s=>[...new Set(norm(s).split(' ').filter(x=>x.length>2&&!skip.has(x)).map(x=>x.replace(/s$/,'')))];
-let sources;
-function search(raw,filter){
- if(!sources){
-  sources=[];const add=(body,ref,num,n=0)=>{
-   if(body.length>16&&/[a-z]/i.test(body))sources.push({body,ref,num,n,terms:words(body)})
-  };
-  for(const n of all('.topic[id] p,.topic[id] li,#references li')){
-   const id=n.closest('.topic[id],#references')?.id;if(titles[id]&&!n.closest('.resource-lesson'))add(n.textContent.trim(),id)
-  }
-  for(const [i,num,txt] of kelloLibrary.pages)for(const phrase of txt.split('\n'))add(phrase,i,num,docs[i].lesson);
-  for(const [n,txt] of kelloLibrary.clips)add(txt,'film-'+n,0,n)
- }
- const ws=words(raw);if(!ws.length)return [];
- const scored=[];
- for(const s of sources){
-  if(filter&&s.n!==filter)continue;
-  let count=0,value=0;
-  for(const w of ws){
-   let k=s.terms.indexOf(w)!==-1?1:s.terms.some(v=>near(w,v)) ? .79:0;
-   if(k){count++;value+=k*(1+w.length/12)}
-  }
-  if(count<Math.ceil(ws.length*.62))continue;
-  scored.push([value/(1+.005*s.terms.length),s])
- }
- scored.sort((a,b)=>b[0]-a[0]);return scored.slice(0,3).map(x=>x[1])
-}
-function lookup(raw,n=0){
- const found=search(raw,n);
- if(!found.length)return answer('I couldn’t verify that in the portfolio. I can put your question in Kelvin’s form for you to review. Sending it requires a connection.',[['Ask Kelvin a question',()=>contact(raw)],ask('Help')],'Think');
- const a=found[0],ref=s=>typeof s.ref==='number'?doc(docs[s.ref],s.num):link(s.ref);
- const opts=found.map(ref).filter(([label],i,arr)=>arr.findIndex(k=>k[0]===label)===i);
- answer('I found this in '+opts[0][0]+'.\n“'+abridge(a.body,270)+'”',[...opts,['Ask Kelvin',()=>contact(raw)]],'Think')
-}
+
 function chaptersMenu(){answer('Which part of the study would you like to explore?',chapters.map(([id,name],i)=>link(id,(i+1)+' · '+name)).concat([link('references'),link('miscellaneous')]))}
 function lessonMenu(){answer('The four lessons are in Chapter 3. ',lessons.map((l,i)=>link('lesson-'+(i+1),(i+1)+' · '+l.name)).concat([link('classquest')]))}
 function lessonInfo(n){lastGame=null;
@@ -2142,7 +2310,7 @@ function smart(q,raw,chap,num,n,cmd,question){
  }
  if(/quiz|test me|challenge me|ask me a question/.test(q))return quizMe(num>0&&num<5?num:0);
  if(/^(?:who (?:created|designed|made|built|programmed|developed) you|your creator|who is your creator)/.test(q))return answer('Kelvin Sooknanan created me for his Practicum II portfolio. My blazer and tie are based on his college suit.',[link('home','Meet Kelvin'),ask('What is the study about?')]);
- if(/your voice|whose voice|who (?:is )?(?:speak|voic)|sound like/.test(q))return answer('My voice is Liam. I use recorded clips for the tours, the quizzes and the answers I can narrate.',[ask('Tour')],'Talk','hello');
+ if(/your voice|whose voice|who (?:is )?(?:speak|voic)|sound like/.test(q))return answer('My voice is Liam. I can read my chat replies aloud, including answers I put together from Kelvin’s portfolio.',[ask('Tour')],'Talk','hello');
  if(/^(?:and |what about |how about )(?:number )?([1-5])$/.test(q)&&before)return chapterAnswer(Number(q.at(-1)));
  if(relative&&!cmd&&before&&!/lesson/.test(q))return chapterAnswer(clamp(before+(/next|following/.test(q)?1:-1),1,5));
  if(relative&&n&&n<=4&&!q.includes('chapter')){
@@ -2203,9 +2371,482 @@ function smart(q,raw,chap,num,n,cmd,question){
  return false
 }
 
+// Derive counts, timings and comparisons from the plans. Keep observations
+// separate from targets and use the report when the question asks for evidence.
+function evidence(q,raw,ns,game,prev){
+ const n=ns[0],numbers=ns.length?ns:[1,2,3,4],p=book.plans[n];
+ const pages=numbers.map(i=>['plan-'+i,book.plans[i].pages[0]]);
+ const pair=numbers.length>1;
+ if(/^(?:how|where) (?:did|does|can|should) (?:kelvin|he|the teacher) (?:find|know|measure|assess|check|evaluate|test)/.test(q)&&prev.first&&prev.kind==='objectives'&&!/lesson|objective \d/.test(q)&&/it|that/.test(q)){
+  return planResponse('how assessed',[prev.n],'objectives',[null,prev.n,prev.first],raw,false)
+ }
+ if(/(?:video|film|clip|recording)/.test(q)&&/how long|duration|runtime|length/.test(q)){
+  const found=records.filter(r=>r[5]==='media'&&(!n||r[2]===n)&&/ seconds$/.test(r[4]));
+  if(found.length){
+   const mins=r=>{const s=Math.round(+r[4].match(/([\d.]+) seconds$/)[1]);return Math.floor(s/60)+' min '+s%60+' sec'};
+   return fact(found.map(r=>r[1]+' · '+mins(r)).join('\n'),unique(found.map(r=>r[0])))
+  }
+ }
+ if(/how many.*(?:objective|target|goal)|(?:objective|goal).*how many/.test(q)&&!n&&/entire|in total|altogether|lessons|four plans|lesson plans/.test(q)){
+  return planResponse(q,numbers,'objectives',null,raw,false)
+ }
+ if(/(?:fewest|most|more|least|fewer|same number).*(?:objective|learning goal)|(?:objective|goal).*(?:most|fewest|same number)/.test(q)&&pair){
+  const counts=numbers.map(i=>book.plans[i].objectives.length);
+  const target=(/fewest|least|fewer/.test(q)?Math.min:Math.max)(...counts);
+  const chosen=numbers.filter((_,i)=>counts[i]===target);
+  return fact((chosen.length>1?'Lessons '+chosen.join(' and ')+' each have ':'Lesson '+chosen[0]+' has ')+target+' specific objectives. '+numbers.filter(i=>!chosen.includes(i)).map(i=>'Lesson '+i+' has '+book.plans[i].objectives.length+'.').join(' '),pages)
+ }
+ if(/(?:longest|shortest|longer|shorter|most time|least time|how much longer|more time)/.test(q)&&/lesson|activit|game|stage|introduction|closure|conclusion/.test(q)&&!/mak|develop the|create|build|construct/.test(q)){
+  const pool=numbers.flatMap(i=>{
+   const plan=book.plans[i],j=stageIndex(q,plan);
+   return plan.stages.map(([label,m,t,l,pg],k)=>({n:i,m,pg,label,what:label==='Developmental Stage '+(plan.stages.length-3)?['','CyberTown','Hallway Dash','Credit Detective','Knock Knock'][i]:label,k})).filter(x=>j!==null?x.k===j:/digital|game/.test(q)?x.k===plan.stages.length-3:true)
+  });
+  pool.sort((a,b)=>(/shortest|least time/.test(q)?1:-1)*(a.m-b.m));
+  if(pool.length){
+   const chosen=pair?numbers.map(i=>pool.find(z=>z.n===i)).filter(Boolean).sort((a,b)=>pool.indexOf(a)-pool.indexOf(b)):pool.filter(r=>r.m===pool[0].m);
+   const extra=pair?' The difference between the longest and shortest is '+Math.abs(chosen[0].m-chosen.at(-1).m)+' minutes.':'';
+   return fact(chosen.map(z=>'Lesson '+z.n+' · '+z.what+' takes '+z.m+' minutes.').join('\n')+extra,chosen.map(z=>['plan-'+z.n,z.pg]))
+  }
+ }
+ if(n&&/\b(?:handout|review sheet)\b/.test(q)&&/what (?:does|is|was|are)|summari|outline|overview|describe|contents/.test(q)&&!/\b(?:page \d|phishing|scam|password|safe action|visitor|question \d|credit|plagiarism|privacy|right to|definition)\b/.test(q)){
+  const id=n===4?'review-4':'handout-'+n;
+  const sheets=report(id);
+  if(sheets.length)return fact(sheets[0][1]+'\n'+sheets.map(r=>r[4]).join('\n\n'),sheets.map(r=>[r[0],r[3]]),{kind:'page',n})
+ }
+ if(n===4&&/review sheet|handout/.test(q)&&/question [123]|code sent|friend posts|popular post/.test(q)){
+  const j=/question 1|code sent/.test(q)?0:/question 2|friend posts/.test(q)?1:2;
+  return fact(['Keep the six-digit code private. A visitor who asks for it is asking for a security code.','The right to privacy applies. A friend should ask before posting a picture that includes you.','Check the claim against a trusted source before sharing it. That supports the right to accurate information.'][j],[['review-4',1],['plan-4',1]],{n,kind:'page'})
+ }
+ if(/how long.*(?:games|activities)|(?:how many|total|sum|combined|altogether|how much|percentage|portion).*(?:minutes?|time|hours?)|(?:time|duration).*(?:across|combined|in total)/.test(q)&&/(?:all|combined|together|total|each|lessons|across|proportion|percentage|portion|altogether|games|activities)/.test(q)&&!/built|created|developed|construction|took to|made|make|prepar/.test(q)){
+  const stage=/\bstage \d|introduction|closure|conclusion/.test(q);
+  const times=numbers.map(i=>{
+   const plan=book.plans[i],last=plan.stages.length-3;
+   const j=stage?stageIndex(q,plan):/digital game|computer game|video game/.test(q)?last:null;
+   const selected=plan.stages.filter((a,k)=>j!==null?k===j:/developmental/.test(q)?k>0&&k<=last:/\b(?:games?|activities)\b/.test(q)?k===last||k===last-1:true);
+   return selected.reduce((m,x)=>m+x[1],0)
+  });
+  const total=times.reduce((a,b)=>a+b,0),whole=numbers.length*70;
+  if(n&&!pair&&/(?:games|activities)/.test(q)&&!/digital game|computer game|video game/.test(q)&&!stage){
+   const names=[[],['Roll and Decide','CyberTown'],['Spin the Wheel','Hallway Dash'],['Mystery Box','Credit Detective'],['True or False','Knock Knock']][n];
+   const pairStages=book.plans[n].stages.slice(-4,-2);
+   return fact('Lesson '+n+' allocates '+total+' minutes to the two games. '+names[0]+' takes '+pairStages[0][1]+' minutes and '+names[1]+' takes '+pairStages[1][1]+' minutes.',pairStages.map(r=>['plan-'+n,r[4]]),{n,kind:'time'})
+  }
+  if(total)return fact(numbers.map((i,k)=>'Lesson '+i+' · '+times[k]+' minutes').join('\n')+'\n'+(pair?'Total · '+total+' minutes':'')+(total>=120?' ('+Math.floor(total/60)+' hours and '+total%60+' minutes).':'')+(total<whole?' That’s '+Math.round(total/whole*1000)/10+'% of the planned time.':''),numbers.flatMap(i=>[['plan-'+i,book.plans[i].pages[0]],['plan-'+i,book.plans[i].stages.at(-1)[4]]]))
+ }
+ if(/what (?:did|could) (?:students|they|learners|pupils|the class|grade 7a) (?:learn|achieve|understand|remember)|how (?:do|did|can) (?:you|kelvin|we) know|were .*objectives.*(?:met|achieved)|evidence of (?:learning|improvement)|were (?:they|students) successful|how effective/.test(q)&&!/objective \d/.test(q)){
+  const obs=n?'Kelvin’s reflection on Lesson '+n+'\n“'+report('lesson-reflections').find(r=>r[2]===n)[4]+'”\n\n':'';
+  return fact(obs+'Kelvin checked understanding by listening to individual explanations. In the later oral follow-up, students recalled key terms and described how they would respond to familiar situations. This gives evidence of what they could explain, but it doesn’t establish how many met each objective.',[...(n?['lesson-reflections']:[]),'lesson-evaluations','oral-followup'],{n,kind:'report'})
+ }
+ if(/(?:which|what) (?:specific )?objective|objective.*(?:associated|match|relat|link)|which (?:stage|activity|game).*objective/.test(q)&&!game&&!/objective \d/.test(q)&&!/\bobjectives\b/.test(q)){
+  const keys=terms(q).filter(w=>!['objective','specific','learn','know','skill','stage','teach','require','should','expect','target','identify','student','involve','relate'].includes(w));
+  const matches=numbers.flatMap(i=>book.plans[i].objectives.map((o,k)=>({n:i,j:k+1,words:terms(o+' '+checks[i][k])}))).map(r=>({...r,h:keys.filter(w=>r.words.includes(w)).length})).sort((a,b)=>b.h-a.h);
+  if(matches[0]?.h&&matches[0].h>matches[1]?.h)return planResponse(q,[matches[0].n],'objectives',[null,matches[0].n,matches[0].j],raw,false)
+ }
+ if(/(?:which lesson|where|what lesson|lessons?).*(?:plagiarism|phishing|scams|online dangers|cyberbullying|giving credit|digital rights)|(?:phishing|scams|plagiarism|cyberbullying).*(?:which lesson|where)/.test(q)&&!n&&!/specific objectives?/.test(q)){
+  const i=/plagiarism|giving credit/.test(q)?3:/digital rights/.test(q)?4:2;
+  return fact('Lesson '+i+' · '+lessons[i-1].name+'\n'+script('plan-'+i),[['plan-'+i,1],'lesson-'+i],{n:i,kind:'topic'})
+ }
+ if(/how.*(?:dice|die|picture board).*(?:work|choose|used|play|number)|why.*(?:two|2|second|0|zero).*(?:die|dice)|what.*(?:die|dice).*(?:show|face|numbers)|why.*(?:die|dice).*(?:6|zero|0)/.test(q)&&!/cardboard|make|build|construct/.test(q)){
+  return fact('The first die gives 1 to 6. The second has three faces marked 0 and three marked 6. Adding 0 selects pictures 1 to 6, while adding 6 selects pictures 7 to 12. That lets one roll reach every picture on the board.',[['die-1',1],['die-2',1],['picture-board',1]],{n:1,kind:'case'})
+ }
+ if(/how many.*(?:cards|statements|tickets|cases|visitors|missions|situations|pictures|scenarios|examples)/.test(q)&&n&&!/objective|powerpoint|slides|must|need|should|correct|expected|classify|identify/.test(q)){
+  const playable=/visitor|cases|mission|knock knock|cybertown|hallway|detective/.test(q);
+  const rows=records.filter(r=>r[2]===n&&r[5]===(playable?'case':'card'));
+  const count=unique(rows.map(r=>r[3])).length;
+  if(count)return fact((playable?['','CyberTown','Hallway Dash','Credit Detective','Knock Knock'][n]:rows[0][1].split(' ·')[0])+' has '+count+' '+(playable?['','situations','missions','cases','visitors'][n]:['','pictures','tickets','cards','statements'][n])+'.'+(n===2&&!playable?' There are four tickets per category.':''),[rows[0][0]],{n,kind:'case'})
+ }
+ if(/(?:who|which|what|where|how|why|cite|source|reference|year|book|find|author)/.test(q)){
+  const citations=report('references').filter(r=>{
+   const words=clean(r[4]).split(' ');
+   return words[0].length>3&&(' '+q+' ').includes(' '+words[0]+' ')||q.includes(words.slice(0,3).join(' '))||/critically reflective teacher/.test(q)&&words[0]==='brookfield'
+  });
+  if(citations.length){
+   const sections=records.filter(r=>r[5]==='report'&&citations.some(c=>clean(r[4]).includes(clean(c[4]).split(' ')[0])));
+   return fact([...sections.map(r=>'“'+r[4]+'”'),...citations.map(r=>r[4])].join('\n\n'),[...sections.map(r=>r[0]),'references'],{kind:'report'})
+  }
+ }
+ if(/which scholar|which author|in the literature|reference list|literature review.*(?:mention|name|cite)|research.*(?:illustration|instruction|evidence)/.test(q))return lookup(raw,0,'report reference');
+ if(/(?:lesson|stage|activity).*(?:participation points|points recorded)|(?:how|when|where|who).*(?:award|record|track|keep|assign|tally|earn|give|count).*(?:points|participation)|how (?:are|were) (?:the )?points/.test(q)&&!/classquest.*(?:create|made|built)/.test(q)){
+  return fact('Kelvin used ClassQuest to choose a student for a turn and record participation points. In Lesson 1, the points also count towards the team and carry over. Lesson 4 ends with the totals from all four lessons.',['classquest-game',['plan-1',2],['plan-4',2]],{kind:'report'})
+ }
+ if(n&&/(?:how many|what number|how much|what percentage).*(?:correct|safe action|step|classify|identify|statement|pass|example|situation|need|should|must|visitor)|(?:minimum|out of|at least).*(?:correct|actions?|cards?|situations?|examples?|visitors?)/.test(q)&&!/students (?:passed|scored)|marks/.test(q)){
+  const j=game?.[2]||(/slides|discussion|examples|statements/.test(q)?1:/visitors|steps|situation/.test(q)?checks[n].length:0);
+  return planResponse('explain how assessed',[n],'objectives',j?[null,n,j]:null,raw,false)
+ }
+ if(/(?:what|which) (?:is |are |was |were )?(?:the )?(?:main |research )?(?:topic|subject|title) (?:of |for )?(?:the |his )?(?:study|project|portfolio)/.test(q)){
+  return fact(faq[1][2],['home','problem'])
+ }
+ if(/(?:chapter|ch) [1-5]/.test(q)&&/about .+|say|mention|findings|evidence|state|describe how|discuss|why|which|compare|explain how|what (?:problem|challenge|limitation|approach|benefit|recommendation|change)/.test(q)&&!/about (?:chapter|ch) [1-5]$/.test(q)){
+  const chapter=q.match(/(?:chapter|ch) ([1-5])/)[1];
+  const match=[['problem','purpose','objectives','limitations'],['target-group','teaching-approaches'],['plan-of-approach','classroom-setup','construction','construction-timeline'],['reflective-teaching','lesson-reflections','supervisor-feedback'],['lesson-evaluations','oral-followup','recommendations','benefits','next-development']][+chapter-1];
+  const id=match.find(id=>terms(titles[id]||id).some(w=>terms(q).includes(w)));
+  if(id)return fact(report(id).map(r=>'“'+r[4]+'”').join('\n\n'),[id],{kind:'report'});
+  return lookup(raw,0,'report reflection','chapter-'+chapter)
+ }
+ return false
+}
+
+// Source addresses are resolved against the same document list used by the previewer.
+const book=window.KBstudy, records=book.rows;
+const report=id=>records.filter(r=>r[0]===id);
+const unique=list=>Array.from(new Set(list));
+let dialogue={},queryId=0,thinking=null;
+const sourceLabel=(id,page=0)=>{
+ const d=docs.find(v=>v.id===id);
+ if(d)return [d.title+(page?' · '+(d.type==='PowerPoint'?'slide ':'p. ')+page:''),()=>launch(d,page||1)];
+ if(/^film-[1-4]$/.test(id)&&page>0){
+  const name=report(id).find(r=>r[5]==='film')[1],stamp=Math.floor(page/60)+':'+String(Math.floor(page%60)).padStart(2,'0');
+  return [name+' · '+stamp,()=>{
+   go(id);const v=el(id).querySelector('video');
+   if(!v)return;
+   v.pause();v.preload='metadata';v.currentTime=Math.max(0,page-.08)
+  }]
+ }
+ const game=games.find(v=>v.id===id);
+ if(game)return [game.title,()=>go(game.lesson?'games-'+game.lesson:'classquest')];
+ if(!el(id))return null;
+ const section=el(id),p=section.closest('[data-page]'),title=section.querySelector('h2,h3')?.textContent;
+ const name=titles[id]||title||id;
+ return [(p?.id.startsWith('chapter-')&&!id.startsWith('chapter-')&&!/^Chapter/.test(name)?'Ch. '+p.id.slice(-1)+' · ':'')+name,()=>go(id)]
+};
+function cite(row,addresses){
+ const links=[],seen=new Set();
+ for(const ref of addresses){
+  if(!ref)continue;
+  const [id,p]=typeof ref==='string'?[ref,0]:ref;
+  const link=sourceLabel(id,p);
+  if(link&&!seen.has(link[0])){seen.add(link[0]);links.push(link)}
+ }
+ if(!links.length)return;
+ const refs=document.createElement('div');refs.className='kb-citations';refs.setAttribute('aria-label','Portfolio sources');
+ for(const [name,action] of links.slice(0,8)){
+  const ref=document.createElement('button');ref.type='button';ref.textContent=name;ref.title='Open '+name;ref.onclick=action;refs.append(ref)
+ }
+ row.append(refs);if(row.offsetHeight<log.clientHeight-16)log.scrollTop=log.scrollHeight;
+ else log.scrollTop+=row.getBoundingClientRect().top-log.getBoundingClientRect().top-12
+}
+function fact(text,refs=[],state={}){
+ const row=answer(text,[],'Talk',false);
+ dialogue={...state,text,refs};
+ if(state.n){lesson=state.n;topic='lesson-'+lesson;lastGame=null}
+ const top=refs[0]&&(typeof refs[0]==='string'?[refs[0]]:refs[0]);
+ previousAction=top?sourceLabel(...top)?.[1]:null;
+ cite(row,refs);return true
+}
+function unsupported(raw){
+ fact('I couldn’t verify that in Kelvin’s portfolio.',[]);
+ const a=document.createElement('button');a.type='button';a.className='kb-referral';a.textContent='Ask Kelvin a question';
+ a.onclick=()=>contact(raw);log.lastElementChild.append(a);log.scrollTop=log.scrollHeight;
+ return true
+}
+function normalizeQuestion(raw){
+ const numbers={one:1,two:2,three:3,four:4,five:5,first:1,second:2,third:3,fourth:4,fifth:5};
+ return clean(raw.replace(/\blessons?\s+([1-4])\s*,\s*([1-4])\s*,?\s*(?:and\s+)?([1-4])(?:\s*,?\s*(?:and\s+)?([1-4]))?\b/gi,(_,a,b,c,d)=>'lessons '+[a,b,c,d].filter(Boolean).join(' and ')).replace(/\b(lessons?\s*(?:[0-9]+|one|two|three|four))['’]s\b/gi,'$1').replace(/\blessons?\s+([1-4])\s*[-–]\s*([1-4])/gi,'lessons $1 through $2')).replace(/\b(?:learning intentions?|learning targets?|what did (?:kelvin|he) want (?:them|the class|the students|students|pupils) to (?:achieve|learn|know)|intended learning outcomes?)\b/g,'objectives').replace(/\b(lesson|objective|stage|plan) (?:no |number |num )/g,'$1 ').replace(/\b(lesson(?: plan)?|objective|stage) (?:no |number )?([1-4])s\b/g,'$1 $2').replace(/\b(?:l|lsn|less|lesson)\s*(?:no |number )?(\d+)\b/g,'lesson $1')
+ .replace(/\b(first|second|third|fourth|fifth|\d+(?:st|nd|rd|th)) (?:specific )?(lesson|stage|objective|chapter|slide)\b/g,(_,x,y)=>y+' '+(numbers[x]||parseInt(x)))
+ .replace(/\b(one|two|three|four|five|first|second|third|fourth|fifth)\b/g,x=>numbers[x])
+ .replace(/\b(\d+)(?:st|nd|rd|th)\b/g,'$1')
+ .replace(/\b(obj|objs|objecives|objetives|obectives|objctives|objectves|objectivs|objectivies|objectivess|objectiv)\b/g,'objectives')
+ .replace(/\b(?:objec|obje|obje[c]?t)\w+\b/g,x=>near(x,'objectives')?'objectives':x)
+ .replace(/\b(?:specific|specfic|specifc)\s+learning\b/g,'specific').replace(/\b(?:lesson|plan) plan (\d)/g,'lesson $1 plan')
+}
+function requestedLessons(q){
+ const nums=[];
+ for(const m of q.matchAll(/\blessons?\s*(?:no |number )?(\d+)((?:\s+(?:(?:and|vs|or|to|through|versus|with|compared to) )\d+\b)*)/g)){
+  nums.push(+m[1]);const rest=m[2].match(/\d+/g)?.map(Number)||[];
+  if(/to|through/.test(m[2])&&rest[0]<=4)for(let i=Number(m[1])+1;i<rest[0];i++)nums.push(i);
+  nums.push(...rest)
+ }
+ return unique(nums)
+}
+const planKinds=[['objectives',/\b(objectives?|goals?|aims?|targets?|learning outcomes?|expected outcomes?|competenc(?:ies|y)|success criteria|cpc)\b|(?:meant|supposed|expected|should|able|need|needed|required) to (?:do|know|learn|identify|achieve)|what (?:should|must|would|can) (?:the )?(?:class|students?|learners?|pupils?) (?:do|accomplish|know|learn|achieve|be able)/],
+ ['knowledge',/\b(previous|prior|prerequisite|entry|background|assumed) (?:knowledge|behaviou?r|skills?|learning)|already (?:knew|know)|before (?:lesson|the lesson)/],
+ ['evaluation',/\b(evaluat\w*|assess\w*|measur\w*|tested|assessed|graded|criteria for success|check for understanding)\b|how (?:did|would).*check/],
+ ['tools',/\b(equipment|materials?|resources?|teaching aids?|supplies|tools|manipulatives|apparatus|media needed)\b/],
+ ['content',/\b(content|key (?:terms|concepts)|lesson notes|notes of lesson|vocabulary|definitions?)\b/],
+ ['time',/how (?:long|much time|many minutes)|\b(duration|timings?|minutes?|time allocated|start time|schedule|periods?|timetable)\b/],
+ ['stages',/\b(stages?|introduction|warm up|starter|closure|conclusion|closing|wrap up|steps|sequence|procedure|developmental|teacher s activity|learner s activity|teachers activit\w*|learners activit\w*)\b|what (?:did|would|do|does) (?:the )?(?:(?:students|teacher|learners|class|kelvin|he) )(?:do|say)\b/],
+ ['topic',/topic|subject matter|lesson title/],['reflection',/reflect|what went (?:well|wrong)|how did it go/]];
+function selectedKind(q){return planKinds.find(([,rx])=>rx.test(q))?.[0]}
+const objectiveStages=[[],[1,3,4],[2,3,4],[2,3],[2,3]];
+const checks=[[],[
+ 'During the guided discussion, each student explains digital citizenship in their own words with at least 80% accuracy.',
+ 'In Roll and Decide, teams of four classify at least two illustrations correctly as safe or unsafe.',
+ 'In CyberTown, teams give safe advice in at least two of three situations.'],[
+ 'Students classify at least three of the four PowerPoint examples correctly as cyberbullying or not cyberbullying.',
+ 'Students classify at least one wheel card as cyberbullying, phishing, a scam or a safe choice and state a safe response.',
+ 'In Hallway Dash, students must choose the safe action at all three steps for at least one situation.'],[
+ 'Students choose the right action before using someone else’s work in at least two out of three cases.',
+ 'In Credit Detective, the team identifies the original creator and selects the correct credit line.'],[
+ 'Students decide whether at least one statement is true or false and correct any false statement.',
+ 'In Knock Knock, teams choose a response that protects their rights for at least three of four visitors.']];
+const gameLessons=[[/roll and decide/,1,2],[/cyber ?town/,1,3],[/spin the scam|spin the wheel|colou?r wheel/,2,2],[/hallway ?dash/,2,3],[/mystery (?:bag|box)/,3,1],[/credit ?detective/,3,2],[/true (?:or |and )?false/,4,1],[/knock ?knock/,4,2]];
+function stageIndex(q,p){
+ if(/warm up|introduct|starter/.test(q))return 0;
+ if(/closure|closing|wrap up/.test(q))return p.stages.length-2;
+ if(/conclusion|concluding/.test(q))return p.stages.length-1;
+ const n=q.match(/\bstage (?:number )?(\d+)/);
+ if(n)return +n[1]>0&&+n[1]<p.stages.length-2?+n[1]:-1;
+ return null
+}
+function planResponse(q,ns,kind,game,raw,follow){
+ const multi=ns.length>1,refs=[],result=[],fields=planKinds.filter(([k,rx])=>rx.test(q)).map(([k])=>k);
+ let first=Number(q.match(/objectives? (?:number |no )?(\d+)/)?.[1])||0;
+ if(!first&&follow&&dialogue.kind==='objectives'&&/^\d$/.test(q))first=+q;
+ if(!first&&follow&&dialogue.kind==='objectives'&&!/lesson/.test(q))first=+(q.match(/(?:about|the|explain|mean|elaborate on|number|for) (\d+)(?: 1)?$/)?.[1]||0);
+ if(!first&&follow&&dialogue.kind==='objectives'&&!/lesson/.test(q))first=+(q.match(/\b(\d+) 1\b/)?.[1]||dialogue.first||0);
+ if(!first&&game&&kind==='objectives'&&!multi)first=game[2];
+ const stageMode=/(?:\bstage |warm up|introduct|closure|closing|conclusion|wrap up)/.test(q);
+ if(stageMode&&!first&&!/which stage/.test(q))kind='stages';
+ const assess=!!(follow&&dialogue.assess&&/^(?:and |what about |how about |the |number )/.test(q)&&!/exact|verbatim|wording/.test(q))||/assess|evaluat|measur|testing|tested|check|how (?:did|does|was|is|can).*?(?:achiev|know|met|reach)|what activit|which (?:game|activit|stage)|simpl|explain|break (?:it |them )?down|in (?:plain|your own)/.test(q);
+ const count=/how many|number of|count|total/.test(q);
+ 
+ if(kind==='objectives'&&count&&!first&&!/what are|list|name|state|tell me/.test(q)){
+  const sum=ns.reduce((a,n)=>a+book.plans[n].objectives.length,0);
+  return fact((multi?sum+' specific objectives in total.\n':'')+ns.map(n=>'Lesson '+n+' has '+book.plans[n].objectives.length+' specific objectives.').join('\n'),ns.map(n=>['plan-'+n,book.plans[n].pages[0]]),{kind,n:ns.at(-1),ns})
+ }
+ for(const n of ns){
+  const p=book.plans[n],id='plan-'+n,head='Lesson '+n,base=p.pages[0];
+  const page=v=>refs.push([id,v]);
+  const append=(txt,title)=>result.push((title?head+' · '+title+'\n':'')+txt);
+  const stages=p.stages;
+  if(kind==='objectives'){
+   if(first>p.objectives.length){page(base);append(head+' has '+p.objectives.length+' specific objectives. There is no objective '+first+' in that plan.');continue}
+   const chosen=first?[first-1]:p.objectives.map((_,i)=>i);
+   const detail=chosen.map(i=>{
+    page(p.pages[i]);
+    if((n===2&&i===1)||(n===3&&i===1)||(n===4&&i===0))page(p.pages[i]+1);
+    const stage=stages[objectiveStages[n][i]];
+    if(assess){page(stage[4]);return (i+1)+'. '+checks[n][i]+(/which stage|how|activit|assess|evaluat|measur/.test(q)?' '+stage[0]+' lasts '+stage[1]+' minutes.':'')}
+    return (i+1)+'. '+p.objectives[i]
+   });
+   append((first?head+' · Objective '+first:assess?head+' · How each objective is checked':head+' has '+p.objectives.length+' specific objectives.')+'\n'+detail.join('\n\n'));
+   if(!assess&&fields.includes('tools'))append(p.tools.map(x=>'• '+x).join('\n'),'Resources');
+   if(assess&&/exact|word for word|verbatim/.test(q))append(chosen.map(i=>p.objectives[i]).join('\n'),'Plan wording');
+  }else if(kind==='stages'||kind==='time'){
+   let i=stageIndex(q,p);
+   if(i===null&&game&&game[1]===n)i=objectiveStages[n][game[2]-1];
+   if(i===null&&follow&&dialogue.stage!=null&&/there|that|it|how long|what did/.test(q))i=dialogue.stage;
+   if(i===-1||i>=stages.length){page(base);append(head+' has '+(stages.length-3)+' developmental stages.');continue}
+   if(i!==null){
+    const [label,duration,teacher,pupils,pg]=stages[i];page(pg);
+    const act=/learners?|pupils?|students?|children|class do/.test(q),teach=/teacher|kelvin|instructor|he do/.test(q);
+    const short=kind==='time'||/how long|how much time|how many minutes|duration/.test(q);
+    const chunks=[head,label+' · '+duration+' minutes'];
+    if(!short||/what|describe|explain|happen/.test(q)){
+     if(teach||!act)chunks.push('Teacher\n'+teacher);
+     if(act||!teach)chunks.push('Learners\n'+pupils)
+    }
+    append(chunks.join('\n'));if(n===3&&i===stages.length-1)page(4);if(!multi)return fact(result.join('\n\n'),refs,{n,kind:'stages',stage:i})
+   }else if(kind==='time'&&!/each stage|break|split|allocat|distribution|divid/.test(q)){
+    page(1);append(head+' lasts 70 minutes.'+(/start|clock|what time|scheduled/.test(q)?(p.time?' The scheduled time is '+p.time+'.':' The plan gives no start time.'):''))
+   }else{
+    page(base);page(stages.at(-1)[4]);const total=stages.reduce((s,a)=>s+a[1],0);
+    const teacher=/teacher|kelvin/.test(q),pupils=/students?|learner|pupils?/.test(q);
+    append(stages.map(([label,min,t,l])=>label+' · '+min+' minutes'+(teacher?'\n'+t:'')+(pupils?'\n'+l:'')).join('\n'),total+' minutes')
+   }
+  }else if(kind==='knowledge'){page(1);append(p.knowledge,'Previous knowledge')}
+  else if(kind==='content'){page(base);append(p.content.trim(),'Lesson content')}
+  else if(kind==='tools'){page(base);append(p.tools.map(x=>'• '+x).join('\n'),'Resources')}
+  else if(kind==='topic'){page(1);append(p.topic,'Topic')}
+  else if(kind==='evaluation'){page(base);page(p.pages.at(-1));append(/exact|verbatim|wording/.test(q)?p.exam:checks[n].map((v,i)=>(i+1)+'. '+v).join('\n')+'\n'+p.exam.slice(p.exam.indexOf('Participation points')).trim(),'Evaluation')}
+  else if(kind==='reflection'){
+   refs.push('lesson-reflections');append('“'+report('lesson-reflections').find(a=>a[2]===n)[4]+'”','Kelvin’s reflection')
+  }else return false
+ }
+ if(multi&&kind==='time'&&!stageMode)result.push('Total time for these lessons is '+(ns.length*70)+' minutes.');
+ return fact(result.join('\n\n'),refs,{n:ns.at(-1),ns,kind,first,assess})
+}
+function cancelSearch(){
+ ++queryId;thinking?.remove();thinking=null
+}
+const filler=new Set('used use using based lesson plan chapter example answer portfolio find study according background given asked tell summary class section page discuss briefly summarise summarize describe mean meant give explain provide question syllabus related report information say slide handout activity game did kelvin'.split(' '));
+const terms=s=>unique(words(s).filter(w=>!filler.has(w)).map(w=>w.replace(/(?:ing|ed)$/,'').replace(/(?:ing|ion)$/,'').replace(/z/g,'s')));
+let vectors=null,termRows=null,df;
+function buildSearch(){
+ if(termRows)return;
+ df=new Map();
+ termRows=records.map(r=>{
+  const set=new Set(terms(r[1]+' '+r[4]));
+  for(const w of set)df.set(w,1+(df.get(w)||0));
+  return set
+ });
+ vectors=new Int8Array(Uint8Array.from(atob(book.vectors),x=>x.charCodeAt(0)).buffer)
+}
+function excerpt(r,keys){
+ const t=r[4];
+ if(t.length<460)return t;
+ const sentences=t.split(/(?<=[!?\.])\s+(?=[A-Z“])|\s+(?=[A-Z]{3,}(?: [A-Z]+)* )/);
+ const value=s=>terms(s).reduce((v,w)=>v+(keys.includes(w)?1:0),0);
+ let i=sentences.reduce((best,s,j)=>value(s)>value(sentences[best])?j:best,0);
+ let out=sentences[i];
+ while(i+1<sentences.length&&out.length+sentences[i+1].length<370)out+=' '+sentences[++i];
+ return out
+}
+async function retrieve(raw,n=0,kind='',target=''){
+ const ticket=queryId;
+ const status=thinking=document.createElement('div');
+ status.className='kb-searching';status.setAttribute('role','status');status.textContent='Checking Kelvin’s portfolio…';log.append(status);log.scrollTop=log.scrollHeight;
+ buildSearch();
+ const keys=terms(raw),weight=w=>Math.log(1+records.length/(df.get(w)||1));
+ const total=keys.reduce((a,w)=>a+weight(w),0)||1;
+ let v;
+ try{v=await inference.embed(raw)}catch(e){console.warn('Using the text index',e.message)}
+ if(ticket!==queryId)return;
+ status.remove();thinking=null;
+ const candidates=[];
+ for(let i=0;i<records.length;i++){
+  const r=records[i];
+  if(n&&r[2]!==n||kind&&!kind.split(' ').includes(r[5])||target&&(target.startsWith('chapter-')?el(r[0])?.closest('[data-page]')?.id!==target:r[0]!==target))continue;
+  let dot=0,norm=0,lex=0,hits=0;
+  if(v)for(let j=0;j<384;j++){const z=vectors[i*384+j];dot+=v[j]*z;norm+=z*z}
+  const sim=dot/Math.sqrt(norm||1),set=termRows[i];
+  for(const w of keys){
+   if(set.has(w)){lex+=weight(w);hits++}
+   else if(w.length>=6&&[...set].some(k=>near(w,k)))lex+=weight(w)*.7
+  }
+  const cover=lex/total;
+  const score=.62*sim+.38*cover-.016*Math.log(set.size+1);
+  candidates.push({r,score,sim,cover,hits})
+ }
+ const sorted=candidates.sort((a,b)=>b.score-a.score);
+ const best=sorted[0];
+ if(!best||!keys.length&&!target||!(best.cover>=.52&&(!v||best.sim>.15)||best.sim>.51&&best.cover>.12||best.sim>.61&&best.hits||best.sim>.68&&kind))return unsupported(raw);
+ if(/^(?:why (?:was|did|does|is)|what (?:was|is) the reason)/i.test(raw)&&best.r[5]==='film'&&!/\b(?:because|reason|so that|to help|so (?:the|each|they)|in order to)\b/i.test(best.r[4])){
+  return fact('The video shows how it was done. I couldn’t verify the reason for that choice.\n“'+excerpt(best.r,keys)+'”',[[best.r[0],best.r[3]]],{n:best.r[2],kind:'passage'})
+ }
+ if(best.r[5]==='film'&&/how|procedure|process|steps/i.test(raw)){
+  const film=report(best.r[0]).filter(r=>r[5]==='film');
+  let j=film.indexOf(best.r);
+  if(/\bdi(?:e|ce)\b/i.test(raw)&&best.r[2]===1)j=film.findIndex(r=>r[4].includes('pair of dice'));
+  const passage=film.slice(Math.max(0,j),Math.max(0,j)+3).map(r=>r[4]).join(' ');
+  return fact(best.r[1]+'\n“'+passage+'”',[[best.r[0],film[Math.max(0,j)][3]]],{n:best.r[2],kind:'passage',request:raw})
+ }
+ const chosen=[best.r];
+ const compare=/difference|compared?|both|contrast|examples|evidence|related|connect|how did|why did/i.test(raw);
+ if(compare||best.r[5]==='film'){
+  const next=sorted.slice(1,18).find(s=>s.score>best.score-.112&&s.r[4]!==best.r[4]&&(s.r[0]!==best.r[0]||s.r[5]==='film')&&s.hits);
+  if(next)chosen.push(next.r)
+ }
+ return fact(chosen.map(r=>(r[5]==='slide'?r[1]+' · slide '+r[3]:r[1])+'\n“'+excerpt(r,keys)+'”').join('\n\n'),chosen.map(r=>[r[0],r[3]]),{n:n||best.r[2],kind:'passage',request:raw})
+}
+function lookup(raw,n=0,kind='',target=''){retrieve(raw,n,kind,target).catch(()=>{if(thinking){thinking.remove();thinking=null;unsupported(raw)}});return true}
+function investigate(raw){
+ const q=normalizeQuestion(raw),prev=dialogue;
+ if(/^(?:who (?:was|is|wrote|invented|developed|made)|what (?:is|was|are|were)|how many|tell me about|where (?:is|was)) /.test(q)&&/\b(?:favourite|favorite|weather|capital of|world cup|date of birth|address of|phone number of|email address of|salary|girlfriend|boyfriend|personal life|private life|home address of|lives in|kelvin live|personal phone|individual grades)\b/.test(q))return unsupported(raw);
+ if(/^(?:which|what) (?:lesson|plan) (?:was|is) (?:that|this|it)(?: in)?$/.test(q)&&prev.n)return fact('Lesson '+prev.n+' · '+lessons[prev.n-1].name,prev.refs,{...prev});
+ if(/^(?:can you |please )?(?:show (?:me )?(?:the |your )?(?:sources?|evidence)|sources?|where (?:did you (?:get|find|see|read)|is) (?:this|that|it)(?: from)?|cite (?:it|that|your sources?)|which page|what page|what is your source)$/.test(q)&&prev.refs?.length){
+  const names=unique(prev.refs.map(r=>sourceLabel(...(Array.isArray(r)?r:[r]))?.[0]).filter(Boolean));
+  return fact('You can check '+names.join(' and ')+'.',prev.refs,{...prev})
+ }
+ if(/^(read (?:it|that|your answer)(?: again| aloud)?|repeat (?:it|that)|say that again)$/.test(q)&&latestReply){readReply(latestReply);return true}
+ if(/^(?:start|play|take|open|go|bring|launch|scroll|watch|visit|navigate|jump|view|close|stop|enable|disable|mute|turn|switch|set|change)\b|quiz me|test me|guide me|take me|give me a tour|^show me around|^show me (?:the )?(?:games?|slides?|handouts?|lesson plans?|videos?|chapter \d|lessons? \d)$/.test(q))return false;
+ const ns=requestedLessons(q),game=gameLessons.find(([rx])=>rx.test(q)),all=/all (?:4 |the |the 4 )?(?:lessons|lesson plans)|each (?:of the )?(?:4 )?lesson|every lesson|across (?:the )?lessons/.test(q);
+ const numeral=/^(?:and |what about |how about |for )?(?:the )?(?:lesson )?(\d+)(?: 1)?$/.exec(q);
+ let kind=selectedKind(q);
+ const follow=!!prev.kind&&(/^(?:what should |what if |how should |and |also |what about|how about|what if|same |why |explain (?:the|it|that|them)|how (?:was|were|is|are|did)|what did (?:the )?(?:students|teacher)|how long|simpl|break|number |(?:the )?(?:next|previous) lesson)|\b(it|that|those|them|these|there|its|they)\b/.test(q)||!!numeral);
+ if(ns.some(n=>n<1||n>4))return fact('The portfolio has four lesson plans, for Lessons 1 through 4.',['construction']);
+ if(prev.pending&&numeral&&!ns.length&&+numeral[1]<=4&&+numeral[1]>0)ns.push(+numeral[1]);
+ if(all||/^(?:compare |list )?(?:the )?(?:lessons|lesson plans) (?:1 )?through 4$/.test(q))ns.splice(0,ns.length,1,2,3,4);
+ if(!ns.length&&game)ns.push(game[1]);
+ if(!ns.length&&/\b(?:dice|die|picture board|roll and decide)\b/.test(q))ns.push(1);
+ const namedLesson=ns.length>0;
+ if(!ns.length&&/\b(?:slide|page|card|ticket|statement|picture) \d+\b/.test(q)&&prev.n)ns.push(prev.n);
+ if(!ns.length&&kind&&/plan [1-4]\b/.test(q))ns.push(Number(q.match(/plan ([1-4])\b/)[1]));
+ if(!ns.length&&kind&&/lesson|specific objective/.test(q)&&/last lesson|final lesson/.test(q))ns.push(4);
+ if(ns.length===1&&game&&game[1]!==ns[0]&&/objectives?|which stage|when was|used in/.test(q))return fact('Kelvin used that activity in Lesson '+game[1]+'. '+checks[game[1]][game[2]-1],[['plan-'+game[1],book.plans[game[1]].pages[game[2]-1]]],{n:game[1],kind:'objectives',first:game[2]});
+ if(!ns.length&&kind==='objectives'){
+  const implied=/cyberbullying|phishing|scams?|online dangers/.test(q)?2:/plagiarism|credit|permission/.test(q)?3:/rights and responsibilities|digital rights/.test(q)?4:0;
+  if(implied)ns.push(implied)
+ }
+ if(!ns.length&&prev.n&&/^(?:(?:and |what about )?(?:the )?)?(?:next|previous) lesson$/.test(q)){
+  const n=prev.n+(q.includes('next')?1:-1);if(n>0&&n<5)ns.push(n);else return fact('Kelvin planned four lessons.',['construction'])
+ }
+ const broad=/\bstudy\b|overall|general objective|chapter 1|of the project|of the practicum/.test(q);
+ if(!ns.length&&!broad&&!/which lesson|where did|other lessons|all lessons|the study/.test(q)&&(follow||kind&&/objective|prior|previous|assess|resources?|material|stage|closure|evaluation|introduction|time allocated|content|topic|reflection|knowledge/.test(q))){
+  const n=prev.n||lesson||Number(el(location.hash.slice(1))?.closest('.resource-lesson')?.dataset.lesson);
+  if(n&&n<=4&&!/chapter|how long.*(?:make|creat|build|took)|research|teaching approach/.test(q))ns.push(n)
+ }
+ const n=ns[0]||0;
+ const scoped=namedLesson||/\b(?:it|that|its|this|those|these|them|they|there|his lesson|same|and what)\b/.test(q)?n:0;
+ if(evidence(q,raw,ns,game,prev))return true;
+ if(!kind&&(follow||prev.pending)&&['objectives','knowledge','time','evaluation','stages','tools','reflection','topic','content'].includes(prev.kind)&&
+  (numeral||prev.pending||/^(?:and |what about |how about |same |(?:the )?(?:next|previous) lesson|explain (?:it|that|them)|simpl|break|number )/.test(q)))kind=prev.kind;
+ if(prev.kind==='objectives'&&follow&&!/lesson/.test(q)&&(/assess|measur|evaluat|met|tested|achieved|activity|stage|check/.test(q)||/\b\d+ 1\b/.test(q)))kind='objectives';
+ if(/(?:student|pupil|learner).*(?:score|marks|passed|who failed|percentage|personal details|full names|list of names)|(?:pass rate|how many (?:passed|failed)|percentage of (?:the )?(?:class|students)|individual scores|student names|class roster)/.test(q)){
+  return fact('Kelvin reports what students could explain and how they applied the ideas. The report doesn’t give a verified breakdown of individual marks or a pass rate.',['lesson-evaluations','oral-followup'])
+ }
+ if(/who.*(?:supervis|mentor|observed)|who (?:was|is).*(?:algu|mahendra)/.test(q))return fact(script('school'),['classroom-setup','supervisor-feedback']);
+ if(/feedback|supervisor|algu|change.*(?:first lesson|lesson 1|teams?|individual)|why.*(?:individual|team|group answers)|(?:team|group).*individual|after lesson 1/.test(q)&&!/who (?:was|is) (?:the |his )?(?:supervisor|teacher)|who supervised/.test(q)){
+  return fact('In Roll and Decide, several students answered together. That made it hard for Kelvin to hear each learner’s reasoning. Mr. Mahendra Algu flagged the number of questions going to teams. Kelvin then allowed thinking time and asked individual students to explain their choices. In Hallway Dash, for instance, a student had to point out the warning sign in a message.',['supervisor-feedback','lesson-reflections',['plan-2',2]],{kind:'report'})
+ }
+ if(/(?:non readers?|struggl\w* (?:to|with) read|couldn t read|cannot read|reading (?:support|difficult|problem|challenge)|read aloud|weak readers?|low literacy|poor readers?|difficulty reading)/.test(q)&&!/read aloud (?:the|lesson|your)/.test(q)){
+  return fact('Some students in Grade 7A needed support reading the scenarios. Kelvin paired illustrations with spoken prompts and accepted oral answers. In Knock Knock, hearing a visitor’s request let a student decide what to protect. In the follow-up, Kelvin could listen for the reasoning behind that choice.',['target-group','lesson-reflections','oral-followup','knock-knock-game'],{kind:'report'})
+ }
+ if(/(?:long|when|days|time|date).*(?:build|create|construct|mak|develop|prepar)|timeline|construction dates/.test(q)){
+  const times=report('construction-timeline');
+  return fact(times.filter((r,i)=>!i||!n||ns.some(x=>r[4].startsWith('Lesson '+x))||/classquest/i.test(q)&&/classquest/i.test(r[4])).map(r=>r[4]).join('\n'),['construction-timeline'])
+ }
+ if(/^(?:what (?:were|are|was|is)|list|name|show me|give me|cite) (?:all )?(?:the |his |kelvin s )?(?:sources|references|works cited|bibliography)(?: used| in the (?:report|portfolio))?$/.test(q))return fact(report('references').map(r=>r[4]).join('\n\n'),['references']);
+ const page=+(q.match(/\b(?:page|slide) (\d+)/)?.[1]||0);
+ if(page&&n&&/what|explain|describe|say|about|summari|text|read/.test(q)){
+  const id=/slide/.test(q)?'slides-'+n+(/basic|earlier|teaching slides/.test(q)&&n!==2?'-basic':''):/handout|sheet/.test(q)?n===4?'review-4':'handout-'+n:'plan-'+n;
+  const hits=report(id).filter(r=>r[3]===page);
+  if(!hits.length)return unsupported(raw);
+  return fact(hits.map(r=>r[1]+'\n'+r[4]).join('\n\n'),[[id,page]],{n,kind:'page'})
+ }
+ if(kind==='objectives'&&(broad||!n&&!/specific|lesson|plan|stage|expected|objective \d|student|pupil/.test(q))){
+  return fact('Kelvin set four objectives for the study.\n'+report('objectives').map((r,i)=>(i+1)+'. '+r[4]).join('\n'),['objectives'],{kind:'report'})
+ }
+ if(!n&&/specific objectives?|lesson (?:goals?|objectives?)|learning outcomes|which lesson plan|knowledge (?:was|is) required|what .*expected to|what .*need to achieve/.test(q)&&kind)return fact('Which lesson do you mean?',[],{kind,pending:true});
+ if(game&&/which lesson|what lesson|where did.*use/.test(q))return fact('Lesson '+game[1]+'. '+checks[game[1]][game[2]-1],[['plan-'+game[1],book.plans[game[1]].pages[game[2]-1]]],{n:game[1],kind:'objectives',first:game[2]});
+ if(!n&&/lesson plans?|specific objectives?|students? (?:expected|required)|what .*need to achieve/.test(q)&&kind==='objectives')return fact('Which lesson do you mean?',[],{kind,pending:true});
+ if(n&&kind&&(!/make|made|design|construct|game rules|handout|slide \d|card \d/.test(q)||kind==='objectives')&&(!/study|chapter/.test(q)||/lesson [1-4]/.test(q))&&(!game||!/\b(case|clue|suspect|visitor|mission|creator|dan|poster|photo)\b/.test(q))){
+  return planResponse(q,ns,kind,game,raw,follow)
+ }
+ if(ns.length>1&&/compar|contrast|differ|focus|learn|cover|theme|teach|summary|summari/.test(q)){
+  return fact(ns.map(i=>'Lesson '+i+' · '+lessons[i-1].name+'\n'+script('plan-'+i)).join('\n\n')+'\n\nEach lesson lasts 70 minutes. '+ns.map(i=>'Lesson '+i+' sets '+book.plans[i].objectives.length+' objectives.').join(' '),ns.map(i=>['plan-'+i,1]),{n:ns.at(-1),ns,kind:'topic'})
+ }
+ for(const [id,c] of Object.entries(book.cases)){
+  if(q.includes(clean(c.title).replace(/^the /,''))||/credit detective/.test(q)&&q.includes('case '+id)||prev.caseId===id&&(follow||/\b(?:clue|proof|evidence|jordan|maya|credit|owner|plagiarism|creator)\b/.test(q))&&!game&&!/lesson/.test(q)){
+   const answer=c.answers.map(x=>x.replace(/\. Correct\.$/,'').replace(/^(.*?)\. \1\./,'$1.').replace(/\.\./g,'.'));
+   const j=/fix|correct credit|credit line|should|repair|permission/.test(q)?2:/plagiari|why|wrong|happened|verdict|violation/.test(q)?1:/who|creator|owner|made/.test(q)?0:-1;
+   const info=/clue|evidence|prove/.test(q)?c.clues.map(v=>v.label+(v.proof?' · Evidence':' · Background')+'\n'+v.text).join('\n'):j>=0?answer[j]:c.story+'\n'+answer.slice(1).join('\n');
+   return fact(c.title+'\n'+info,['credit-detective'],{n:3,kind:'case',caseId:id})
+  }
+ }
+ const visitor=records.find(r=>r[5]==='case'&&r[2]===4&&q.includes(clean(r[1])));
+ if(visitor)return fact(visitor[1]+'\n'+visitor[4],['knock-knock-game'],{n:4,kind:'case'});
+ const card=Number(q.match(/\b(?:card|ticket|picture|statement) (?:number )?(\d+)/)?.[1]);
+ if(card&&n){
+  const row=records.find(r=>r[5]==='illustration'&&r[2]===n&&r[1].endsWith('Card '+card));
+  return row?fact(row[1]+'\n'+row[4],[[row[0],row[3]]],{n,kind:'card'}):unsupported(raw)
+ }
+ if(/\b(?:define|meaning|what do|what s|what is|what are|means|explain|difference|compare|describe|examples?)\b/.test(q)&&!/(?:example|slide|handout|make|card|case|character|scenario)/.test(q)){
+  const hits=[],refs=[];
+  for(const i of ns.length?ns:[1,2,3,4]){
+   for(const line of book.plans[i].content.split('\n')){
+    const key=clean(line.split(':')[0]);
+    if(line.includes(':')&&!line.endsWith(':')&&key.length>3&&(' '+q+' ').includes(' '+key+' ')&&!hits.includes(line)){hits.push(line);refs.push(['plan-'+i,book.plans[i].pages[0]])}
+   }
+  }
+  if(hits.length)return fact(hits.join('\n\n'),refs,{n:+refs[0][0].slice(-1),kind:'definition'})
+ }
+ if(/how|what|which|why|explain/.test(q)&&/case|mission|clue|visitor|where did|story/.test(q)&&/credit detective|hallway dash|cybertown|knock knock/.test(q))return lookup(raw,n,'case');
+ if(/handout|review sheet|teaching slides/.test(q)&&/according|say|mention|provide|include|advice|examples?|define|which|what was|how |says|explain/.test(q))return lookup(raw,n,/slides/.test(q)?'slide':'print illustration',n&&/handout|review sheet/.test(q)?n===4?'review-4':'handout-'+n:'');
+ if(/(?:in|from|during|according to) (?:the )?(?:video|film|making of)|how (?:did|does).*?(?:make|build|create|assemble|construct).*(?:dice|cardboard|card|box|wheel|powerpoint|illustrat|picture|material)|what.*(?:used to make|used to build)/.test(q))return lookup(raw,scoped,'film');
+ if(game&&/case|mission|clue|scenari|visitor|story|message|sent|prize|warning|safe action|correct answer|character|example|response/.test(q))return lookup(raw,n,'case card');
+ if(/according to|who wrote|what did .* say about|cited|reference for|researcher|theor|brookfield|dewey|vygotsky|bruner|study by|what evidence|how does .* connect|how did .* support/.test(q))return lookup(raw,namedLesson?n:0,'report reflection reference');
+ if(/(?:what|which|how).*(?:game|activit).*(?:play|used?|in |for |during |include|available|introduced|created)|(?:games|activities) (?:for|in|of) lesson/.test(q)&&n&&!game&&!/why|how to|how do|how did|how many/.test(q)){
+  const list=byLesson(games,n);return fact('Lesson '+n+'\n'+list.map(g=>g.title+' · '+g.desc).join('\n\n'),['games-'+n],{n,kind:'games'})
+ }
+ if(ns.length===1&&(namedLesson||scoped)&&/what |who |why |how |which |where |when |explain|identify|describe|analyse|analyze/.test(q)&&!/(game|activit|about lesson|lesson \d (?:about|cover|teach|on)|lessons?|slide|handout|video|plan)/.test(q.replace(/lesson \d/g,''))&&terms(q).length>=2&&!/feedback|learned|learn in|teach in|taught|focus|change|chapter/.test(q))return lookup(raw,n);
+ return false
+}
+
 function send(raw){
  raw=raw.trim();if(!raw)return;
- entry(raw,[],true);hush();
+ cancelSearch();clearTimeout(confirmTimer);entry(raw,[],true);hush();
+ if(pref.voice&&!globalMute()&&pref.volume)try{chatOutput()}catch{}
  if(adjustPreferences(raw))return;
  if(checkQuiz(raw))return;
  if(/^(another question|next question)$/i.test(raw)&&tries)return quizMe(deck[0]?.only||0);
@@ -2217,6 +2858,7 @@ function send(raw){
  const chap=Number(q.match(/chapter *(\d+)/)?.[1]),num=Number(q.match(/lesson *(\d+)/)?.[1]),pg=Number(q.match(/(?:page|slide) *(\d+)/)?.[1]);
  const here=el(location.hash.slice(1))?.closest('.resource-lesson')?.dataset.lesson;
  const n=num||lesson||Number(here);
+ if(investigate(raw))return;
  if(smart(q,raw,chap,num,n,cmd,question)!==false)return;
  if(!num&&/^(?:and |what about |show me |open )?(?:the |its )?(?:slides?|plans?|videos?|handouts?|games?)$/.test(q)&&/its|the |and |what about/.test(q)&&n&&n<=4){
   if(/game/.test(q))return gamesMenu(n);
@@ -2245,7 +2887,7 @@ function send(raw){
  if(/quiz|test me|ask me|challenge me/.test(q))return quizMe(num>=1&&num<=4?num:0);
  if(/\b(what (does|is) (the )?kb|why kb|kb stand|kb mean|your (badge|initials)|letters on your|\bkb$)/.test(q))return answer('KB stands for KelloBot. The badge on my blazer is mine. The KS beside me at the top of the page stands for Kelvin Sooknanan.',[ask('Who is Kelvin?'),ask('Lessons')],'Salute');
  if(/\b(what are you wearing|your (outfit|suit|jacket|tie|blazer|clothes|uniform|appearance)|why (are you|do you) dressed|who do you look like|why do you look like)\b/.test(q))return answer('I borrowed Kelvin’s college look from his exhibition photo. Navy blazer, white shirt, striped tie, grey pinstripe trousers and black shoes. The glowing earpieces are mine.',[link('home','See Kelvin’s photo'),ask('Who is Kelvin?')],'Wink');
- if(/^(hi|hello|hey|hiya|good (morning|evening|afternoon)|yo)( kellobot| there)?$|who are you|what is your name|who is kellobot|how are you|who made you/.test(q))return answer('I’m KelloBot, Kelvin’s little robotic guide. I narrate parts of this portfolio and can help you find the lessons, open a game or explore the study.',[ask('Tour'),ask('Games'),ask('Lessons')],'Wave','hello');
+ if(/^(hi|hello|hey|hiya|good (morning|evening|afternoon)|yo)( kellobot| there)?$|who are you|what is your name|who is kellobot|how are you|who made you/.test(q))return answer('I’m KelloBot, Kelvin’s little robotic guide. I narrate parts of this portfolio and help visitors find their way around.',[ask('Tour'),ask('Games'),ask('Lessons')],'Wave','hello');
  if(/^(thanks|thank you|nice|cool|great|awesome)/.test(q))return answer('Anytime! I’ll be right here by the KS icon.',[ask('Tour'),ask('Quiz me')],'Wink');
  if(/help|what can you|commands|how (does|do) (this|you) work/.test(q))return answer('I can answer questions about Kelvin’s study, find a resource, guide a tour or adjust the site settings. Alt + K opens or closes our chat.',[ask('Chapters'),ask('Lessons'),ask('Tour'),['Ask Kelvin',()=>contact()]]);
  if(/next chapter|previous chapter|^next$|^back$/.test(q)){const i=Number(activePage.id.split('-')[1])||0;return go((q==='back'||q.includes('previous'))?(i>1?'chapter-'+(i-1):'home'):(i===5?'references':'chapter-'+(i+1)))}

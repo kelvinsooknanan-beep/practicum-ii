@@ -195,3 +195,14 @@ body.kb-cinema #kb-walker{pointer-events:none}
 @media screen{
  .kb-distant :is(.pulse,.wire .diode,.aurora,.discharge,.bus i,.badge,.dial i,.emblem,.rail-light i),.kb-distant .portrait-frame:after,.kb-distant .kit-photo:before{animation-play-state:paused!important}
 }
+
+/* Reply controls and the specific sources used to answer a question. */
+.kb-citations{display:flex;flex-wrap:wrap;gap:5px 12px;margin:7px 2px 0}
+.kb-citations button,.kb-referral{display:inline-flex;align-items:baseline;gap:6px;max-width:100%;padding:3px 0;color:var(--main-a);text-align:left;border:none;background:transparent;font-size:.78rem;font-weight:600;line-height:1.44}
+.kb-citations button:before{content:'↗︎';font-size:.84rem}
+.kb-citations button:hover,.kb-referral:hover{text-decoration:underline;text-underline-offset:3px;color:white}
+.kb-referral{margin:6px 4px}
+.kb-voice-status:not([hidden]),.kb-searching{display:block;font-size:.77rem;line-height:1.45;color:#c6cbed;padding:5px 3px}
+.kb-narrated .kb-replay{color:var(--main-a);box-shadow:0 0 0 1px currentColor}
+.kb-replay.kb-busy{outline:1px dotted currentColor;outline-offset:1px}
+#kb-log{overscroll-behavior:contain;overflow-anchor:none}

@@ -777,7 +777,13 @@ function graphics(canvas){
  });
  let prevTail=false,lastLeg=null,last=-1,clothFrame=null,onCloth=null;const rot=new Float32Array(9);
  return {
+  lip(edge){
+   if(edge>=1){gl.disable(gl.SCISSOR_TEST);return}
+   const height=Math.round(edge*canvas.height);
+   gl.enable(gl.SCISSOR_TEST);gl.scissor(0,canvas.height-height,canvas.width,height)
+  },
   begin(zoom,chest,hips,sweep){
+   gl.disable(gl.SCISSOR_TEST);
    gl.uniform2f(uniforms.thighAngles,sweep[0],sweep[1]);
    clothFrame=chest;
    for(let i=0;i<9;i++)rot[i]=hips[i];
@@ -849,7 +855,8 @@ function software(canvas){
     faceBase[j+4]=max(sm((Y+.537)/.285),sm((Math.hypot(X,Z)-.167)/.149))
   }
  }
- return {api:'CPU 3D',begin(zoom,chest,hips,sweep){
+ let edgeY=Infinity;
+ return {api:'CPU 3D',lip(edge){edgeY=Math.round(edge*canvas.height)-1},begin(zoom,chest,hips,sweep){
   motion=sweep;
   clothFrame=chest;lowerFrame=hips;
   if(size!==canvas.width){size=canvas.width;zbuf=new Float32Array(size*size);data=ctx.createImageData(size,size)}
@@ -920,7 +927,7 @@ function software(canvas){
   for(let j=0;j<id.length;j+=3){
    const a=id[j]*6,b=id[j+1]*6,d=id[j+2]*6,X=v[a],Y=v[a+1],u=v[b]-X,r=v[b+1]-Y,f=v[d]-X,g=v[d+1]-Y,det=u*g-r*f;
    if(det>=-.0001)continue;
-   const xmin=max(0,Math.ceil(min(X,v[b],v[d]))),xmax=min(size-1,max(X,v[b],v[d])),ymin=max(0,Math.ceil(min(Y,v[b+1],v[d+1]))),ymax=min(size-1,max(Y,v[b+1],v[d+1]));
+   const xmin=max(0,Math.ceil(min(X,v[b],v[d]))),xmax=min(size-1,max(X,v[b],v[d])),ymin=max(0,Math.ceil(min(Y,v[b+1],v[d+1]))),ymax=min(size-1,edgeY,max(Y,v[b+1],v[d+1]));
    for(let yy=ymin;yy<=ymax;yy++)for(let xx=xmin;xx<=xmax;xx++){
     const B=((xx-X)*g-(yy-Y)*f)/det,D=((yy-Y)*u-(xx-X)*r)/det,A=1-B-D;
     if(B<0||D<0||A<0)continue;
@@ -1063,7 +1070,7 @@ class KelloRig{
   canvas.addEventListener('webglcontextlost',e=>e.preventDefault());
   canvas.addEventListener('webglcontextrestored',()=>{this.g=graphics(canvas)});
  }
- draw({t=0,action='Idle',phase=0,variant=0,mood='',lookX=0,lookY=0,accent='#52f4ff',turn=0,tilt=0,zoom=.47,dir=1,strength=1,bank=0,spin=0,portrait=false,torso=false,legs=false,seat=false,speechLevel=null,attention=0,slipped=0,trick=null,handPoint=null,stepCycle=null,stepSpan=0,pointHeight=0}={}){
+ draw({t=0,action='Idle',phase=0,variant=0,mood='',lookX=0,lookY=0,accent='#52f4ff',turn=0,tilt=0,zoom=.47,dir=1,strength=1,bank=0,spin=0,portrait=false,torso=false,legs=false,seat=false,speechLevel=null,attention=0,slipped=0,ledge=1,trick=null,handPoint=null,stepCycle=null,stepSpan=0,pointHeight=0}={}){
  const g=this.g,draw=g.draw;
  const W='#edf5ff',N='#162142',G='#475675',D='#0a122a',B='#263562',L=accent,C='#b6ccee',F='#ffffff',H='#141b31';
  const i=variant%8,p=cl(phase),ramp=x=>cl(x)**2*(3-2*cl(x)),amp=[.82,1.1,.91,1.19,.7,1.05,.77,1.12][i],freq=[1,1.12,.9,1.17,.78,1.01,1.18,1.31][i];
@@ -1312,6 +1319,9 @@ class KelloRig{
   return -Math.atan2(dot(6),dot(3))
  });
  g.begin(zoom*(portrait||torso||legs?1:FRAME),base,pelvis,sweep);
+ // One 3D rig, with the ledge occluding the body behind the grip.
+ const hanging=action==='Slip'&&ledge<1;
+ if(hanging)g.lip(ledge);
  const skinLit='#bd8063',charcoal='#111320',hair='#191723',suit='#202f5a',lapel='#354977',white='#f6f6f1',fabric='#8e99ae',black='#0d1020',gold='#ffcd53';
  const show=(P,k,c,m=4,x=1,y=1,z=1)=>draw(P,k,x,y,z,c,m);
  
@@ -1407,18 +1417,27 @@ class KelloRig{
   let elev=active&&raise?raise:arm;
   let armPitch=gait?((isRun ? .409:.105)+(isRun ? .666:.414)*pump*(.86+.14*amp)):-(.036+fold);
   let flexion=elbow-(gait?(isRun ? .106:.098)*pump:0),sweepArm=active?roll:0;
-  let goal=null,toward=null,palm=null,grip=null,pole=[d*.78,-.86,-.19],raiseSh=0,protract=0;
+  let gripLock=0,goal=null,toward=null,palm=null,grip=null,pole=[d*.78,-.86,-.19],raiseSh=0,protract=0;
   function aim(x,y,z,tip,normal,curve,bend){
    goal=[d*x,y,z];toward=[d*tip[0],tip[1],tip[2]];palm=[d*normal[0],normal[1],normal[2]];
    grip=curve;if(bend)pole=[d*bend[0],bend[1],bend[2]]
   }
   switch(action){
   case 'Slip':{
-   const fixed=d===dir,catchUp=sm((p-.46)/.18),grab=fixed?1:catchUp;
-   const tuck=sm((p-.62)/.26);
-   raiseSh=.108*slipped*grab;
-   const reachY=mix(2.39,1.05,tuck);
-   aim(mix(.96+.17*sin(p*25),.793,grab),mix(1.49+.38*cos(p*25),reachY,grab),.346,[.24,.95,.11],[.02,-.26,-1],.13+.61*slipped*grab,[.88,-.51,-.5]);
+   const fixed=d===dir,grab=fixed?sm((p-.115)/.14):sm((p-.416)/.173);
+   gripLock=hanging?sm((p-(fixed ? .208:.494))/(fixed ? .081:.116))*(1-sm((p-.715)/.122)):0;
+   raiseSh=.113*slipped*grab;
+   const y0=mix(2.31,1.01,sm((p-.63)/.243));
+   aim(mix(.895+.12*sin(p*25),.755,grab),mix(1.46+.29*cos(p*25),y0,grab),.335,[.04,.58,.82],[.025,-1,.2],.12+.60*gripLock,[.89,-.48,-.43]);
+   if(gripLock>0){
+    // Convert the fixed point at the top of the card to shoulder coordinates.
+    const w=[d*.737,1.67-(ledge-.50)/(zoom*FRAME*.5)+.015,.345];
+    const delta=diff(w,base.slice(9));
+    for(let axis=0;axis<3;axis++){
+     const i=axis*3;
+     goal[axis]=mix(goal[axis],base[i]*delta[0]+base[i+1]*delta[1]+base[i+2]*delta[2],gripLock)
+    }
+   }
    break}
   case 'Interact':if(trick){
    const m=trick;
@@ -1545,6 +1564,12 @@ class KelloRig{
    const angle=Math.acos(cl(cosine,-1,1)),limit=.981;
    const mixIn=angle<limit?0:sin(angle-limit)/(sin(angle-limit)+sin(limit));
    hand=orientHand(base,finger.map((v,k)=>mix(v,forward[k],mixIn)),guide);
+   if(gripLock>0){
+    const forward=normal([.016*d,.22,1]),down=normal([0,-1,.22]);
+    const fingers=normal(forward.map((v,i)=>mix(-hand[i+3],v,gripLock)));
+    const palm=normal(down.map((v,i)=>mix(hand[i+6],v,gripLock)));
+    hand=orientHand(unit,fingers,palm)
+   }
    hand.splice(9,3,...pivot.slice(9))
   }
   // Buttons follow the outside of the forearm rather than the hinge axis.
@@ -1566,6 +1591,8 @@ class KelloRig{
    const grip=at(hand,0,-.095,-.043),k=zoom*FRAME*.5;
    handPoint(d,grip[9]*k,(1.67-grip[10])*k)
   }
+  // Only the knuckles and fingers that curl over the edge enter the foreground.
+  if(gripLock>.52)g.lip(1);
   show(hand,gauntlet,'#9aaec9',.44);
   part(hand,1,0,-.085,-.043,.077,.056,.02,'#687ea2',.48);
   part(hand,1,0,-.085,-.054,.063,.044,.013,'#acbdd9',.37);
@@ -1607,6 +1634,7 @@ class KelloRig{
   const jointThumb=at(thumb,0,-.055,0,-.125-tuck*.56,-d*tuck*.94,-d*(.213+tuck*.996));
   part(jointThumb,5,0,0,0,.025,.024,.025,'#364564',.52);
   part(jointThumb,4,0,-.027,0,.025,.036,.026,'#d2e6fc',.44);
+  if(gripLock>.52)g.lip(ledge);
   // A single uninterrupted trouser leg is skinned to all three joints.
   let thigh,shin,ankle,pitch;
   if(poseLegs){
@@ -1754,6 +1782,7 @@ class KelloRig{
  }else{
   show(head,lipIds[cl(Math.round(mouth*5)+2,0,7)],'#50262a',4);
  }
+ if(hanging)g.lip(1);
  g.end();
  }
 }
