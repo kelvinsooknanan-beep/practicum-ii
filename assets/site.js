@@ -197,7 +197,7 @@ const siteSound=(()=>{
    launch:[16.16,1.32],close:[17.90,.31],reverse:[18.38,2.16],tap:[11.8,.175]
  };
  let ctx,decoder,master,bedBus,fxBus,toneBus,bed=null,activeFx=null,offline=false,failedAudio=false;
- let phase=0,lastTest=0,started=false,pending=false;
+ let phase=0,lastTest=0,pending=false;
  const now=()=>ctx.currentTime;
  const musicEnabled=()=>prefs.music!=='off'&&prefs.musicLevel>0;
  const fxEnabled=()=>prefs.effects!=='off'&&prefs.effectsLevel>0;
@@ -313,7 +313,7 @@ const siteSound=(()=>{
    else if(kelActive&&musicEnabled())msg='KelloBot is speaking. Music will return to your chosen level afterwards.';
    else if(!musicEnabled()&&!fxEnabled())msg='Background music and effects are both off.';
    else if(loading.has(prefs.music)||loading.has(prefs.effects))msg='Loading your sounds…';
-   else if(ctx&&ctx.state!=='running')msg='Tap a sound or move a volume slider to enable audio.';
+   else if(ctx&&ctx.state!=='running')msg='Your browser paused audio. Tap or press a key to start sound.';
    if(line.textContent!==msg)line.textContent=msg;
  }
  // Control the music separately from the listener's slider. Keep the source
@@ -348,6 +348,32 @@ const siteSound=(()=>{
      stopTimer=setTimeout(pauseAtSilence,duration*1000+30);
    }
  }
+ // Request playback on entry. A suspended AudioContext may stay pending until
+ // a trusted gesture, so the rest of the page never waits for its promise.
+ const unlock=document.getElementById('start-sound');
+ let promptTimer=0,entryPending=true,resumeAt=-Infinity;
+ function wanted(){
+   return !!(AC&&OAC&&!silent()&&(musicEnabled()||fxEnabled()||allowed('hover')||allowed('click')))
+ }
+ function syncStartup(){
+   const waiting=wanted()&&ctx&&ctx.state!=='running'&&!failedAudio;
+   if(!waiting){
+     clearTimeout(promptTimer);promptTimer=0;unlock.hidden=true;
+   }else if(!promptTimer&&unlock.hidden){
+     promptTimer=setTimeout(()=>{
+       promptTimer=0;
+       if(wanted()&&ctx?.state!=='running'&&!failedAudio)unlock.hidden=false;
+     },650)
+   }
+   if(ctx?.state!=='running'||!entryPending)return;
+   if(silent()||!fxEnabled()||activePage!==pages[0]||scrollY>90||settings.open||activeFx||window.kelloSpeaking||document.body.classList.contains('kb-guided')){
+     entryPending=false;return
+   }
+   if(cache.has(prefs.effects)){
+     entryPending=false;
+     cue('intro',1,.76)
+   }
+ }
  function refresh(){
    if(ctx){
      const reason=held(),gameOpen=reason==='Game open',unavailable=asleep()||prefs.muted||!prefs.siteLevel;
@@ -365,7 +391,7 @@ const siteSound=(()=>{
      if(unavailable||!musicEnabled()||reason&&!gameOpen)retireMusic(110);
      else if(!gameOpen&&ctx.state==='running')runMusic();
    }
-   status();
+   status();syncStartup();
  }
  function updateSoon(){
    if(pending)return;
@@ -389,18 +415,25 @@ const siteSound=(()=>{
        toneBus=gain(master,1);
        ctx.onstatechange=updateSoon;
      }
-     if(ctx.state!=='running')ctx.resume().then(refresh,updateSoon);
+     if(ctx.state!=='running'&&(performance.now()-resumeAt>200||navigator.userActivation?.isActive)){
+       resumeAt=performance.now();
+       ctx.resume().then(refresh,updateSoon);
+     }
      failedAudio=false;
    }catch{failedAudio=true}
    prepare();refresh();
  }
+ function startAudio(){
+   if(!wanted()){refresh();return}
+   if(!ctx||ctx.state!=='running')enable();
+   else refresh()
+ }
  function interact(e){
-   if(e.type==='keydown'&&(e.repeat||!['Enter',' '].includes(e.key)))return;
-   if(!started||ctx?.state!=='running'){
-     const opening=!started&&activePage===pages[0]&&scrollY<80&&e.target.closest?.('.hero')&&!e.target.closest('a,button,input');
-     started=true;enable();
-     if(opening)cue('intro');
-   }
+   if(e.type==='keydown'&&(e.repeat||e.ctrlKey||e.metaKey||e.altKey||/^(Shift|Escape|Control|Meta|Alt)$/.test(e.key)))return;
+   if(ctx?.state==='running'||!wanted())return;
+   if(e.target.closest?.('#start-sound')&&e.type!=='click')return;
+   if(e.target.closest?.('button:not(#start-sound),input,video,a,select,textarea,summary'))entryPending=false;
+   resumeAt=-Infinity;enable();
  }
  // Independent, overlapping voices. Only gestures of the same kind share a pitch history.
  const kinds=['hover','click'];
@@ -613,7 +646,7 @@ const siteSound=(()=>{
  // Use the motion mix as a sample bank. Each offset is the corresponding
  // movement's start in the approved Prism and Voltage comparison.
  function cue(id,dir=1,strength=1,preview=false){
-   if(!ctx||!fxEnabled()||silent()||!clips[id])return;
+   if(!ctx||ctx.state!=='running'||!fxEnabled()||silent()||!clips[id])return;
    if(!preview&&reducedMotion.matches&&id!=='close')id='tap';
    if(id==='tap'&&(!allowed('click')||performance.now()-lastClick<100))return;
    if(!preview&&settings.open&&id!=='tap')return;
@@ -716,16 +749,18 @@ const siteSound=(()=>{
      ++lastTest;haltFx();quietGestures();Object.assign(prefs,defaults);commit();
    };
    settings.addEventListener('close',()=>{++lastTest;settings.scrollTop=0});
-   for(const event of ['pointerdown','pointerup','click','keydown'])document.addEventListener(event,interact,{capture:true,passive:true});
+   for(const event of ['pointerdown','pointerup','touchend','click','keydown'])document.addEventListener(event,interact,{capture:true,passive:true});
    bindGestures();
    for(const event of ['play','playing','pause','ended','emptied','error'])document.addEventListener(event,e=>{
      if(e.target.tagName==='VIDEO')updateSoon();
    },true);
    player.addEventListener('close',refresh);
    window.addEventListener('pagehide',()=>{offline=true;refresh()});
-   window.addEventListener('pageshow',()=>{offline=false;refresh()});
-   document.addEventListener('visibilitychange',refresh);
+   window.addEventListener('pageshow',()=>{offline=false;startAudio()});
+   document.addEventListener('visibilitychange',startAudio);
    show();prepare();
+   if(!wanted()&&!asleep())entryPending=false;
+   queueMicrotask(startAudio);
  }
  return {bind,cue,refresh,updateSoon,game,levels:()=>({...prefs})};
 })();
