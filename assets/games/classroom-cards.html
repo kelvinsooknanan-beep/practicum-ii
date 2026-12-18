@@ -321,7 +321,7 @@ function showCard(n){
 function answer(choice){
  if(!waiting||busy)return;
  waiting=false;stopReading();
- const right=choice===current.answer;
+ const right=choice===current.answer;if(window.parent!==window&&location.search.includes('ksGuide=44'))window.parent.postMessage({type:'ks-practice',right:right},location.protocol==='file:'?'*':location.origin);
  total++;correct+=Number(right);
  for(const b of answers.children){
   b.disabled=true;

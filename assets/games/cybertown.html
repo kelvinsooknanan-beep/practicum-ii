@@ -1128,7 +1128,7 @@
       text('collect-label','Collect Badge');voiceLabel();
     }
   }
-  function choose(id){if(!game?.choose(id))return;speak(game.active.id,'outcome-'+id);audio.effect(game.decision.correct?'safe':'retry');stopInputs();renderHud();(game.decision.correct?get('collect-button'):get('retry-button')).focus({preventScroll:true});get('dialogue').scrollTop=0;}
+  function choose(id){if(!game?.choose(id))return;if(window.parent!==window&&location.search.includes('ksGuide=44'))window.parent.postMessage({type:'ks-practice',right:game.decision.correct},location.protocol==='file:'?'*':location.origin);speak(game.active.id,'outcome-'+id);audio.effect(game.decision.correct?'safe':'retry');stopInputs();renderHud();(game.decision.correct?get('collect-button'):get('retry-button')).focus({preventScroll:true});get('dialogue').scrollTop=0;}
   function start(mode,teamCount=Number(get('team-count').value),names=readTeamNames(teamCount)){
     clearReward();
     if(!renderer){graphics();if(!renderer)return;}

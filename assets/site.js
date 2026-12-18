@@ -1145,7 +1145,7 @@ function cycle(){
  clearTimeout(timer);
  toggle.setAttribute('aria-label',rotate?'Pause automatic slides':'Start automatic slides');
  toggle.innerHTML=rotate?'<span class="pause-icon" aria-hidden="true"></span>':playIcon;
- if(!document.body.classList.contains('kb-guided')&&!settings.open&&!readingMode&&rotate&&!document.hidden&&visible&&!hold&&!player.open&&!photoViewer.open&&activePage===el('home')&&!feature.contains(document.activeElement)){
+ if(!window.portfolioStudio?.open&&!document.body.classList.contains('kb-guided')&&!settings.open&&!readingMode&&rotate&&!document.hidden&&visible&&!hold&&!player.open&&!photoViewer.open&&activePage===el('home')&&!feature.contains(document.activeElement)){
   timer=setTimeout(()=>slide(position+1,1,true),5000);
  }
 }
@@ -1206,7 +1206,7 @@ function openPlayer(record,game,source){
  pauseVideos(main);stopExternal();
  opener=source;
  $('#player-title').textContent=record.title;
- const gameURL=game?record.src+(record.src.includes('?')?'&':'?')+'v=9'+(sets[record.id]?'&motion='+root.dataset.motion+'&listen='+root.dataset.listening:''):'';
+ const gameURL=game?record.src+(record.src.includes('?')?'&':'?')+'v=44&ksGuide=44'+(sets[record.id]?'&motion='+root.dataset.motion+'&listen='+root.dataset.listening:''):'';
  $('.pop',stage).href=game?gameURL:record.path+'/preview.pdf';
  $('.pop',stage).innerHTML=(game?'New tab':'PDF')+' <span class="out-arrow" aria-hidden="true"></span>';
  content.replaceChildren();
@@ -1224,6 +1224,7 @@ function openPlayer(record,game,source){
   frame.addEventListener('load',()=>{
     if(player.open&&frame.isConnected)frame.focus({preventScroll:true});
   },{once:true});
+  frame.addEventListener('load',()=>window.portfolioStudio?.observeGame(frame,record.id),{once:true});
   frame.src=gameURL;
   content.append(frame);
  }else{
@@ -1483,6 +1484,7 @@ function showPage(source=null){
  }
  for(const page of pages)if(page.parentElement===main)page.hidden=page!==view;
  activePage=view;
+ window.portfolioStudio?.page();
  root.dataset.section=view.id;
  if(lesson){
    selectLesson(lesson,tab,!changed);

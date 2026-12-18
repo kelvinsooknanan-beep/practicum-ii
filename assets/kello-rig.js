@@ -1449,6 +1449,11 @@ class KelloRig{
    }
    break
   }break;
+  case 'Project':
+   if(active){const sweep=sin(pi*p)**2;aim(.71+.18*sweep,1.54+.11*w+.41*sweep,.30,[.85,.15,.16],[0,1,0],.09,[.54,-.78,-.11])}
+   break;
+  case 'Tidy':aim(.245-.105*sin(pi*p),1.7-.42*p,.37,[.05,-.89,.3],[.01,0,-1],.28);break;
+  case 'Catch':if(active)aim(.56,1.5+.5*sin(pi*p),.34,[.64,.12,.4],[0,1,0],p<.54?.12:.51);break;
   case 'Walk':elev=.141;break;
   case 'Run':elev=.17;break;
   case 'Idle':armPitch+=.024*d*sin(2.32*f);break;
