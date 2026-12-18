@@ -53,7 +53,50 @@ const norm=s=>String(s).toLowerCase().replace(/['’]/g,'').replace(/[^a-z0-9]+/
 // Load local assets on demand. Script chunks also work from a double-clicked index.html.
 const inference=(()=>{
  const dir='assets/companion/',tasks=new Map(),loading={},loaded=new Set();
- let worker,count=0;
+ let worker,count=0,other=null,parallel=false,wasm=null,workerCode=null,idleTimer=0;
+ const roomy=navigator.deviceMemory>=8&&navigator.hardwareConcurrency>=6&&!navigator.connection?.saveData&&!matchMedia('(any-pointer: coarse)').matches;
+ // Only use an extra synthesis worker for two genuinely new phrases on capable
+ // desktops. The network, voice weights, dictionary and style are the same.
+ function dispose(w){
+  if(!w)return;
+  for(const [id,task] of tasks)if(task.target===w){task.reject(Error('Worker stopped'));tasks.delete(id)}
+  if(w===other)other=null;
+  w.terminate()
+ }
+ function spawn(){
+  const url=URL.createObjectURL(workerCode);
+  let w;
+  try{w=new Worker(url)}finally{URL.revokeObjectURL(url)}
+  w.onmessage=({data:{id,error,result}})=>{
+   const task=tasks.get(id);if(!task||task.target!==w)return;
+   tasks.delete(id);
+   if(error)task.reject(Error(error));else task.resolve(result)
+  };
+  w.onerror=()=>{
+   if(w===worker){
+    dispose(other);worker=null;
+    for(const key of Object.keys(loading))delete loading[key];
+    loaded.clear()
+   }
+   dispose(w)
+  };
+  return w
+ }
+ function releaseSoon(){
+  clearTimeout(idleTimer);
+  if(other)idleTimer=setTimeout(()=>{
+   if([...tasks.values()].some(t=>t.target===other))releaseSoon();
+   else dispose(other)
+  },45000)
+ }
+ function pair(){
+  if(roomy&&!loading.liam)parallel=true
+ }
+ function duplicate(op,args){
+  if(!other)return;
+  const w=other;
+  send(op,args,[],w).catch(()=>dispose(w))
+ }
  function scriptFile(file){
   return new Promise((ok,no)=>{
    const el=document.createElement('script');el.src=dir+file+'.js?v='+(file==='speech'?42:39);
@@ -61,10 +104,11 @@ const inference=(()=>{
    document.head.append(el)
   })
  }
- function send(op,more={},move=[]){
+ function send(op,more={},move=[],target=worker){
   return new Promise((resolve,reject)=>{
    const id=++count;
-   tasks.set(id,{resolve,reject});worker.postMessage({id,op,...more},move)
+   tasks.set(id,{resolve,reject,target});
+   try{target.postMessage({id,op,...more},move)}catch(e){tasks.delete(id);reject(e)}
   })
  }
  const lengths={runtime:11210254,liam:92361116,style:522240,meaning:22972370};
@@ -80,29 +124,46 @@ const inference=(()=>{
    }
    buf=a.buffer
   }
-  parts[name+index]=send('part',{name,ptr:index*12582912,len:lengths[name],buf},[buf])
+  const args={name,ptr:index*12582912,len:lengths[name],buf};
+  if(name==='runtime'&&roomy)wasm=buf.slice(0);
+  if(name==='liam'||name==='style')duplicate('part',args);
+  parts[name+index]=send('part',args,[buf])
  };
  async function model(name){
   const n=Math.ceil(lengths[name]/12582912);
-  for(let i=0;i<n;i+=2)await Promise.all([i,i+1].filter(j=>j<n).map(async j=>{
+  // Pipeline chunk transfers. The former pairwise barrier blocked on the slowest part.
+  let index=0;
+  const take=async()=>{
+   while(index<n){
+   const j=index++;
    const file=name+j;
    await scriptFile(file);if(!parts[file])throw Error('Incomplete '+file);
    await parts[file];delete parts[file]
-  }))
+   }
+  };
+  const count=navigator.connection?.saveData||navigator.deviceMemory<=2?2:4;
+  const results=await Promise.allSettled(Array.from({length:Math.min(n,count)},take));
+  const failed=results.find(result=>result.status==='rejected');if(failed)throw failed.reason
  }
  async function setup(key){
   if(key==='runtime'){
    await scriptFile('engine');
-   const url=URL.createObjectURL(new Blob([window.KBengine],{type:'text/javascript'}));
-   worker=new Worker(url);URL.revokeObjectURL(url);delete window.KBengine;
-   worker.onmessage=({data:{id,error,result}})=>{const t=tasks.get(id);if(!t)return;tasks.delete(id);if(error)t.reject(Error(error));else t.resolve(result)};
-   worker.onerror=e=>{for(const t of tasks.values())t.reject(Error(e.message||'Model worker failed'));tasks.clear();for(const k of Object.keys(loading))delete loading[k];loaded.clear()};
+   workerCode=new Blob([window.KBengine],{type:'text/javascript'});
+   worker=spawn();delete window.KBengine;
    await model(key);await send('runtime')
   }else{
-   await ready('runtime');
    const speech=key==='liam';
-   await Promise.all([model(key),speech?model('style'):null,scriptFile(speech?'speech':'vocab')]);
+   await Promise.all([ready('runtime'),scriptFile(speech?'speech':'vocab')]);
+   if(speech&&parallel&&wasm){
+    try{
+     other=spawn();duplicate('part',{name:'runtime',ptr:0,len:lengths.runtime,buf:wasm});
+     duplicate('runtime',{});releaseSoon()
+    }catch{dispose(other)}
+   }
+   if(speech)wasm=null;
+   await Promise.all([model(key),speech?model('style'):null]);
    const config=speech?window.KBspeech:window.KBvocab;
+   if(speech)duplicate(key,{config});
    await send(key,{config});
    if(speech)delete window.KBspeech;else delete window.KBvocab
   }
@@ -111,23 +172,56 @@ const inference=(()=>{
  function ready(key){
   return loading[key]??=setup(key).catch(e=>{delete loading[key];throw e})
  }
- return {ready,loaded,embed:async text=>{await ready('meaning');return send('embed',{text})},say:async text=>{await ready('liam');return send('say',{text})}}
+ const work=new Map();
+ async function say(text){
+  await ready('liam');
+  const w=other&&(work.get(worker)||0)>(work.get(other)||0)?other:worker;
+  work.set(w,(work.get(w)||0)+1);releaseSoon();
+  try{return await send('say',{text},[],w)}
+  catch(e){
+   if(w===worker||/phrase too long/i.test(String(e)))throw e;
+   dispose(w);return send('say',{text})
+  }finally{
+   const n=work.get(w)-1;
+   if(n)work.set(w,n);else work.delete(w);
+   releaseSoon()
+  }
+ }
+ return {ready,loaded,pair,say,embed:async text=>{await ready('meaning');return send('embed',{text})}}
 })();
 
 // The text node is the authority for spoken replies, including quizzes and settings.
 window.KBbank=Object.create(null);
-const bankMap={"Hi, I’m KelloBot.": "0", "Which lesson do you mean?": "0", "I couldn’t verify that in Kelvin’s portfolio.": "0", "Kelvin taught four lessons, each lasting 70 minutes.": "0", "I’m here to help with Kelvin’s study.": "0", "Which part of the study would you like to explore?": "0", "The four lessons are in Chapter 3.": "0", "I’m KelloBot, Kelvin’s little robotic guide. I narrate parts of this portfolio and help visitors find their way around.": "0", "Teacher": "0", "Learners": "0", "Anytime! I’ll be right here by the KS icon.": "0", "Maya made the poster.": "0", "My voice is Liam. I can read my chat replies aloud, including answers I put together from Kelvin’s portfolio.": "0", "Kelvin planned and taught the lessons at Skeldon High School under the supervision of Mr. Mahendra Algu.": "0", "The portfolio has four lesson plans, for Lessons 1 through 4.": "0", "Kelvin set four objectives for the study.": "0", "10 specific objectives in total.": "0", "What would you like to know about Kelvin’s portfolio?": "0", "Kelvin taught Digital Literacy to Grade 7A at Skeldon High School. His specialisation is Secondary TVET – Information Technology.": "0", "Enhancing Digital Citizenship and Online Safety Awareness among Grade 7A Students at Skeldon High School through Interactive Teaching Materials": "0", "The students could use familiar technology, but had difficulty explaining how to behave safely and responsibly and how rights relate to responsibilities online.": "0", "Knock Knock uses spoken dialogue. Spin the Scam has tickets you can listen to, and True or False reads the statements aloud. Try one below.": "0", "Kelvin worked with 22 students in Grade 7A at Skeldon High School. They were 11 to 12 years old, with different levels of reading ability.": "0", "Mr. Mahendra Algu noticed that too many questions went to teams in Lesson 1. From Lesson 2, Kelvin gave everyone thinking time and asked individual students to explain the clue or reason behind a choice.": "0", "Some learners needed help reading the scenarios. Pictures, spoken prompts and game dialogue let them make a choice and explain it aloud. In Knock Knock, for example, you hear a visitor’s request before you decide how to respond.": "0", "The dated working files span 39 days for Lesson 1, 40 for Lesson 2, 38 for Lesson 3, 35 for Lesson 4 and 34 for ClassQuest. Some sets were in progress at the same time.": "0", "There were four 70-minute lessons. Each started with an illustrated example, then a hands-on activity, a game and oral questions. Each student’s explanation helped Kelvin check their understanding.": "0", "Kelvin wants students to practise at home on phones and tablets. A private teacher view could show completed activities and common difficulties. That’s a proposal for future versions.": "0", "Give individual students time to think and explain decisions. Use short illustrated examples and spoken prompts, give the waiting students a question, and recap for anyone who missed the lesson.": "0", "Students who missed a lesson had little time to catch up when they returned. The study also involved only one class, and group answers sometimes made it difficult to tell what each student understood.": "0", "Kelvin revisited the topics orally with the same class at Skeldon High School. Students recalled key terms and explained how they would respond to familiar situations, including learners who needed reading support.": "0", "Grade 7A explained safe choices, spotted warning signs in messages, considered permission and credit, and linked rights to actions that protect them. Kelvin used individual explanations and an oral follow-up as evidence. The conclusion gives no percentage gain.": "0", "Kelvin learned to start with the decision a student should be able to make. He then used a slide, a physical activity and a game to give students different ways to explain that decision.": "0", "Kelvin used guided examples, individual questioning, small-group activities and games built around decisions. A student would make a choice and then explain why. Chapter 2 links each approach to the research.": "0", "Kelvin taught Grade 7A at Skeldon High School under Mr. Mahendra Algu’s supervision. A computer and shared display let the class follow the same scenario. Students could also use printed materials and listen to spoken prompts.": "0", "Kelvin’s Grade 7A students already used games, messages and online pictures. They needed practice explaining safe, responsible choices and how digital rights relate to responsibilities. The study used Module 2 of CCSLC Digital Literacy.": "0", "The four objectives were to explain digital citizenship, recognise online dangers and respond safely, act responsibly by giving others credit, and protect personal information while respecting digital rights.": "0", "Kelvin wanted students to recognise risks, choose a safe response and explain their reasoning. The materials let them practise with everyday situations, then try the same idea in a game.": "0", "In Lesson 1 students sometimes answered together. In Lesson 2 they named a warning sign individually. In Lesson 3 they defended a verdict with a clue. In Lesson 4 they explained which right a choice protected.": "0", "Kelvin Sooknanan is the teacher candidate behind this Practicum II portfolio. His specialisation is Secondary TVET – Information Technology. His individual study focused on digital citizenship and online safety in Grade 7A at Skeldon High School.": "0", "Netiquette means being polite and respectful online. Asking before sharing someone’s picture is one example.": "0", "Digital citizenship means using technology and the internet safely, responsibly and respectfully. Lesson 1 starts with familiar choices, like refusing to share a password.": "0", "Cyberbullying involves hurtful online behaviour. Phishing tries to trick someone into giving up private information. A scam may promise a fake prize or ask for money. Lesson 2 asks students to find a warning sign and choose a safe response.": "0", "Plagiarism means presenting someone else’s work as your own. Lesson 3 asks students to identify the creator, ask permission when needed and give credit. They practise with Mystery Box and Credit Detective.": "0", "Lesson 4 connects digital rights with actions. Privacy means protecting personal details and asking before posting someone’s photo. Safety includes keeping passwords and security codes private. Check information before sharing it.": "0", "Lesson 1 · Safe Online Behaviour": "0", "Roll both dice, decide whether the action in the picture is safe, then use the same reasoning to help a friend in CyberTown.": "0", "Lesson 2 · Online Dangers": "0", "Spin the wheel, pick a ticket from the matching container and explain your response. Then look for warning signs in Hallway Dash.": "0", "Lesson 3 · Plagiarism and Giving Credit": "0", "Choose a card from the Mystery Box and decide how to respect the creator’s work. Then follow the clues in Credit Detective.": "0", "Lesson 4 · Rights and Responsibilities": "0", "Correct false statements about your digital rights. In Knock Knock, listen to each visitor before choosing your reply.": "0", "Chapter 1 · Introduction": "0", "Chapter 2 · Literature Review": "0", "Chapter 3 · Design of Project": "0", "Chapter 4 · Reflective Analysis of Lessons": "0", "Chapter 5 · Conclusion": "0", "1. During the guided discussion, each student explains digital citizenship in their own words with at least 80% accuracy.": "0", "2. In Roll and Decide, teams of four classify at least two illustrations correctly as safe or unsafe.": "0", "3. In CyberTown, teams give safe advice in at least two of three situations.": "0", "1. Students classify at least three of the four PowerPoint examples correctly as cyberbullying or not cyberbullying.": "0", "2. Students classify at least one wheel card as cyberbullying, phishing, a scam or a safe choice and state a safe response.": "0", "3. In Hallway Dash, students must choose the safe action at all three steps for at least one situation.": "0", "1. Students choose the right action before using someone else’s work in at least two out of three cases.": "0", "2. In Credit Detective, the team identifies the original creator and selects the correct credit line.": "0", "1. Students decide whether at least one statement is true or false and correct any false statement.": "0", "2. In Knock Knock, teams choose a response that protects their rights for at least three of four visitors.": "0", "Lesson 1 · Previous knowledge": "0", "Lesson 1 · Topic": "0", "Lesson 1 · Evaluation": "0", "Lesson 1 · Lesson content": "0", "Lesson 1 · How each objective is checked": "0", "Lesson 1 · 70 minutes": "0", "Lesson 1 · Objective 1": "0", "Lesson 1 · Objective 2": "0", "Lesson 1 · Objective 3": "0", "Lesson 2 · Previous knowledge": "0", "Lesson 2 · Topic": "0", "Lesson 2 · Evaluation": "0", "Lesson 2 · Lesson content": "0", "Lesson 2 · How each objective is checked": "0", "Lesson 2 · 70 minutes": "0", "Lesson 2 · Objective 1": "0", "Lesson 2 · Objective 2": "0", "Lesson 2 · Objective 3": "0", "Lesson 3 · Previous knowledge": "0", "Lesson 3 · Topic": "0", "Lesson 3 · Evaluation": "0", "Lesson 3 · Lesson content": "0", "Lesson 3 · How each objective is checked": "0", "Lesson 3 · 70 minutes": "0", "Lesson 3 · Objective 1": "0", "Lesson 3 · Objective 2": "0", "Lesson 4 · Previous knowledge": "0", "Lesson 4 · Topic": "0", "Lesson 4 · Evaluation": "0", "Lesson 4 · Lesson content": "0", "Lesson 4 · How each objective is checked": "0", "Lesson 4 · 70 minutes": "0", "Lesson 4 · Objective 1": "0", "Lesson 4 · Objective 2": "0", "Digital Citizenship, Safety & Responsible Online Behaviour": "0", "Lesson 1 lasts 70 minutes.": "0", "Introduction lasts 5 minutes.": "0", "Developmental Stage 1 lasts 10 minutes.": "0", "Developmental Stage 2 lasts 10 minutes.": "0", "Developmental Stage 3 lasts 10 minutes.": "0", "Developmental Stage 4 lasts 20 minutes.": "0", "Closure lasts 5 minutes.": "0", "Conclusion lasts 10 minutes.": "0", "Digital Citizenship, Safety & Responsible Online Behaviour (Online Dangers: Cyberbullying, Phishing and Scams)": "0", "Lesson 2 lasts 70 minutes.": "0", "Developmental Stage 3 lasts 15 minutes.": "0", "Conclusion lasts 5 minutes.": "0", "Digital Citizenship, Safety & Responsible Online Behaviour (Respecting Others’ Work Online: Plagiarism and Giving Credit)": "0", "Lesson 3 lasts 70 minutes.": "0", "Developmental Stage 1 lasts 15 minutes.": "0", "Developmental Stage 2 lasts 15 minutes.": "0", "Developmental Stage 3 lasts 25 minutes.": "0", "Digital Citizenship, Safety & Responsible Online Behaviour (Rights and Responsibilities of Digital Citizens)": "0", "Lesson 4 lasts 70 minutes.": "0", "Developmental Stage 1 lasts 12 minutes.": "0", "Developmental Stage 2 lasts 12 minutes.": "0", "Developmental Stage 3 lasts 30 minutes.": "0", "Conclusion lasts 6 minutes.": "0", "1. Explain digital citizenship and why it matters in everyday life.": "0", "2. Recognise common online dangers and respond safely.": "0", "3. Act responsibly online, including giving proper credit to others’ work.": "0", "4. Explain digital rights and responsibilities and protect personal information.": "0", "Lesson 1 has 3 specific objectives.": "1", "Lesson 1": "1", "1. After a guided discussion on digital citizenship, students will state the meaning of “digital citizenship” in their own words with at least 80% accuracy.": "1", "2. After playing the custom Roll and Decide game based on safe and unsafe online behaviours, students placed in teams of four will correctly identify at least 2 illustrations as safe or unsafe online behaviour.": "1", "3. While playing the custom CyberTown digital game in teams of four, students will advise the in-game characters on how to handle cyber situations safely, correctly advising on at least 2 out of 3 situations presented to their team.": "1", "Students have basic experience using computers, tablets, or phones at home or school, but have not formally learned the term “digital citizenship” or studied online safety rules.": "1", "Digital citizenship: using technology and the internet safely, responsibly, and respectfully.": "1", "Netiquette: the accepted rules of polite and respectful behaviour when communicating online.": "1", "Online safety: keeping yourself and your personal information protected while using the internet.": "1", "Introduction · 5 minutes": "1", "Asks students, “Who here uses a phone, tablet, or computer at home?” Asks what students usually do online (games, videos, chatting). Introduces the term “digital citizenship” and states the lesson objective. Shows the participation tracker and explains how students earn points.": "1", "Greet the teacher. Share what devices and apps they use at home. Listen to the objective. Look at their avatars on the tracker.": "1", "Developmental Stage 1 · 10 minutes": "1", "Leads a guided discussion explaining digital citizenship in simple words. Introduces the key terms using the PowerPoint. Uses the tracker to randomly select who answers, and awards points.": "1", "Listen and take part in the discussion. Repeat the meaning of digital citizenship in their own words when asked. Answer when their avatar is selected.": "1", "Developmental Stage 2 · 10 minutes": "1", "Presents examples of safe and unsafe online behaviour on PowerPoint. Asks students to call out “safe” or “unsafe” for each example.": "1", "Listen to each example and respond safe or unsafe as a class.": "1", "Developmental Stage 3 · 10 minutes": "1", "Places students into teams. Introduces the “Roll and Decide: Safe or Unsafe Online” board game. Have students take turns rolling the dice and viewing the picture that comes up, reading any text aloud. Uses the tracker to randomly select who answers from each team.": "1", "Work in teams of four. Take turns rolling, viewing the picture, and describing/judging whether it shows safe or unsafe behaviour, with reasoning. Answer for the team when their avatar is selected.": "1", "Developmental Stage 4 · 20 minutes": "1", "Opens the CyberTown digital game on the computer. Explains that each team will take a turn helping a character decide what to do in a cyber situation, reading prompts aloud as needed. Uses the tracker to randomly select who plays CyberTown from each team.": "1", "Work in teams of four. Take turns playing CyberTown, discussing with teammates, and deciding how to advise the character in each situation. Play for the team when their avatar is selected.": "1", "Closure · 5 minutes": "1", "Summarizes the lesson, reminding students that making safe choices online protects them, just like it does offline. Thank the class for participating.": "1", "Listen to the closing remarks.": "1", "Conclusion · 10 minutes": "1", "Asks a few volunteers to say, in their own words, what digital citizenship means and to name one safe online behaviour. Reinforces any answers that need correcting. Administers a quick oral check against the specific objectives. Distribute printed handout. Highlight an event/ sneak peak of the next lesson.": "1", "Volunteer to share what digital citizenship means and give an example of safe online behaviour. Respond to the oral check. Receive printed handouts. View next lesson’s highlight.": "1", "Lesson 1 · Resources": "1", "• TV/smartboard": "1", "• Computer": "1", "• “CyberTown” digital game (displayed on screen)": "1", "• “Roll and Decide: Safe or Unsafe Online” physical board game (12 picture cards, 2 dice)": "1", "• Digital participation tracker": "1", "• PowerPoint presentation": "1", "• CCSLC Digital Literacy Syllabus": "1", "• Printed handout": "1", "Lesson 2 has 3 specific objectives.": "2", "Lesson 2": "2", "1. After a guided discussion on cyberbullying, students will correctly identify at least 3 out of 4 examples shown on the PowerPoint as cyberbullying or not cyberbullying.": "2", "2. After playing the custom Spin the Wheel game, students will correctly identify at least 1 card presented to them as cyberbullying, phishing, a scam or a safe choice, and state a safe response.": "2", "3. While playing the custom Hallway Dash digital game, students will choose the correct safe action in all 3 steps for at least one situation presented to them.": "2", "Students know the meaning of digital citizenship and the difference between safe and unsafe online behaviour from Lesson 1, but have not yet learned how to spot cyberbullying, phishing and scams.": "2", "Cyberbullying: using phones, computers or games to keep hurting, threatening or embarrassing someone.": "2", "Phishing: a fake message or website that tricks you into giving a password, money or personal details.": "2", "Scam: a dishonest offer that tries to take your money, things or information.": "2", "Cyberbullying signs: insults, sharing a secret or photo, or leaving someone out.": "2", "Greet the teacher. Share what strange messages they have seen online, without naming anyone. Think quietly, then answer the warm up questions when their avatar is selected. Listen to the objective. Look at their avatars on the tracker.": "2", "Leads a guided discussion on cyberbullying, phishing and scams in simple words. Introduces the key terms, warning signs and safe responses on the PowerPoint, reading all text aloud. Uses the tracker to randomly select who answers, and awards points.": "2", "Listen and take part in the discussion. Name a warning sign or a safe response when asked. Answer when their avatar is selected.": "2", "Presents 4 examples on the PowerPoint, some cyberbullying and some not, pairing each example with a simple image. Asks students to call out “cyberbullying” or “not cyberbullying” as a whole class check for each example.": "2", "Listen to each example and think quietly first, before answering. Respond cyberbullying or not cyberbullying as a class.": "2", "Developmental Stage 3 · 15 minutes": "2", "Places students into teams and/or individually. Introduces the “Spin the Scam” digital wheel and its four coloured boxes of message cards. Has each student spin the digital wheel on the screen, take a card from the box of the colour it lands on, and read the card aloud. Uses the tracker to randomly select who spins and who answers.": "2", "Work accordingly. Take turns spinning the digital wheel and drawing a card from the matching coloured box, then decide if the message is cyberbullying, phishing, a scam or a safe choice. Respond orally to identify what category the cards belong to. Answer when their avatar is selected.": "2", "Opens the Hallway Dash digital game on the computer. Explains that each team or student plays a short run, then helps a character check a message by choosing the safe action in 3 steps, reading aloud as needed. Uses the tracker to randomly select who plays Hallway Dash.": "2", "Work accordingly Take turns playing Hallway Dash and choose the safe action at each of the 3 steps. Play when their avatar is selected.": "2", "Summarizes the lesson, reminding students that spotting warning signs and telling a trusted adult keeps them safe online. Thanks the class for participating.": "2", "Conclusion · 5 minutes": "2", "Asks a few volunteers to name one warning sign and one safe response in their own words. Reinforces any answers that need correcting. Administers a quick oral check against the specific objectives. Highlight an event for the next lesson.": "2", "Volunteer to name a warning sign and a safe response. Respond to the oral check.": "2", "Lesson 2 · Resources": "2", "• “Hallway Dash” digital game (displayed on screen)": "2", "• “Spin the Scam Wheel” game (digital wheel on screen, 4 coloured boxes, 16 message cards)": "2", "Lesson 3 has 2 specific objectives.": "3", "Lesson 3": "3", "1. After drawing cards from the custom Mystery Bag containing illustrations of creative works, students will correctly choose the action to take before using the work (ask permission, give credit, make your own or find the owner) for at least 2 out of 3 creative works presented.": "3", "2. While playing the custom Credit Detective digital game in teams, students will use the clues to identify the original creator and choose the correct credit line for the case presented to their team.": "3", "Students know the meaning of digital citizenship and how to spot online dangers such as cyberbullying, phishing and scams from Lessons 1 and 2, but have not yet learned about plagiarism, copyright and giving credit for other people’s work.": "3", "Plagiarism: copying someone else’s work or ideas and saying they are yours.": "3", "Copyright: the law that says the creator owns the work and decides who can use it.": "3", "Intellectual property: work that comes from a person’s own mind, like a drawing, song, story, photo or video.": "3", "Credit: saying who made the work and where you found it.": "3", "Permission: the owner saying yes before you use their work.": "3", "Creator: the person who made the work.": "3", "Ask permission: the owner has not said yes yet.": "3", "Give credit: permission is given, so name the creator.": "3", "Make your own: the owner said no, or you would be claiming their work as yours.": "3", "Find the owner: no name is shown, so find out who made it. If you cannot, choose something else.": "3", "Asks students if they have ever used a picture, song or answer made by someone else, without naming anyone. Reminds students of Lessons 1 and 2 on digital citizenship, safe online behaviour and online dangers. Introduces the term “plagiarism” and states the lesson objectives. Shows the participation tracker with the points carried over from Lesson 2.": "3", "Greet the teacher. Share whether they have used someone else’s picture, song or answer, without naming anyone. Listen to the objectives. Look at their avatars on the tracker.": "3", "Developmental Stage 1 · 15 minutes": "3", "Listen and take part in the discussion. Say the key terms and their meanings after the teacher. Look at each example and respond “plagiarism” or “proper use” as a class. Answer when their avatar is selected.": "3", "Developmental Stage 2 · 15 minutes": "3", "Work in accordingly. Listen to the scenario read aloud and discuss it. Respond orally with the action to take: ask permission, give credit, make your own or find the owner. Pull a card from the bag or answer when their avatar is selected. Think about the card with no name and say what to do.": "3", "Developmental Stage 3 · 25 minutes": "3", "Work in teams. Take turns playing Credit Detective, finding the clues, deciding who made the work first and choosing the correct credit line. Discuss the clues with teammates. Play for the team when their avatar is selected. Take part in the class discussion after each case.": "3", "Summarizes the lesson, reminding students to ask permission, give credit and never say someone else’s work is theirs. Thanks the class for participating.": "3", "Asks a few volunteers to say what plagiarism means and how to give credit in their own words. Reinforces any answers that need correcting. Administers a quick oral check against the specific objectives.": "3", "Volunteer to say what plagiarism means and how to give credit. Respond to the oral check.": "3", "Lesson 3 · Resources": "3", "• “Credit Detective” digital game (displayed on screen)": "3", "• “Mystery Bag” physical game (bag and 9 illustrated cards of creative works)": "3", "Lesson 4 has 2 specific objectives.": "4", "Lesson 4": "4", "1. After picking cards from the custom True or False card game, students will correctly state whether at least 1 statement about the rights and responsibilities of digital citizens on their cards are true or false, and say how to correct the false ones.": "4", "2. While playing the custom Knock Knock digital game, students placed in teams will correctly choose the response that protects their rights as digital citizens for at least 3 out of 4 visitors presented to their team.": "4", "Students know the meaning of digital citizenship, how to recognize online dangers such as cyberbullying, phishing and scams, and why they should ask permission and give credit for other people’s work from Lessons 1 to 3, but have not yet learned about their rights and responsibilities as digital citizens or how to protect their personal information.": "4", "Digital citizen: a person who uses technology safely, responsibly and respectfully.": "4", "Right: something every person is allowed to expect.": "4", "Responsibility: what we must do to protect a right.": "4", "Personal information: details that identify you or help someone find you, like your name, address, phone number, school and photos.": "4", "Consent: getting someone’s permission before sharing their information or photo.": "4", "Password: a secret that protects an account.": "4", "Multi factor authentication: a second lock on an account, like a code sent to your phone.": "4", "Privacy settings: controls that decide who can see your profile.": "4", "Right to privacy: protect personal information.": "4", "Right to online safety: use strong passwords, keep them secret and avoid strangers.": "4", "Right to accurate information: check before I share.": "4", "Right to a safe online space: report harmful content to a trusted adult.": "4", "Greet the teacher. Share whether they would give out their password, address or a friend’s photo online, and why or why not. Listen to the objectives. Look at their avatars on the tracker.": "4", "Developmental Stage 1 · 12 minutes": "4", "Listen and take part in the discussion. Say the key terms and their meanings after the teacher. Look at each right and its responsibility on the PowerPoint. Call out the right that each responsibility protects as a class. Answer when their avatar is selected.": "4", "Developmental Stage 2 · 12 minutes": "4", "Get ready to think. Turn over a card, listen to the statement and discuss it. Say whether the statement is true or false. Correct the false statement or explain why the true statement is true. Turn over the card or answer when their avatar is selected.": "4", "Developmental Stage 3 · 30 minutes": "4", "Work in teams of five. Listen to each visitor and discuss the best response with teammates. Choose what to say at the door when their avatar is selected. Build a strong password from the tiles in the Lock Upgrade. Take part in the class discussion after each team’s turn.": "4", "Summarizes the lesson, reminding students that every right has a responsibility that protects it. Reviews the four pairs on the PowerPoint, with the class saying each pair aloud. Thanks the class for participating.": "4", "Say the four pairs of rights and responsibilities aloud with the class. Listen to the closing remarks.": "4", "Conclusion · 6 minutes": "4", "Asks a few volunteers to say one right and its responsibility in their own words. Reinforces any answers that need correcting. Administers a quick oral check against the specific objectives. Shows the final points on the participation tracker for all four lessons and announces the top students and the top team.": "4", "Volunteer to say one right and its responsibility. Respond to the oral check. Look at the final points on the tracker.": "4", "Lesson 4 · Resources": "4", "• “Knock Knock: Don’t Open the Door” digital game (displayed on screen)": "4", "• “True or False” physical game ( 12 illustrated cards)": "4"};
-const bankLoads={},recentSpeech=new Map();
+const bankMap={"Hi, I’m KelloBot.":"5","Which lesson do you mean?":"5","I couldn’t verify that in Kelvin’s portfolio.":"5","Kelvin taught four lessons, each lasting 70 minutes.":"5","I’m here to help with Kelvin’s study.":"5","Which part of the study would you like to explore?":"5","The four lessons are in Chapter 3.":"5","I’m KelloBot, Kelvin’s little robotic guide. I narrate parts of this portfolio and help visitors find their way around.":"5","Teacher":"0","Learners":"0","Anytime! I’ll be right here by the KS icon.":"0","Maya made the poster.":"0","My voice is Liam. I can read my chat replies aloud, including answers I put together from Kelvin’s portfolio.":"0","Kelvin planned and taught the lessons at Skeldon High School under the supervision of Mr. Mahendra Algu.":"0","The portfolio has four lesson plans, for Lessons 1 through 4.":"0","Kelvin set four objectives for the study.":"0","10 specific objectives in total.":"0","What would you like to know about Kelvin’s portfolio?":"0","Kelvin taught Digital Literacy to Grade 7A at Skeldon High School. His specialisation is Secondary TVET – Information Technology.":"0","Enhancing Digital Citizenship and Online Safety Awareness among Grade 7A Students at Skeldon High School through Interactive Teaching Materials":"0","The students could use familiar technology, but had difficulty explaining how to behave safely and responsibly and how rights relate to responsibilities online.":"0","Knock Knock uses spoken dialogue. Spin the Scam has tickets you can listen to, and True or False reads the statements aloud. Try one below.":"0","Kelvin worked with 22 students in Grade 7A at Skeldon High School. They were 11 to 12 years old, with different levels of reading ability.":"0","Mr. Mahendra Algu noticed that too many questions went to teams in Lesson 1. From Lesson 2, Kelvin gave everyone thinking time and asked individual students to explain the clue or reason behind a choice.":"0","Some learners needed help reading the scenarios. Pictures, spoken prompts and game dialogue let them make a choice and explain it aloud. In Knock Knock, for example, you hear a visitor’s request before you decide how to respond.":"0","The dated working files span 39 days for Lesson 1, 40 for Lesson 2, 38 for Lesson 3, 35 for Lesson 4 and 34 for ClassQuest. Some sets were in progress at the same time.":"0","There were four 70-minute lessons. Each started with an illustrated example, then a hands-on activity, a game and oral questions. Each student’s explanation helped Kelvin check their understanding.":"0","Kelvin wants students to practise at home on phones and tablets. A private teacher view could show completed activities and common difficulties. That’s a proposal for future versions.":"0","Give individual students time to think and explain decisions. Use short illustrated examples and spoken prompts, give the waiting students a question, and recap for anyone who missed the lesson.":"0","Students who missed a lesson had little time to catch up when they returned. The study also involved only one class, and group answers sometimes made it difficult to tell what each student understood.":"0","Kelvin revisited the topics orally with the same class at Skeldon High School. Students recalled key terms and explained how they would respond to familiar situations, including learners who needed reading support.":"0","Grade 7A explained safe choices, spotted warning signs in messages, considered permission and credit, and linked rights to actions that protect them. Kelvin used individual explanations and an oral follow-up as evidence. The conclusion gives no percentage gain.":"0","Kelvin learned to start with the decision a student should be able to make. He then used a slide, a physical activity and a game to give students different ways to explain that decision.":"0","Kelvin used guided examples, individual questioning, small-group activities and games built around decisions. A student would make a choice and then explain why. Chapter 2 links each approach to the research.":"0","Kelvin taught Grade 7A at Skeldon High School under Mr. Mahendra Algu’s supervision. A computer and shared display let the class follow the same scenario. Students could also use printed materials and listen to spoken prompts.":"0","Kelvin’s Grade 7A students already used games, messages and online pictures. They needed practice explaining safe, responsible choices and how digital rights relate to responsibilities. The study used Module 2 of CCSLC Digital Literacy.":"0","The four objectives were to explain digital citizenship, recognise online dangers and respond safely, act responsibly by giving others credit, and protect personal information while respecting digital rights.":"0","Kelvin wanted students to recognise risks, choose a safe response and explain their reasoning. The materials let them practise with everyday situations, then try the same idea in a game.":"0","In Lesson 1 students sometimes answered together. In Lesson 2 they named a warning sign individually. In Lesson 3 they defended a verdict with a clue. In Lesson 4 they explained which right a choice protected.":"0","Kelvin Sooknanan is the teacher candidate behind this Practicum II portfolio. His specialisation is Secondary TVET – Information Technology. His individual study focused on digital citizenship and online safety in Grade 7A at Skeldon High School.":"0","Netiquette means being polite and respectful online. Asking before sharing someone’s picture is one example.":"0","Digital citizenship means using technology and the internet safely, responsibly and respectfully. Lesson 1 starts with familiar choices, like refusing to share a password.":"0","Cyberbullying involves hurtful online behaviour. Phishing tries to trick someone into giving up private information. A scam may promise a fake prize or ask for money. Lesson 2 asks students to find a warning sign and choose a safe response.":"0","Plagiarism means presenting someone else’s work as your own. Lesson 3 asks students to identify the creator, ask permission when needed and give credit. They practise with Mystery Box and Credit Detective.":"0","Lesson 4 connects digital rights with actions. Privacy means protecting personal details and asking before posting someone’s photo. Safety includes keeping passwords and security codes private. Check information before sharing it.":"0","Lesson 1 · Safe Online Behaviour":"0","Roll both dice, decide whether the action in the picture is safe, then use the same reasoning to help a friend in CyberTown.":"0","Lesson 2 · Online Dangers":"0","Spin the wheel, pick a ticket from the matching container and explain your response. Then look for warning signs in Hallway Dash.":"0","Lesson 3 · Plagiarism and Giving Credit":"0","Choose a card from the Mystery Box and decide how to respect the creator’s work. Then follow the clues in Credit Detective.":"0","Lesson 4 · Rights and Responsibilities":"0","Correct false statements about your digital rights. In Knock Knock, listen to each visitor before choosing your reply.":"0","Chapter 1 · Introduction":"0","Chapter 2 · Literature Review":"0","Chapter 3 · Design of Project":"0","Chapter 4 · Reflective Analysis of Lessons":"0","Chapter 5 · Conclusion":"0","1. During the guided discussion, each student explains digital citizenship in their own words with at least 80% accuracy.":"0","2. In Roll and Decide, teams of four classify at least two illustrations correctly as safe or unsafe.":"0","3. In CyberTown, teams give safe advice in at least two of three situations.":"0","1. Students classify at least three of the four PowerPoint examples correctly as cyberbullying or not cyberbullying.":"0","2. Students classify at least one wheel card as cyberbullying, phishing, a scam or a safe choice and state a safe response.":"0","3. In Hallway Dash, students must choose the safe action at all three steps for at least one situation.":"0","1. Students choose the right action before using someone else’s work in at least two out of three cases.":"0","2. In Credit Detective, the team identifies the original creator and selects the correct credit line.":"0","1. Students decide whether at least one statement is true or false and correct any false statement.":"0","2. In Knock Knock, teams choose a response that protects their rights for at least three of four visitors.":"0","Lesson 1 · Previous knowledge":"0","Lesson 1 · Topic":"0","Lesson 1 · Evaluation":"0","Lesson 1 · Lesson content":"0","Lesson 1 · How each objective is checked":"0","Lesson 1 · 70 minutes":"0","Lesson 1 · Objective 1":"0","Lesson 1 · Objective 2":"0","Lesson 1 · Objective 3":"0","Lesson 2 · Previous knowledge":"0","Lesson 2 · Topic":"0","Lesson 2 · Evaluation":"0","Lesson 2 · Lesson content":"0","Lesson 2 · How each objective is checked":"0","Lesson 2 · 70 minutes":"0","Lesson 2 · Objective 1":"0","Lesson 2 · Objective 2":"0","Lesson 2 · Objective 3":"0","Lesson 3 · Previous knowledge":"0","Lesson 3 · Topic":"0","Lesson 3 · Evaluation":"0","Lesson 3 · Lesson content":"0","Lesson 3 · How each objective is checked":"0","Lesson 3 · 70 minutes":"0","Lesson 3 · Objective 1":"0","Lesson 3 · Objective 2":"0","Lesson 4 · Previous knowledge":"0","Lesson 4 · Topic":"0","Lesson 4 · Evaluation":"0","Lesson 4 · Lesson content":"0","Lesson 4 · How each objective is checked":"0","Lesson 4 · 70 minutes":"0","Lesson 4 · Objective 1":"0","Lesson 4 · Objective 2":"0","Digital Citizenship, Safety & Responsible Online Behaviour":"0","Lesson 1 lasts 70 minutes.":"0","Introduction lasts 5 minutes.":"0","Developmental Stage 1 lasts 10 minutes.":"0","Developmental Stage 2 lasts 10 minutes.":"0","Developmental Stage 3 lasts 10 minutes.":"0","Developmental Stage 4 lasts 20 minutes.":"0","Closure lasts 5 minutes.":"0","Conclusion lasts 10 minutes.":"0","Digital Citizenship, Safety & Responsible Online Behaviour (Online Dangers: Cyberbullying, Phishing and Scams)":"0","Lesson 2 lasts 70 minutes.":"0","Developmental Stage 3 lasts 15 minutes.":"0","Conclusion lasts 5 minutes.":"0","Digital Citizenship, Safety & Responsible Online Behaviour (Respecting Others’ Work Online: Plagiarism and Giving Credit)":"0","Lesson 3 lasts 70 minutes.":"0","Developmental Stage 1 lasts 15 minutes.":"0","Developmental Stage 2 lasts 15 minutes.":"0","Developmental Stage 3 lasts 25 minutes.":"0","Digital Citizenship, Safety & Responsible Online Behaviour (Rights and Responsibilities of Digital Citizens)":"0","Lesson 4 lasts 70 minutes.":"0","Developmental Stage 1 lasts 12 minutes.":"0","Developmental Stage 2 lasts 12 minutes.":"0","Developmental Stage 3 lasts 30 minutes.":"0","Conclusion lasts 6 minutes.":"0","1. Explain digital citizenship and why it matters in everyday life.":"0","2. Recognise common online dangers and respond safely.":"0","3. Act responsibly online, including giving proper credit to others’ work.":"0","4. Explain digital rights and responsibilities and protect personal information.":"0","Lesson 1 has 3 specific objectives.":"1","Lesson 1":"1","1. After a guided discussion on digital citizenship, students will state the meaning of “digital citizenship” in their own words with at least 80% accuracy.":"1","2. After playing the custom Roll and Decide game based on safe and unsafe online behaviours, students placed in teams of four will correctly identify at least 2 illustrations as safe or unsafe online behaviour.":"1","3. While playing the custom CyberTown digital game in teams of four, students will advise the in-game characters on how to handle cyber situations safely, correctly advising on at least 2 out of 3 situations presented to their team.":"1","Students have basic experience using computers, tablets, or phones at home or school, but have not formally learned the term “digital citizenship” or studied online safety rules.":"1","Digital citizenship: using technology and the internet safely, responsibly, and respectfully.":"1","Netiquette: the accepted rules of polite and respectful behaviour when communicating online.":"1","Online safety: keeping yourself and your personal information protected while using the internet.":"1","Introduction · 5 minutes":"1","Asks students, “Who here uses a phone, tablet, or computer at home?” Asks what students usually do online (games, videos, chatting). Introduces the term “digital citizenship” and states the lesson objective. Shows the participation tracker and explains how students earn points.":"1","Greet the teacher. Share what devices and apps they use at home. Listen to the objective. Look at their avatars on the tracker.":"1","Developmental Stage 1 · 10 minutes":"1","Leads a guided discussion explaining digital citizenship in simple words. Introduces the key terms using the PowerPoint. Uses the tracker to randomly select who answers, and awards points.":"1","Listen and take part in the discussion. Repeat the meaning of digital citizenship in their own words when asked. Answer when their avatar is selected.":"1","Developmental Stage 2 · 10 minutes":"1","Presents examples of safe and unsafe online behaviour on PowerPoint. Asks students to call out “safe” or “unsafe” for each example.":"1","Listen to each example and respond safe or unsafe as a class.":"1","Developmental Stage 3 · 10 minutes":"1","Places students into teams. Introduces the “Roll and Decide: Safe or Unsafe Online” board game. Have students take turns rolling the dice and viewing the picture that comes up, reading any text aloud. Uses the tracker to randomly select who answers from each team.":"1","Work in teams of four. Take turns rolling, viewing the picture, and describing/judging whether it shows safe or unsafe behaviour, with reasoning. Answer for the team when their avatar is selected.":"1","Developmental Stage 4 · 20 minutes":"1","Opens the CyberTown digital game on the computer. Explains that each team will take a turn helping a character decide what to do in a cyber situation, reading prompts aloud as needed. Uses the tracker to randomly select who plays CyberTown from each team.":"1","Work in teams of four. Take turns playing CyberTown, discussing with teammates, and deciding how to advise the character in each situation. Play for the team when their avatar is selected.":"1","Closure · 5 minutes":"1","Summarizes the lesson, reminding students that making safe choices online protects them, just like it does offline. Thank the class for participating.":"1","Listen to the closing remarks.":"1","Conclusion · 10 minutes":"1","Asks a few volunteers to say, in their own words, what digital citizenship means and to name one safe online behaviour. Reinforces any answers that need correcting. Administers a quick oral check against the specific objectives. Distribute printed handout. Highlight an event/ sneak peak of the next lesson.":"1","Volunteer to share what digital citizenship means and give an example of safe online behaviour. Respond to the oral check. Receive printed handouts. View next lesson’s highlight.":"1","Lesson 1 · Resources":"1","• TV/smartboard":"1","• Computer":"1","• “CyberTown” digital game (displayed on screen)":"1","• “Roll and Decide: Safe or Unsafe Online” physical board game (12 picture cards, 2 dice)":"1","• Digital participation tracker":"1","• PowerPoint presentation":"1","• CCSLC Digital Literacy Syllabus":"1","• Printed handout":"1","Lesson 2 has 3 specific objectives.":"2","Lesson 2":"2","1. After a guided discussion on cyberbullying, students will correctly identify at least 3 out of 4 examples shown on the PowerPoint as cyberbullying or not cyberbullying.":"2","2. After playing the custom Spin the Wheel game, students will correctly identify at least 1 card presented to them as cyberbullying, phishing, a scam or a safe choice, and state a safe response.":"2","3. While playing the custom Hallway Dash digital game, students will choose the correct safe action in all 3 steps for at least one situation presented to them.":"2","Students know the meaning of digital citizenship and the difference between safe and unsafe online behaviour from Lesson 1, but have not yet learned how to spot cyberbullying, phishing and scams.":"2","Cyberbullying: using phones, computers or games to keep hurting, threatening or embarrassing someone.":"2","Phishing: a fake message or website that tricks you into giving a password, money or personal details.":"2","Scam: a dishonest offer that tries to take your money, things or information.":"2","Cyberbullying signs: insults, sharing a secret or photo, or leaving someone out.":"2","Greet the teacher. Share what strange messages they have seen online, without naming anyone. Think quietly, then answer the warm up questions when their avatar is selected. Listen to the objective. Look at their avatars on the tracker.":"2","Leads a guided discussion on cyberbullying, phishing and scams in simple words. Introduces the key terms, warning signs and safe responses on the PowerPoint, reading all text aloud. Uses the tracker to randomly select who answers, and awards points.":"2","Listen and take part in the discussion. Name a warning sign or a safe response when asked. Answer when their avatar is selected.":"2","Presents 4 examples on the PowerPoint, some cyberbullying and some not, pairing each example with a simple image. Asks students to call out “cyberbullying” or “not cyberbullying” as a whole class check for each example.":"2","Listen to each example and think quietly first, before answering. Respond cyberbullying or not cyberbullying as a class.":"2","Developmental Stage 3 · 15 minutes":"2","Places students into teams and/or individually. Introduces the “Spin the Scam” digital wheel and its four coloured boxes of message cards. Has each student spin the digital wheel on the screen, take a card from the box of the colour it lands on, and read the card aloud. Uses the tracker to randomly select who spins and who answers.":"2","Work accordingly. Take turns spinning the digital wheel and drawing a card from the matching coloured box, then decide if the message is cyberbullying, phishing, a scam or a safe choice. Respond orally to identify what category the cards belong to. Answer when their avatar is selected.":"2","Opens the Hallway Dash digital game on the computer. Explains that each team or student plays a short run, then helps a character check a message by choosing the safe action in 3 steps, reading aloud as needed. Uses the tracker to randomly select who plays Hallway Dash.":"2","Work accordingly Take turns playing Hallway Dash and choose the safe action at each of the 3 steps. Play when their avatar is selected.":"2","Summarizes the lesson, reminding students that spotting warning signs and telling a trusted adult keeps them safe online. Thanks the class for participating.":"2","Conclusion · 5 minutes":"2","Asks a few volunteers to name one warning sign and one safe response in their own words. Reinforces any answers that need correcting. Administers a quick oral check against the specific objectives. Highlight an event for the next lesson.":"2","Volunteer to name a warning sign and a safe response. Respond to the oral check.":"2","Lesson 2 · Resources":"2","• “Hallway Dash” digital game (displayed on screen)":"2","• “Spin the Scam Wheel” game (digital wheel on screen, 4 coloured boxes, 16 message cards)":"2","Lesson 3 has 2 specific objectives.":"3","Lesson 3":"3","1. After drawing cards from the custom Mystery Bag containing illustrations of creative works, students will correctly choose the action to take before using the work (ask permission, give credit, make your own or find the owner) for at least 2 out of 3 creative works presented.":"3","2. While playing the custom Credit Detective digital game in teams, students will use the clues to identify the original creator and choose the correct credit line for the case presented to their team.":"3","Students know the meaning of digital citizenship and how to spot online dangers such as cyberbullying, phishing and scams from Lessons 1 and 2, but have not yet learned about plagiarism, copyright and giving credit for other people’s work.":"3","Plagiarism: copying someone else’s work or ideas and saying they are yours.":"3","Copyright: the law that says the creator owns the work and decides who can use it.":"3","Intellectual property: work that comes from a person’s own mind, like a drawing, song, story, photo or video.":"3","Credit: saying who made the work and where you found it.":"3","Permission: the owner saying yes before you use their work.":"3","Creator: the person who made the work.":"3","Ask permission: the owner has not said yes yet.":"3","Give credit: permission is given, so name the creator.":"3","Make your own: the owner said no, or you would be claiming their work as yours.":"3","Find the owner: no name is shown, so find out who made it. If you cannot, choose something else.":"3","Asks students if they have ever used a picture, song or answer made by someone else, without naming anyone. Reminds students of Lessons 1 and 2 on digital citizenship, safe online behaviour and online dangers. Introduces the term “plagiarism” and states the lesson objectives. Shows the participation tracker with the points carried over from Lesson 2.":"3","Greet the teacher. Share whether they have used someone else’s picture, song or answer, without naming anyone. Listen to the objectives. Look at their avatars on the tracker.":"3","Developmental Stage 1 · 15 minutes":"3","Listen and take part in the discussion. Say the key terms and their meanings after the teacher. Look at each example and respond “plagiarism” or “proper use” as a class. Answer when their avatar is selected.":"3","Developmental Stage 2 · 15 minutes":"3","Work in accordingly. Listen to the scenario read aloud and discuss it. Respond orally with the action to take: ask permission, give credit, make your own or find the owner. Pull a card from the bag or answer when their avatar is selected. Think about the card with no name and say what to do.":"3","Developmental Stage 3 · 25 minutes":"3","Work in teams. Take turns playing Credit Detective, finding the clues, deciding who made the work first and choosing the correct credit line. Discuss the clues with teammates. Play for the team when their avatar is selected. Take part in the class discussion after each case.":"3","Summarizes the lesson, reminding students to ask permission, give credit and never say someone else’s work is theirs. Thanks the class for participating.":"3","Asks a few volunteers to say what plagiarism means and how to give credit in their own words. Reinforces any answers that need correcting. Administers a quick oral check against the specific objectives.":"3","Volunteer to say what plagiarism means and how to give credit. Respond to the oral check.":"3","Lesson 3 · Resources":"3","• “Credit Detective” digital game (displayed on screen)":"3","• “Mystery Bag” physical game (bag and 9 illustrated cards of creative works)":"3","Lesson 4 has 2 specific objectives.":"4","Lesson 4":"4","1. After picking cards from the custom True or False card game, students will correctly state whether at least 1 statement about the rights and responsibilities of digital citizens on their cards are true or false, and say how to correct the false ones.":"4","2. While playing the custom Knock Knock digital game, students placed in teams will correctly choose the response that protects their rights as digital citizens for at least 3 out of 4 visitors presented to their team.":"4","Students know the meaning of digital citizenship, how to recognize online dangers such as cyberbullying, phishing and scams, and why they should ask permission and give credit for other people’s work from Lessons 1 to 3, but have not yet learned about their rights and responsibilities as digital citizens or how to protect their personal information.":"4","Digital citizen: a person who uses technology safely, responsibly and respectfully.":"4","Right: something every person is allowed to expect.":"4","Responsibility: what we must do to protect a right.":"4","Personal information: details that identify you or help someone find you, like your name, address, phone number, school and photos.":"4","Consent: getting someone’s permission before sharing their information or photo.":"4","Password: a secret that protects an account.":"4","Multi factor authentication: a second lock on an account, like a code sent to your phone.":"4","Privacy settings: controls that decide who can see your profile.":"4","Right to privacy: protect personal information.":"4","Right to online safety: use strong passwords, keep them secret and avoid strangers.":"4","Right to accurate information: check before I share.":"4","Right to a safe online space: report harmful content to a trusted adult.":"4","Greet the teacher. Share whether they would give out their password, address or a friend’s photo online, and why or why not. Listen to the objectives. Look at their avatars on the tracker.":"4","Developmental Stage 1 · 12 minutes":"4","Listen and take part in the discussion. Say the key terms and their meanings after the teacher. Look at each right and its responsibility on the PowerPoint. Call out the right that each responsibility protects as a class. Answer when their avatar is selected.":"4","Developmental Stage 2 · 12 minutes":"4","Get ready to think. Turn over a card, listen to the statement and discuss it. Say whether the statement is true or false. Correct the false statement or explain why the true statement is true. Turn over the card or answer when their avatar is selected.":"4","Developmental Stage 3 · 30 minutes":"4","Work in teams of five. Listen to each visitor and discuss the best response with teammates. Choose what to say at the door when their avatar is selected. Build a strong password from the tiles in the Lock Upgrade. Take part in the class discussion after each team’s turn.":"4","Summarizes the lesson, reminding students that every right has a responsibility that protects it. Reviews the four pairs on the PowerPoint, with the class saying each pair aloud. Thanks the class for participating.":"4","Say the four pairs of rights and responsibilities aloud with the class. Listen to the closing remarks.":"4","Conclusion · 6 minutes":"4","Asks a few volunteers to say one right and its responsibility in their own words. Reinforces any answers that need correcting. Administers a quick oral check against the specific objectives. Shows the final points on the participation tracker for all four lessons and announces the top students and the top team.":"4","Volunteer to say one right and its responsibility. Respond to the oral check. Look at the final points on the tracker.":"4","Lesson 4 · Resources":"4","• “Knock Knock: Don’t Open the Door” digital game (displayed on screen)":"4","• “True or False” physical game ( 12 illustrated cards)":"4","Kelvin planned four 70-minute lessons.":"5","CPCE stands for Cyril Potter College of Education.":"5","It’s where Kelvin presented his teaching materials at the Individual Study Kit Display.":"5","Cyril Potter College of Education held the Individual Study Kit Display.":"5","Each teacher candidate had to set up and present the materials used across all four lessons.":"5","Kelvin chose to add the photographs to Miscellaneous so visitors could see how the printed activities and digital games fitted together.":"6","The portfolio guidelines didn’t require that section.":"6","Kelvin put the lesson objectives on the wall and laid out the picture board, activity cards and other printed materials on a mat below.":"6","He also set up his computer, projector and controller to show the games.":"6","You can see Credit Detective on the screen.":"6","The Individual Study Kit Display took place at Cyril Potter College of Education (CPCE).":"6","Kelvin designed and used interactive materials in four Digital Literacy lessons to find out how well they helped Grade 7A understand digital":"6","citizenship and online safety.":"6","He wanted students to recognise a risk, choose a safe action and explain their reasoning.":"6","For example, a student looking at a suspicious message had to identify the warning sign and say what to do next.":"6","I can answer questions about Kelvin’s study, find a resource, guide a tour or adjust the site settings.":"6","Alt + K opens or closes our chat.":"6","The study involved 22 students in Grade 7A, aged 11 to 12.":"6","The class had mixed abilities.":"6","Kelvin taught them at Skeldon High School.":"6","ClassQuest":"6","Choose a student for a turn and record Grade 7A participation.":"6","Grade 7A studied digital citizenship and online safety.":"6","Students explained safe choices, identified warning signs in messages, considered permission and credit,":"6","and connected digital rights with actions that protect them.":"6","In Miscellaneous, Kelvin included photographs of his Individual Study Kit Display at Cyril Potter College of Education.":"6","The guidelines didn’t require a gallery.":"6","The photographs show how he set up materials from all four lessons.":"6","Where would you like to start?":"6","I’ll show you each stop automatically.":"6","You can pause to read or end the tour on any page.":"7","Five chapters · 1 min 45 sec.":"7","Games & lessons · 1 min 30 sec.":"7","Full portfolio · 6 min 18 sec.":"7","Choose stops":"7","Choose from ten activities.":"7","ClassQuest is Kelvin’s participation tracker.":"7","The other nine are grouped by lesson.":"7","Game library.":"7","Play CyberTown.":"7","Play Spin the Wheel.":"7","Play Hallway Dash.":"7","Play Credit Detective.":"7","Play Knock Knock.":"7","Play ClassQuest.":"7","Play Roll and Decide.":"7","Play Spin the Scam.":"7","Play Mystery Box.":"7","Play True or False":"7","Kelvin noticed that Grade 7A used devices every day but struggled to explain which online choices were safe or responsible.":"7","He designed four lessons around situations students already faced, such as deciding what to share.":"7","He also describes how absences, limited catch-up time and team answers affected what he could learn about individual students.":"7","The 22 students in Grade 7A were 11 to 12 years old.":"7","Kelvin connects their physical, social and cognitive development to his teaching choices.":"7","Short team discussions gave students time to think.":"7","Pictures, spoken prompts and individual turns helped students who found the written instructions difficult.":"7","Students practised making safe choices, spotting online dangers, crediting creators and protecting digital rights.":"7","Kelvin shows how he made the printed activities, slides, handouts, games and ClassQuest.":"7","The dated working files span 52 days, with several sets under revision at the same time.":"7","After Lesson 1, Mr. Mahendra Algu pointed out that team answers made it hard to tell who understood.":"7","Kelvin began asking one student at a time to explain a choice.":"7","In Lesson 2 that meant identifying a warning sign, in Lesson 3 it meant defending a verdict with a clue,":"8","and in Lesson 4 it meant naming the right a decision protected.":"8","The lesson evaluations and a later oral check at Skeldon High School showed how students applied what they had learned.":"8","Kelvin recommends giving individuals turns, supporting readers,":"8","involving classmates watching the screen and checking each learner with a new situation.":"8","He also describes how he would adapt the games for home practice and track progress.":"8","CyberTown · Lesson 1":"8","Explore the town and decide how to respond to online situations.":"8","Roll and Decide · Lesson 1":"8","Roll the dot die and the 0 or 6 die.":"8","Add the two values to find the picture, then decide whether the action is safe.":"8","Spin the Scam · Lesson 2":"8","Spin the wheel and open the matching container.":"8","Listen to a ticket, identify the message and explain how to respond.":"8","Hallway Dash · Lesson 2":"8","Read the message, spot the warning sign and choose a safe response.":"8","Spin the Wheel · Lesson 2":"8","Use the standalone wheel with the printed tickets and four coloured containers.":"8","For the complete online activity, play Spin the Scam.":"8","Credit Detective · Lesson 3":"8","Examine the clues and decide who should receive credit.":"8","Mystery Box · Lesson 3":"8","Draw an illustrated scenario and choose how to respect the creator’s work.":"8","True or False · Lesson 4":"8","Listen to a statement, decide if it is true or false and explain the right or responsibility behind it.":"8","Knock Knock · Lesson 4":"8","Listen to a visitor’s request and choose how to protect your information.":"8","Participation points are recorded for each student on the participation tracker.":"8","They also count toward the student's team and carry over to the next lesson.":"8","Illustrated cards and CyberTown gave students familiar decisions to discuss.":"9","Mr. Mahendra Algu noticed that most questions went to teams, so Kelvin could hear a correct answer without knowing who understood.":"9","He kept the examples and began giving students thinking time before asking one person to explain.":"9","CyberTown · Explore the town and decide how to respond to online situations.":"9","Roll and Decide · Roll the dot die and the 0 or 6 die.":"9","In Spin the Scam and Hallway Dash, individuals identified a warning sign and chose a safe response.":"9","A message requesting a PIN under a deadline gave them two clues.":"9","Kelvin saw that students watching the run also needed a job, such as listening for a warning sign to discuss afterwards.":"9","Spin the Wheel · Use the standalone wheel with the printed tickets and four coloured containers.":"9","Hallway Dash · Read the message, spot the warning sign and choose a safe response.":"9","Spin the Scam · Spin the wheel and open the matching container.":"9","Students used the Mystery Bag to decide when to ask permission or give credit.":"9","In Credit Detective, Kelvin asked a student to explain which clue supported a verdict.":"9","Finding and reading clues could take most of a turn.":"9","Next time, he would ask one student to find a clue and another to explain it.":"9","Credit Detective · Examine the clues and decide who should receive credit.":"9","Mystery Box · Draw an illustrated scenario and choose how to respect the creator’s work.":"9","There is no objective 3 in that plan.":"9","Participation points are recorded for each student on the participation tracker, and the final totals from all four lessons are announced.":"9","Students corrected false statements and explained which right a choice in Knock Knock protected.":"9","ClassQuest recorded participation.":"9","To check understanding, Kelvin wanted each learner to respond to a fresh situation, such as someone wanting to post a classmate’s picture.":"10","Knock Knock · Listen to a visitor’s request and choose how to protect your information.":"10","True or False · Listen to a statement, decide if it is true or false and explain the right or responsibility behind it.":"10","The class, the problem and what the study set out to address.":"10","The research and classroom needs that guided the teaching approach.":"10","The lesson sequence, teaching materials and making-of videos.":"10","What I noticed in class and how I adjusted my teaching.":"10","What students could explain, what I learned and what I would develop next.":"10","Cyril Potter College of Education":"10","How Kelvin checked understanding":"10","What limited the study":"10","Meet Grade 7A":"10","How teams shared their reasons":"10","How the lessons worked":"10","Safe online behaviour":"10","From the wheel to Hallway Dash":"10","Who created the work?":"10","Rights and responsibilities":"10","Individual participation":"10","What changed after Lesson 1":"10","What Kelvin heard in Hallway Dash":"10","What students could explain":"10","What Grade 7A remembered":"10","Individual Study Kit Display":"10","Volume runs from 0% to 100%.":"10","Nothing changed.":"10","Site audio or narration is turned down.":"10","You can change it in Settings.":"10","Select the stops in the order you want to visit them.":"10","Which lesson would you like?":"10","Kelvin Sooknanan created me for his Practicum II portfolio.":"10","My blazer and tie are based on his college suit.":"10","I can explain how students learn to protect passwords in Lesson 4.":"10","The first die gives 1 to 6.":"10","The second has three faces marked 0 and three marked 6.":"10","Adding 0 selects pictures 1 to 6, while adding 6 selects pictures 7 to 12.":"10","That lets one roll reach every picture on the board.":"11","Kelvin used ClassQuest to choose a student for a turn and record participation points.":"11","In Lesson 1, the points also count towards the team and carry over.":"11","Lesson 4 ends with the totals from all four lessons.":"11","Schön distinguishes adjusting the lesson while teaching from reviewing it afterwards.":"11","Brookfield also asks teachers to check their assumptions against learners’ perspectives, colleagues’ views, research and their own experience.":"11","Kelvin uses his lecturer’s feedback, the lesson materials and classroom excerpts to review his teaching.":"11","Kelvin asked students to explain their decisions aloud at Skeldon High School after the four lessons.":"11","Students described how to respond to online dangers, credit creators and protect personal information.":"11","The oral format let students who struggled with written prompts explain what they understood.":"11","Kelvin learned to design clues and slides around the reasoning he wanted to hear.":"11","Mr. Algu’s feedback also changed how he used ClassQuest to select individuals and ask follow-up questions.":"11","Kelvin recommends giving individuals turns alongside team work, keeping reading manageable,":"11","giving observers a task and checking each student with a new situation.":"11","Kelvin would keep using the materials in class, adapt games for phones and tablets at home,":"11","and privately track attempts so he could revisit difficult decisions.":"11","Kelvin planned four lessons.":"11","Kelvin reports what students could explain and how they applied the ideas.":"11","The report doesn’t give a verified breakdown of individual marks or a pass rate.":"11","In Roll and Decide, several students answered together.":"11","That made it hard for Kelvin to hear each learner’s reasoning.":"11","Mr. Mahendra Algu flagged the number of questions going to teams.":"11","Kelvin then allowed thinking time and asked individual students to explain their choices.":"11","In Hallway Dash, for instance, a student had to point out the warning sign in a message.":"12","Some students in Grade 7A needed support reading the scenarios.":"12","Kelvin paired illustrations with spoken prompts and accepted oral answers.":"12","In Knock Knock, hearing a visitor’s request let a student decide what to protect.":"12","In the follow-up, Kelvin could listen for the reasoning behind that choice.":"12","I wear a navy blazer, a white shirt and a tie.":"12","My outfit is based on Kelvin’s college suit.":"12","You can see him wearing it in the exhibition photographs.":"12","The Lesson 3 plan calls it Mystery Bag.":"12","Kelvin used a box for the finished set of illustrated cards.":"12","I’m KelloBot.":"12","I know the chapters, the lesson materials and Kelvin’s activities.":"12","There are five chapters, followed by References and the kit display.":"12","ClassQuest organised individual turns and tracked participation across all four lessons.":"12","The students’ explanations gave Kelvin evidence of what they understood.":"12","KB stands for KelloBot.":"12","The badge on my blazer is mine.":"12","The KS beside me at the top of the page stands for Kelvin Sooknanan.":"12","I borrowed Kelvin’s college look from his exhibition photo.":"12","Navy blazer, white shirt, striped tie, grey pinstripe trousers and black shoes.":"12","The glowing earpieces are mine.":"12","In Lesson 4, Knock Knock speaks each visitor’s request aloud.":"12","Students can listen and choose how to protect their personal information.":"12","In Hallway Dash, one student took a turn, identified a particular warning sign in a message and explained what to do next.":"12","In Credit Detective, a student has to explain which clue supports a verdict about someone’s work.":"12","Kelvin could hear the reasoning behind the answer.":"12","Here are Kelvin’s printable materials.":"12","Music set to Orbit.":"12","Hover at 35%.":"12","Lights set to Violet.":"12","Music off.":"12","Music on.":"13","Sound is on.":"13","Sound is off.":"13","Start tour":"13","Exploring again.":"13","Companion movement paused.":"13","Site unmuted.":"13","Full portfolio · 6 min 19 sec.":"13","Music set to Pulse.":"13","Music set to Drift.":"13","Music set to Lounge.":"13","Music set to Tide.":"13","Music set to Off.":"13","Effects set to Prism.":"13","Effects set to Voltage.":"13","Effects set to Arcade.":"13","Effects set to Bamboo.":"13","Effects set to Ripple.":"13","Effects set to Off.":"13","Lights set to Lime.":"13","Lights set to Ice.":"13","Lights set to Rose.":"13","Lights set to Gold.":"13","Lights set to Match chapter.":"13","Personality set to Playful.":"13","Personality set to Quiet.":"13","Personality set to Friendly.":"13","Movement set to Regular.":"13","Movement set to Occasional.":"13","Movement set to Often.":"13","Size set to Small.":"13","Size set to Medium.":"13","Size set to Large.":"13","Page motion set to off.":"13","Page motion set to full.":"13","Page motion set to reduced.":"13","Reading mode on.":"13","Reading mode off.":"13","Cursor chase on.":"13","Cursor chase off.":"13","Rising pitch on.":"13","Rising pitch off.":"13","Hover on.":"13","Hover off.":"13","Click on.":"13","Click off.":"13","Listen buttons on.":"13","Listen buttons off.":"13","Chat narration on.":"13","Chat narration off.":"13","Effects on.":"13","Effects off.":"13","Click at":"13","Hover at":"13","Music at":"13","Site volume at":"13","KelloBot volume at":"13","Effects at":"13","Reading text at":"13","0%.":"13","1%.":"13","2%.":"13","3%.":"13","4%.":"13","5%.":"13","6%.":"13","7%.":"13","8%.":"13","9%.":"13","10%.":"13","11%.":"14","12%.":"14","13%.":"14","14%.":"14","15%.":"14","16%.":"14","17%.":"14","18%.":"14","19%.":"14","20%.":"14","21%.":"14","22%.":"14","23%.":"14","24%.":"14","25%.":"14","26%.":"14","27%.":"14","28%.":"14","29%.":"14","30%.":"14","31%.":"14","32%.":"14","33%.":"14","34%.":"14","35%.":"14","36%.":"14","37%.":"14","38%.":"14","39%.":"14","40%.":"14","41%.":"14","42%.":"14","43%.":"14","44%.":"14","45%.":"14","46%.":"14","47%.":"14","48%.":"14","49%.":"14","50%.":"14","51%.":"14","52%.":"14","53%.":"14","54%.":"14","55%.":"14","56%.":"14","57%.":"14","58%.":"14","59%.":"14","60%.":"14","61%.":"14","62%.":"14","63%.":"14","64%.":"14","65%.":"14","66%.":"14","67%.":"14","68%.":"14","69%.":"14","70%.":"14","71%.":"14","72%.":"14","73%.":"14","74%.":"14","75%.":"14","76%.":"14","77%.":"15","78%.":"15","79%.":"15","80%.":"15","81%.":"15","82%.":"15","83%.":"15","84%.":"15","85%.":"15","86%.":"15","87%.":"15","88%.":"15","89%.":"15","90%.":"15","91%.":"15","92%.":"15","93%.":"15","94%.":"15","95%.":"15","96%.":"15","97%.":"15","98%.":"15","99%.":"15","100%.":"15","110%.":"15","120%.":"15","130%.":"15","Hover set to H1.":"15","Hover set to H2.":"15","Hover set to H3.":"15","Hover set to H4.":"15","Hover set to H5.":"15","Hover set to H6.":"15","Hover set to H7.":"15","Hover set to H8.":"15","Click set to C1.":"15","Click set to C2.":"15","Click set to C3.":"15","Click set to C4.":"15","Click set to C5.":"15","Click set to C6.":"15","Click set to C7.":"15","Click set to C8.":"15","Pitch set to -4.":"15","Pitch set to -3.":"15","Pitch set to -2.":"15","Pitch set to -1.":"15","Pitch set to 0.":"15","Pitch set to 1.":"15","Pitch set to 2.":"15","Pitch set to 3.":"15","Pitch set to 4.":"15","Pitch set to 5.":"15","Specific objective 1":"15","Specific objective 2":"15","Specific objective 3":"15","Previous knowledge":"15","Topic":"15","Resources":"15","Evaluation":"15","Lesson content":"15","Introduction · Teacher":"15","Introduction · Learners":"15","Developmental Stage 1 · Teacher":"15","Developmental Stage 1 · Learners":"16","Developmental Stage 2 · Teacher":"16","Developmental Stage 2 · Learners":"16","Developmental Stage 3 · Teacher":"16","Developmental Stage 3 · Learners":"16","Developmental Stage 4 · Teacher":"16","Developmental Stage 4 · Learners":"16","Closure · Teacher":"16","Closure · Learners":"16","Conclusion · Teacher":"16","Conclusion · Learners":"16","Lesson 1 slides":"16","Lesson 1 slides · earlier edition":"16","Lesson 2 slides":"16","Lesson 3 slides with Mystery Box activity":"16","Lesson 3 teaching slides":"16","Lesson 4 slides with True or False activity":"16","Lesson 4 teaching slides":"16","Lesson 1 student handout":"16","Lesson 2 student handout":"16","Lesson 3 student handout":"16","Spin the Scam tickets":"16","Spin the Scam classroom cards":"16","Spin the Scam answer key":"16","Mystery Box cards and teacher key":"16","True or False cards and teacher key":"16","Lesson 4 review sheet":"16","Kit display":"16","Making Roll and Decide":"16","Making Spin the Scam":"16","Making Mystery Box":"16","Making True or False":"16","CyberTown":"16","Spin the Wheel":"16","Hallway Dash":"16","Credit Detective":"16","Knock Knock":"16","Roll and Decide":"16","Spin the Scam":"16","Mystery Box":"16","True or False":"16","Privacy":"16","Online safety":"16","Accurate information":"16","A safe online space":"16","Lesson duration":"16","Individual Study Report":"16","Practicum II":"16","Introduction":"16","Literature Review":"16","Design of Project":"16","Reflective Analysis of Lessons":"16","Conclusion":"16","Statement of the Problem":"16","Curriculum area and subtopics":"16","1.2 Purpose and Justification of the Study":"16","1.3 Objectives of the Study":"16","Assumptions":"16","Limitations":"17","2.1 Description of the Target Group":"17","Physical Development":"17","Social Development":"17","Cognitive Development":"17","Guided Discussion, Examples and Questioning":"17","Small Group Work and Hands-on Materials":"17","Digital Games and Scenario-Based Practice":"17","ClassQuest and Student Participation":"17","3.1 Overview of the Plan of Approach":"17","3.2 Identification of Learners, Teachers and School Environment":"17","Printed and Physical Materials":"17","Mystery Bag":"17","PowerPoint Slides and Handouts":"17","Digital Games and ClassQuest":"17","CyberTown and Hallway Dash":"17","Credit Detective and Knock Knock":"17","Time Taken to Construct the Materials":"17","4.1 Reflective Teaching":"17","Lesson 1 · Introducing digital citizenship through familiar routines":"17","Lesson 1 · Moving from illustrated cards to CyberTown":"17","Lesson 1 · What the supervision feedback showed":"17","Lesson 1 · Closure and the change I made for Lesson 2":"17","Lesson 2 · Revisiting safe behaviour and introducing online dangers":"17","Lesson 2 · Spin the Scam and Hallway Dash":"17","Lesson 2 · Managing turns and checking the reasoning":"17","Lesson 2 · Taking the approach into Lesson 3":"17","Lesson 3 · Moving from online safety to respectful use of work":"17","Lesson 3 · Decisions in the Mystery Bag":"17","Lesson 3 · Credit Detective and the use of evidence":"17","Lesson 3 · Closing the lesson and preparing for the next one":"17","Lesson 4 · Bringing together rights and responsibilities":"17","Lesson 4 · True or False and individual explanations":"17","Lesson 4 · Knock Knock, shared-screen participation and account protection":"17","Lesson 4 · Concluding check and what I would develop further":"17","Conclusion of the study":"17","Lesson 1 · Digital citizenship":"17","Lesson 2 · Online dangers":"17","Lesson 3 · Giving credit":"17","Lesson 4 · Rights and responsibilities":"17","Oral Follow-up at Skeldon High School":"18","5.1 Recommendations":"18","5.2 Benefits of the Study":"18","5.3 Proposed Use of Experience and Possible Areas for Development":"18","Construction timeline":"18","Why Kelvin added Miscellaneous":"18","Kelvin’s display":"18","Chapter 1":"18","Chapter 2":"18","Chapter 3":"18","Chapter 4":"18","Chapter 5":"18","Specific objectives":"18","Kelvin’s reflection":"18","Total time":"18","The video shows how it was done.":"18","I couldn’t verify the reason for that choice.":"18","The four lessons":"18","Activities":"18","Lesson plan":"18","Assessment":"18","The purpose of the study":"18","What Kelvin learned":"18","Lesson objectives":"18","Teaching materials":"18","Learning materials":"18","Summary":"18","Results":"18","Games":"18","Site settings":"18","Digital Literacy":"18","Lesson 1 plan":"18","Lesson 2 plan":"18","Lesson 3 plan":"18","Lesson 4 plan":"18","Teaching strategies":"18","Main findings":"18"};
+const bankLoads={},recentSpeech=new Map(),building=new Map();
+const speechKey=s=>s.trim().replace(/^\s*([•“"]\s*|\d+\.\s+)/,'').replace(/[”"]$/,'').replace(/\.$/,'').replace(/[’‘]/g,"'").replace(/\s+/g,' ').trim();
+const spokenKeys=new Map(Object.keys(bankMap).map(s=>[speechKey(s),s]));
+const recorded=s=>Object.prototype.hasOwnProperty.call(bankMap,s)?s:spokenKeys.get(speechKey(s));
+// Allow exact combinations, e.g. a new volume and an independently chosen theme.
+// Never substitute a similar answer or omit text when a phrase has no recording.
+function composeSpeech(s){
+ const known=recorded(s);if(known)return [known];
+ const percent=s.match(/^((?:Hover|Click|Music|Site volume|KelloBot volume|Effects|Reading text) at) (\d{1,3}%)\.?$/);
+ if(percent){
+  const lead=recorded(percent[1]),number=recorded(percent[2]);
+  if(lead&&number)return [lead,number]
+ }
+ if(s.includes(' · ')){
+  const pieces=s.split(' · ').map(composeSpeech);
+  if(pieces.every(Boolean))return pieces.flat()
+ }
+ return null
+}
 let soundCtx=null,latestReply=null;
 function chatOutput(){
- if(!soundCtx)soundCtx=new (window.AudioContext||window.webkitAudioContext)({latencyHint:'playback'});
+ if(!soundCtx||soundCtx.state==='closed')soundCtx=siteSound.output()||new (window.AudioContext||window.webkitAudioContext)({latencyHint:'playback'});
  if(soundCtx.state!=='running')soundCtx.resume().catch(()=>{});
  return soundCtx
 }
 function loadBank(n){
  return bankLoads[n]??=new Promise((resolve,reject)=>{
   const f=document.createElement('script');
-  f.src='assets/companion/bank'+n+'.js?v=39';
+  f.src='assets/companion/bank'+n+'.js?v='+(Number(n)<5?39:43);
   f.onload=()=>{f.remove();resolve()};f.onerror=()=>{delete bankLoads[n];f.remove();reject(Error('Missing voice bank'))};
   document.head.append(f)
  })
@@ -136,10 +230,17 @@ function partsToRead(text){
  const lines=[];
  for(const item of text.trim().split(/\n+/)){
   let s=item.trim();if(!s||!/[a-z0-9]/i.test(s))continue;
-  if(bankMap[s]!=null){lines.push(s);continue}
+  const prepared=composeSpeech(s);if(prepared){lines.push(...prepared);continue}
   for(let phrase of s.split(/(?<!^\d\.)(?<=[.?!])\s+(?=[A-Z0-9])/)){
    if(/^(?:Mr|Ms|Mrs|Dr)\.$/.test(phrase)){lines.push(phrase);continue}
    if(lines.length&&/\b(?:Mr|Ms|Mrs|Dr)\.$/.test(lines.at(-1)))phrase=lines.pop()+' '+phrase;
+   const ready=composeSpeech(phrase);if(ready){lines.push(...ready);continue}
+   if(!lines.length&&phrase.length>79){
+    const pause=phrase.slice(0,74).search(/[,;:] (?=[a-zA-Z])/);
+    if(pause>=Math.max(28,phrase.length*.37)&&phrase.length-pause>=18){
+     lines.push(phrase.slice(0,pause+1));phrase=phrase.slice(pause+2).trim()
+    }
+   }
    while(phrase.length>148){
     let i=Math.max(phrase.lastIndexOf(', ',147),phrase.lastIndexOf(' · ',147));
     if(i<59)i=phrase.lastIndexOf(' ',142);
@@ -148,7 +249,7 @@ function partsToRead(text){
    if(phrase)lines.push(phrase)
   }
  }
- return lines
+ return lines.map(s=>recorded(s)||s)
 }
 const speakerIcon=svg('M11 4 5 9H2v6h3l6 5z M15 9q3 3 0 6m3-9q6 6 0 12');
 function labelVoice(item,state=''){
@@ -170,9 +271,12 @@ function shutVoice(job){
 }
 function liveMouth(){
  const job=speaking;
- if(!job?.chatVoice||!job.track)return 0;
- const index=Math.floor((job.ctx.currentTime-job.track.at)*25);
- return job.track.lips[index]||0
+ if(!job?.chatVoice)return 0;
+ const now=job.ctx.currentTime;
+ for(const track of job.tracks){
+  if(now>=track.at&&now<track.end)return track.lips[Math.floor((now-track.at)*25)]||0
+ }
+ return 0
 }
 function lips(a,rate){
  const hop=Math.floor(rate/25),out=[];
@@ -183,7 +287,12 @@ function lips(a,rate){
  }
  return out
 }
+field.addEventListener('input',()=>{
+ if(!pref.voice||!pref.volume||globalMute()||panel.hidden||field.value.length<5||navigator.connection?.saveData)return;
+ try{if(sessionStorage.getItem('kb-used-liam')==='1')inference.ready('runtime').catch(()=>{})}catch{}
+});
 async function synthesize(s){
+ try{sessionStorage.setItem('kb-used-liam','1')}catch{}
  try{return await inference.say(s)}
  catch(e){
   if(s.length<12||!String(e).includes('phrase too long'))throw e;
@@ -193,14 +302,21 @@ async function synthesize(s){
   const samples=new Float32Array(a.length+b.length);samples.set(a);samples.set(b,a.length);return samples
  }
 }
-async function voiceAudio(s,ctx){
+// Share pending decoding and synthesis, including an immediate stop and replay.
+function voiceAudio(s,ctx){
+ if(recentSpeech.has(s))return Promise.resolve(recentSpeech.get(s));
+ if(!building.has(s))building.set(s,makeSpeech(s,ctx).finally(()=>building.delete(s)));
+ return building.get(s)
+}
+async function makeSpeech(s,ctx){
  if(recentSpeech.has(s))return recentSpeech.get(s);
  let buf=null;
- const slot=bankMap[s];
+ const slot=Object.prototype.hasOwnProperty.call(bankMap,s)?bankMap[s]:null;
  if(slot!=null){
   try{
-   await loadBank(slot);const blob=atob(window.KBbank[s]);
-   buf=await ctx.decodeAudioData(Uint8Array.from(blob,c=>c.charCodeAt(0)).buffer)
+   await loadBank(slot);
+   const packed=window.KBbank[s],bytes=Uint8Array.fromBase64?Uint8Array.fromBase64(packed):Uint8Array.from(atob(packed),c=>c.charCodeAt(0));
+   buf=await ctx.decodeAudioData(bytes.buffer)
   }catch{}
  }
  if(!buf){
@@ -217,7 +333,7 @@ async function voiceAudio(s,ctx){
  }
  const result={buf,lips:lips(buf.getChannelData(0),buf.sampleRate)};
  recentSpeech.set(s,result);
- if(recentSpeech.size>24)recentSpeech.delete(recentSpeech.keys().next().value);
+ if(recentSpeech.size>36)recentSpeech.delete(recentSpeech.keys().next().value);
  return result
 }
 async function readReply(item,automatic=false){
@@ -236,30 +352,59 @@ async function readReply(item,automatic=false){
   const ctx=chatOutput(),gain=ctx.createGain();
   gain.gain.value=Math.min(1,pref.volume/100*Number(el('site-level').value)/80);
   gain.connect(ctx.destination);
-  const job=speaking={chatVoice:true,mode:'reply',token,ctx,gain,item,track:null,nodes:new Set()};
+  const job=speaking={chatVoice:true,mode:'reply',token,ctx,gain,item,tracks:new Set(),nodes:new Set()};
   const valid=()=>speaking===job&&token===playToken&&!panel.hidden;
   const lines=partsToRead(item.text);
   labelVoice(item,'loading');
-  const synth=async s=>{try{return await voiceAudio(s,ctx)}catch(e){return {error:e}}};
-  let next=lines.length?synth(lines.shift()):null;
-  while(next&&valid()){
-   const part=await next;
+  const pending=new Map();
+  function prepare(i){
+   if(i>=lines.length||pending.has(i)||!valid())return;
+   pending.set(i,voiceAudio(lines[i],ctx).catch(error=>({error})))
+  }
+  // Decode the next recordings during playback. Start the model only when an
+  // actual line is missing, in parallel with recordings that come before it.
+  const generated=s=>!recentSpeech.has(s)&&!recorded(s)&&!Object.keys(data).some(k=>script(k)===s);
+  const newLines=lines.map((s,i)=>generated(s)?i:-1).filter(i=>i>=0);
+  const generatedBefore=new Map(newLines.map((n,i)=>[n,i]));
+  if(newLines.length>1)inference.pair();
+  if(newLines.length)prepare(newLines[0]);
+  if(newLines.length>1)prepare(newLines[1]);
+  let until=0;
+  for(let i=0;i<lines.length&&valid();i++){
+   prepare(i);
+   for(let j=i+1;j<Math.min(i+5,lines.length);j++){
+    if(generated(lines[j]))break;
+    prepare(j)
+   }
+   const part=await pending.get(i);pending.delete(i);
    if(!valid())return;
    if(part.error)throw part.error;
    if(globalMute()||!pref.volume){hush();return}
    if(ctx.state!=='running')await ctx.resume();
    if(!valid())return;
    const src=ctx.createBufferSource();src.buffer=part.buf;src.connect(gain);
-   const done=new Promise(resolve=>{src.onended=resolve;job.wake=resolve});
-   job.nodes.add(src);job.track={at:ctx.currentTime+.023,lips:part.lips};
-   if(!window.kelloSpeaking){window.kelloSpeaking=true;siteSound.refresh()}
-   labelVoice(item,'talk');src.start(job.track.at);
-   next=lines.length?synth(lines.shift()):null;
-   await done;if(!valid())return;
-   job.nodes.delete(src);src.disconnect();job.track=null;
-   if(next){if(window.kelloSpeaking){window.kelloSpeaking=false;siteSound.refresh()}labelVoice(item,'loading')}
+   const at=Math.max(ctx.currentTime+.018,until);
+   until=at+part.buf.duration;
+   const track={at,end:until,lips:part.lips};
+   src.onended=()=>{
+    job.nodes.delete(src);job.tracks.delete(track);src.disconnect();
+    if(!valid())return;
+    if(!job.nodes.size&&i===lines.length-1){hush();return}
+    if(!job.nodes.size){window.kelloSpeaking=false;siteSound.refresh();labelVoice(item,'loading')}
+    job.wake?.()
+   };
+   job.nodes.add(src);job.tracks.add(track);
+   if(!window.kelloSpeaking){window.kelloSpeaking=true;siteSound.refresh();labelVoice(item,'talk')}
+   // A shared audio clock avoids a timer gap between adjacent sentences.
+   src.start(at);
+   if(i+1<lines.length)prepare(i+1);
+   if(generatedBefore.has(i)){
+    const following=newLines[generatedBefore.get(i)+2];
+    if(following!=null)prepare(following)
+   }
+   if(job.nodes.size>=4&&i+1<lines.length)await new Promise(resolve=>{job.wake=resolve})
   }
-  if(valid())hush()
+  if(!lines.length&&valid())hush()
  }catch(e){
   if(token!==playToken)return;
   hush();labelVoice(item,'error');console.warn('KelloBot speech',e.message)
@@ -268,7 +413,7 @@ async function readReply(item,automatic=false){
 function offerVoice(row,text,choices){
  const btn=document.createElement('button'),tip=document.createElement('small');
  btn.type='button';btn.className='kb-replay';tip.className='kb-voice-status';
- const item={btn,tip,row,text:text.trim()+(choices.length?'\n'+choices.map(c=>c[0]).join('. '):'')};
+ const item={btn,tip,row,text:text.trim()+(choices.length?'\n'+choices.map(c=>c[0]).join('\n'):'')};
  latestReply=item;btn.onclick=()=>readReply(item);
  row.firstElementChild.append(btn);row.append(tip);labelVoice(item);
  if(pref.voice&&!panel.hidden&&!globalMute()&&pref.volume){
@@ -450,6 +595,48 @@ for(const k in pref)get(k).oninput=()=>{
 get('reset').onclick=()=>{pref={...defaults};hush();save();measure();get('pref-status').textContent='KelloBot settings restored.'};
 get('clear').onclick=()=>{clearChat();get('pref-status').textContent='Chat cleared.'};
 const mobile=()=>innerWidth<660;
+const touchLayout=matchMedia('(any-pointer: coarse), (max-width: 820px)');
+const tapTargets='a[href],button,summary,input,select,textarea,label,video,audio,iframe,[role="button"],[role="link"],[contenteditable="true"],[data-play],[data-doc],[tabindex]:not([tabindex="-1"])';
+let pressOnBot=null;
+function botSpace(e){
+ if(!touchLayout.matches||walker.hidden||!panel.hidden||tour||player.open||photoViewer.open||settings.open||
+    walker.matches('.kb-service,.kb-riding,.kb-behind')||e.target.closest?.(tapTargets))return false;
+ const r=walker.getBoundingClientRect();
+ return e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom
+}
+document.addEventListener('pointerdown',e=>{
+ pressOnBot=e.isPrimary&&e.button===0&&botSpace(e)?[e.clientX,e.clientY,performance.now()]:null
+},{capture:true,passive:true});
+document.addEventListener('pointercancel',()=>{pressOnBot=null},{passive:true,capture:true});
+document.addEventListener('click',e=>{
+ const p=pressOnBot;pressOnBot=null;
+ if(!touchLayout.matches||!e.detail||e.defaultPrevented||e.button!==0||e.target.closest?.(tapTargets)||
+    walker.hidden||!panel.hidden||tour||player.open||settings.open||photoViewer.open)return;
+ if(p&&performance.now()-p[2]<850&&Math.hypot(e.clientX-p[0],e.clientY-p[1])<12||
+    !window.PointerEvent&&botSpace(e))openChat(walker)
+});
+// Document coordinates keep the map valid while the page scrolls. Refresh after
+// layout changes and at low frequency during transitions, outside the draw loop.
+let tapRects=[],mapPage=null,mapTime=-1,mapScroll=-1;
+function controlMap(t){
+ if(!touchLayout.matches)return [];
+ const sy=scrollY;
+ if(mapPage===activePage&&t-mapTime<.36&&Math.abs(sy-mapScroll)<viewportH*.4)return tapRects;
+ mapPage=activePage;mapScroll=sy;mapTime=t;
+ const result=[];
+ for(const n of all(tapTargets,activePage)){
+  if(n.closest('[hidden],details:not([open]) > :not(summary)'))continue;
+  const r=n.getBoundingClientRect();
+  if(r.width>0&&r.height>0&&r.bottom>-viewportH*.55&&r.top<viewportH*1.55)
+    result.push([r.left,r.right,r.top+sy,r.bottom+sy])
+ }
+ return tapRects=result
+}
+function overlapsControl(rects,cx,top,bottom){
+ if(!rects.length)return false;
+ const pad=size*.245,sy=scrollY;
+ return rects.some(r=>r[1]>cx-pad&&r[0]<cx+pad&&r[3]>top+sy&&r[2]<bottom+sy)
+}
 // Site transition speed and KelloBot's own control are independent.
 const still=()=>pref.mode==='pause';
 const colours={Ice:'#6df7ff',Violet:'#c6a4ff',Rose:'#ff99c4',Lime:'#9bffab',Gold:'#ffdc81'};
@@ -477,6 +664,7 @@ const readingNow=()=>anchor&&anim.action==='Side Read'&&!move;
 const isFree=()=>!tour&&!manual&&panel.hidden&&flow()&&!player.open&&!photoViewer.open&&!settings.open;
 function readColour(){const col=getComputedStyle(root).getPropertyValue('--main-a').trim();ink=/^#[a-f\d]{6}$/i.test(col)?col:'#78fff0'}
 function measure(){
+ mapPage=null;
  viewportW=root.clientWidth;viewportH=innerHeight;roofY=mainHeader.offsetHeight+5;
  size=Math.max(38,Math.min(({Small:102,Medium:139,Large:175}[pref.size]||139)*(mobile() ? .83:1),(viewportH-roofY)*.36,viewportW*.36));
  walker.style.width=size*.6+'px';walker.style.height=size*.8+'px';
@@ -523,6 +711,7 @@ function edgePoint(o){
 function safeY(h,extra=0){return h>=topY()+2&&h<=floor()-extra}
 function ledges(allowLow=false){
  const out=[],seen=new Set(),range=document.createRange(),rects=[];
+ const controls=controlMap(sec());
  for(const n of all('p,h1,h2,h3,h4,figcaption,button,summary,input,strong,.map-id,.arrow,.num,.actions a,.pager a,.card-top,.cover,.lesson-jump a,.resource-jump a',activePage)){
   const r=n.getBoundingClientRect();
   if(!r.width||r.bottom<roofY||r.top>bottom())continue;
@@ -544,6 +733,7 @@ function ledges(allowLow=false){
     const key=Math.round(cx/6)+'/'+Math.round(cy/6);
     if(seen.has(key))continue;
     const dir=frac<.5?1:frac>.5?-1:cx>viewportW/2?-1:1;
+    if(overlapsControl(controls,cx,cy-size*.78,cy-3))continue;
     const hits=rects.some(a=>a.right>cx-size*.19&&a.left<cx+size*.19&&a.bottom>cy-size*.78&&a.top<cy-3);
     const crowded=!!(hits||edge==='base'&&row||r.width<size*.59);
     const priority=(row?3:0)+(edge==='top'?1:0)+(node.matches('.hero,.page-head,.exhibition-portrait')?2:0)-(crowded?6:0);
@@ -554,13 +744,25 @@ function ledges(allowLow=false){
  return out
 }
 function readingSeat(spots=ledges()){
+ const controls=controlMap(sec());
  const rank=o=>o.priority+(o.node.matches('.exhibition-portrait,.kit-photo')&&o.edge==='top'?4:0)-(o.node.matches('.actions a,.pager a,.cover,.resource-jump a,.lesson-jump a')?5:0)+(o.node===anchor?.node?1:0)-lengthTo(o)/size*.45+Math.abs(o.x-viewportW*.5)/viewportW;
- return spots.filter(o=>safeY(o.y,.22*size)&&!o.crowded&&!o.node.matches('.actions a,.pager a,.cover,.resource-jump a,.lesson-jump a')).sort((a,b)=>rank(b)-rank(a))[0]||ledgeFallback()
+ return spots.filter(o=>safeY(o.y,.22*size)&&!overlapsControl(controls,o.x,o.y-size*.55,o.y+size*.215)&&!o.crowded&&!o.node.matches('.actions a,.pager a,.cover,.resource-jump a,.lesson-jump a')).sort((a,b)=>rank(b)-rank(a))[0]||ledgeFallback()
 }
 // A small lip on the visible page margin is available in a long paragraph.
 function ledgeFallback(){
- const n=activePage,r=n.getBoundingClientRect(),px=x>viewportW*.5?right():left();
- return {node:n,offset:Math.min(floor()-.28*size,Math.max(topY()+5,viewportH*.73))-r.top,x:px,y:Math.min(floor()-.28*size,Math.max(topY()+5,viewportH*.73)),frac:(px-r.left)/r.width,dir:px>viewportW*.5?-1:1,family:'study',lip:true}
+ const n=activePage,r=n.getBoundingClientRect(),controls=controlMap(sec());
+ const lo=topY()+5,hi=floor()-.28*size,start=Math.min(hi,Math.max(lo,viewportH*.73));
+ const edges=x>viewportW*.5?[right(),left()]:[left(),right()];
+ let px=edges[0],py=start;
+ if(controls.length){
+  find:for(let d=0;d<viewportH;d+=size*.18)for(const cy of [start-d,start+d]){
+   if(cy<lo||cy>hi)continue;
+   for(const cx of edges)if(!overlapsControl(controls,cx,cy-size*.6,cy+size*.22)){
+    px=cx;py=cy;break find
+   }
+  }
+ }
+ return {node:n,offset:py-r.top,x:px,y:py,frac:(px-r.left)/r.width,dir:px>viewportW*.5?-1:1,family:'study',lip:true}
 }
 function target(o){
  if(o.mode==='board')return thumb();
@@ -1062,6 +1264,8 @@ function tick(ms){
  x=clamp(x,left(),right());y=clamp(y,minimum()-.20*size*sitting,bottom());
  walker.classList.toggle('kb-balcony',!!tour?.film&&!move&&y<floor()-size*.4);
  const cx=x,cy=y-.386*size+sitting*.246*size+slipped*.526*size;
+ const crossing=touchLayout.matches&&!high&&!ride&&!tour&&overlapsControl(controlMap(t),cx,cy-size*.38,cy+size*.35);
+ walker.classList.toggle('kb-crossing',crossing);
  const bound=!high&&!tour&&!manual&&!ride&&flow()&&(!move||move.world!=null);
  if(bound&&!anchor&&!move&&ground==null)ground=y+scrollY;
  if(!bound)ground=null;
@@ -1978,7 +2182,7 @@ function guideGesture(t){
 }
 
 function tourMenu(){
- const length=key=>{if(key==='full')return Math.floor(film.duration);const sum=routes[key].reduce((tot,s)=>tot+1.6+s.slice(3).reduce((a,q)=>a+data[q][0]+.26,0),0);return Math.round(sum/5)*5};
+ const length=key=>{if(key==='full')return Math.round(film.duration);const sum=routes[key].reduce((tot,s)=>tot+1.6+s.slice(3).reduce((a,q)=>a+data[q][0]+.26,0),0);return Math.round(sum/5)*5};
  answer('Where would you like to start? I’ll show you each stop automatically. You can pause to read or end the tour on any page.',[
   ...[['quick','Five chapters'],['workshop','Games & lessons'],['full','Full portfolio']].map(([k,v])=>{
    const d=length(k),time=d<60?d+' sec':Math.floor(d/60)+' min'+(d%60?' '+d%60+' sec':'');
@@ -1989,15 +2193,34 @@ function tourMenu(){
 function buildTour(){
  const list=[];
  const row=answer('Select the stops in the order you want to visit them.',[
- ...routes.full.map((s,i)=>[s[2],e=>{
-  const pos=list.indexOf(i);if(pos===-1)list.push(i);else list.splice(pos,1);
-  [...row.lastElementChild.children].slice(0,-1).forEach((b,n)=>{
-   b.setAttribute('aria-pressed',String(list.includes(n)));
-   b.textContent=(list.includes(n)?(list.indexOf(n)+1)+' · ':'')+routes.full[n][2]
+  ...routes.full.map((s,i)=>[s[2],()=>{
+   const pos=list.indexOf(i);
+   if(pos<0)list.push(i);else list.splice(pos,1);
+   update()
+  }]),
+  ['Start tour',()=>{if(list.length)startTour(list.map(i=>routes.full[i]))}]
+ ]);
+ // Speech status and citations are siblings, never part of this control group.
+ const group=row.querySelector('.kb-options');
+ const stops=Array.from(group.querySelectorAll('button')),start=stops.pop();
+ group.classList.add('kb-tour-picker');group.setAttribute('role','group');
+ group.setAttribute('aria-label','Choose tour stops in order');
+ start.classList.add('kb-start-selection');
+ const notice=document.createElement('span');
+ notice.className='kb-pick-status';notice.setAttribute('role','status');notice.setAttribute('aria-atomic','true');
+ group.append(notice);
+ function update(){
+  stops.forEach((button,i)=>{
+   const n=list.indexOf(i),name=routes.full[i][2];
+   button.setAttribute('aria-pressed',String(n>=0));
+   button.textContent=n<0?name:(n+1)+' · '+name;
+   button.setAttribute('aria-label',n<0?name:'Stop '+(n+1)+', '+name)
   });
-  const b=row.lastElementChild.lastElementChild;b.disabled=!list.length;b.textContent='Start tour ('+list.length+')'
- }]),['Start tour',()=>{if(list.length)startTour(list.map(n=>routes.full[n]))}]]);
- row.lastElementChild.lastElementChild.disabled=true
+  start.disabled=!list.length;
+  start.textContent='Start tour ('+list.length+')';
+  notice.textContent=list.length?list.length+(list.length===1?' stop':' stops')+' selected':'No stops selected'
+ }
+ update()
 }
 function syncButtons(){
  if(!tour)return;

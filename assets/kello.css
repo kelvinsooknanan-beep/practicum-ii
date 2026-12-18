@@ -206,3 +206,24 @@ body.kb-cinema #kb-walker{pointer-events:none}
 .kb-narrated .kb-replay{color:var(--main-a);box-shadow:0 0 0 1px currentColor}
 .kb-replay.kb-busy{outline:1px dotted currentColor;outline-offset:1px}
 #kb-log{overscroll-behavior:contain;overflow-anchor:none}
+
+/* Keep the action easy to find even when the list wraps on phones. */
+#kb-log .kb-tour-picker{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.kb-tour-picker button{min-height:44px;text-align:left;overflow-wrap:anywhere}
+.kb-tour-picker button[aria-pressed=false]{background:#151932;border-color:#464e74}
+.kb-tour-picker button[aria-pressed=true]{color:#fff;border-color:var(--main-a);box-shadow:inset 3px 0 var(--main-a);background:rgba(var(--aura),.26)}
+.kb-tour-picker .kb-start-selection{grid-column:1/-1;text-align:center;font-size:.9rem;background:#1e2441}
+.kb-tour-picker .kb-start-selection:enabled{background:var(--main-a);border-color:transparent;color:#101327}
+.kb-tour-picker .kb-start-selection:disabled{cursor:not-allowed}
+.kb-pick-status{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media(max-width:350px){#kb-log .kb-tour-picker{grid-template-columns:1fr}}
+
+/* Taps go to the page first. The uncovered character and header still open chat. */
+@media(any-pointer:coarse),(max-width:820px){
+ #kb-scroll-layer #kb-walker{pointer-events:none!important;transition:opacity .13s ease-out!important}
+ #kb-scroll-layer #kb-walker.kb-crossing{opacity:.24}
+}
+
+#kb-log .kb-tour-picker button[aria-pressed]{scroll-margin-block-end:62px}
+#kb-log .kb-tour-picker .kb-start-selection{position:sticky;bottom:0;z-index:1;box-shadow:0 5px 0 4px #10132d,0 -6px 14px #10132daa}
+#kb-log .kb-tour-picker .kb-start-selection:disabled{opacity:1;color:#a4abc3;background:#232842}

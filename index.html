@@ -7,8 +7,43 @@
   <title>Practicum II e‑Portfolio | Kelvin Sooknanan</title>
   <meta name="theme-color" content="#090923">
   <meta name="description" content="Kelvin Sooknanan’s Practicum II e‑Portfolio for Cyril Potter College of Education. Explore the four Digital Literacy lessons, games and materials he designed for Grade 7A.">
+  <script>
+  (()=>{
+    const AC=window.AudioContext||window.webkitAudioContext;
+    if(!AC||!(window.OfflineAudioContext||window.webkitOfflineAudioContext))return;
+    let cfg={};
+    try{cfg=JSON.parse(localStorage.getItem('practicum-ii.mixer.v1'))||{}}catch{}
+    if(cfg.muted===true||cfg.siteLevel===0)return;
+    const assets=new Map(),events=['pointerdown','touchend','pointerup','keydown','click'];
+    let context;
+    function begin(e){
+      if(document.hidden||e?.type==='keydown'&&(e.repeat||e.metaKey||e.ctrlKey||e.altKey))return;
+      try{
+        if(!context||context.state==='closed')context=new AC();
+        if(context.state!=='running')context.resume().catch(()=>{})
+      }catch{}
+    }
+    function detach(){for(const type of events)document.removeEventListener(type,begin,true)}
+    window.portfolioStartup={assets,take(){detach();return context},detach};
+    const choices=[['music',['pulse','drift','lounge','tide','orbit']],['effects',['prism','voltage','arcade','bamboo','ripple']]];
+    for(const [kind,names] of choices){
+      if(cfg[kind]==='off'||cfg[kind+'Level']===0)continue;
+      const name=names.includes(cfg[kind])?cfg[kind]:names[0];
+      const job=new Promise(resolve=>{
+        const tag=document.createElement('script');
+        tag.src='assets/sound/'+name+'.js?v=11';tag.async=true;
+        tag.onload=tag.onerror=()=>{resolve(tag.soundData);tag.soundData=null;tag.remove()};
+        document.head.append(tag)
+      });
+      assets.set(name,job)
+    }
+    if(!assets.size&&(cfg.hover===false||cfg.hoverLevel===0)&&(cfg.click===false||cfg.clickLevel===0))return;
+    for(const type of events)document.addEventListener(type,begin,{capture:true,passive:true});
+    begin()
+  })();
+  </script>
   <link rel="stylesheet" href="assets/site.css?v=42">
-  <link rel="stylesheet" href="assets/kello.css?v=39">
+  <link rel="stylesheet" href="assets/kello.css?v=43">
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -471,11 +506,11 @@
   <script src="assets/catalog.js?v=9"></script>
   <script src="assets/supplement.js?v=9"></script>
   <script src="assets/sound/gestures.js?v=14"></script>
-  <script src="assets/site.js?v=42"></script>
+  <script src="assets/site.js?v=43"></script>
   <script src="assets/kello-rig.js?v=39"></script>
   <script src="assets/kello-data.js?v=15"></script>
   <script src="assets/kello-study.js?v=42"></script>
-  <script src="assets/kello.js?v=42"></script>
+  <script src="assets/kello.js?v=43"></script>
   <script>
     if (!document.getElementById('lesson-resources').childElementCount) {
       document.getElementById('archive-warning').hidden = false;
