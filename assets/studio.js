@@ -97,7 +97,7 @@ function opening(key,options={}){
  q('.xs-view').replaceChildren();q('.xs-view').scrollTop=0;
  siteSound.cue('tap',1,.56);
  const view={room:roomView,lesson:lessonView,change:changeView,making:makingView,assess:assessView,projector:projection,credits:creditsView}[key];
- view(options);if(goBack)q('.xs-back').hidden=false;
+ view(options);if(goBack&&!q('.kr'))q('.xs-back').hidden=false;
  if(step)step(0);
  if(!box.contains(document.activeElement)||document.activeElement===box)body.focus({preventScroll:true})
 }
@@ -281,13 +281,129 @@ function diorama(){
  s+=block(-225,55,-157,78,106,52,'xs-coral',{front:'<b>7A</b>'});
  return s
 }
-function roomView({item='',photo=-1}={}){
+// Load the walkthrough on demand so ordinary chapter navigation never downloads a 3D engine.
+let roomBundle;
+function prepareRoom(){
+ if(roomBundle)return roomBundle;
+ const asset=name=>new Promise((resolve,reject)=>{
+  const s=document.createElement('script');s.src='assets/room/'+name+'.js?v=45';
+  s.onload=()=>{s.remove();resolve()};s.onerror=()=>{s.remove();reject(new Error(name))};
+  document.head.append(s)
+ });
+ roomBundle=Promise.all([window.THREE?null:asset('three.min'),window.KitRoom?null:asset('walk'),location.protocol==='file:'&&!window.KitPrints?asset('prints'):null]).catch(e=>{roomBundle=null;throw e});
+ return roomBundle
+}
+function walkView(){
+ const shapes={pin:'M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0ZM9 10a3 3 0 1 0 6 0 3 3 0 1 0-6 0',
+ down:'m6 9 6 6 6-6',grid:'M3 7l9-4 9 4-9 4zM3 12l9 4 9-4M3 17l9 4 9-4',photos:'M3 4h18v16H3zM3 16l6-6 5 5 3-3 4 4M15 8h.1',
+ zoom:'M16 16l5 5M3 10a7 7 0 1 0 14 0 7 7 0 1 0-14 0M10 7v6M7 10h6',stand:'M8 20v-7h8l-3-5h-3L6 11M16 4a1.8 1.8 0 1 0 .1 0M3 20h18M17 9l4 4',
+ home:'M4 11 12 4l8 7v10h-6v-6h-4v6H4z',help:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M9 9a3 3 0 1 1 5 2c-1 1-2 1-2 3m0 3h.01'};
+ const glyph=id=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+shapes[id]+'"/></svg>';
+ const ctl=(ico,cmd,lab,word='')=>button(glyph(ico)+word,'walk:'+cmd,'kr-tool',lab);
+ const names={entry:'Kit display',1:'Roll and Decide',2:'Spin the Scam',3:'Mystery Bag',4:'True or False',screen:'Wall projection',banner:'Study banner',tv:'Gaming station',laptop:'Projector desk',room:'Classroom'};
+ const zones=['entry','screen','1','2','3','4','banner','laptop','tv','room'];
+ function locationName(k){return /^board/.test(k)?'Lesson '+k.slice(5)+' objectives':names[k]||''}
+ show('<div class="kr"><canvas tabindex="0" aria-label="First-person view of the Individual Study Kit Display. Drag to look, tap the floor to walk, or choose a stop from Walk to."></canvas>'+
+ '<div class="kr-top"><div>'+button(glyph('pin')+'Walk to'+glyph('down'),'walk:menu','kr-menu')+'</div><div>'+
+ ctl('grid','orbit','Orbit view','<span>Overview</span>')+ctl('photos','photos','Original photographs','<span>Photos</span>')+ctl('help','help','How to explore')+'</div></div>'+
+ '<section class="kr-pop" hidden></section><div class="kr-aim"></div><div role="status" class="kr-info">Preparing the display…</div>'+
+ '<div class="kr-stick" aria-hidden="true"><i></i></div><div class="kr-tools">'+ctl('home','home','Return to the entrance')+ctl('stand','stand','Crouch')+ctl('zoom','zoom','Zoom in')+'</div>'+
+ '<section class="kr-sheet" hidden></section></div>');
+ const host=q('.kr'),panel=q('.kr-pop'),card=q('.kr-sheet'),info=q('.kr-info'),menuBtn=q('.kr-menu'),canvas=q('.kr canvas');
+ let active=true,room=null,pop='',selected='',timer,fallback=false;
+ const toast=(s,t=3400)=>{clearTimeout(timer);info.textContent=s;info.hidden=!s;if(t)timer=setTimeout(()=>info.hidden=true,t)};
+ function blank(){
+  const had=pop||!card.hidden;pop='';panel.hidden=true;panel.replaceChildren();card.hidden=true;menuBtn.setAttribute('aria-expanded','false');
+  host.classList.remove('kr-detail');return !!had
+ }
+ const hide=()=>{blank();selected='';toast('')};
+ const cancel=()=>{if(blank()){canvas.focus({preventScroll:true})}else close()};
+ goBack=cancel;q('.xs-back').hidden=true;
+ const x=button(iconSVG('close'),'walk:dismiss','kr-x','Dismiss');
+ const options=()=>zones.map((k,i)=>button('<b>'+([1,2,3,4].includes(+k)?'0'+k:glyph(i===0?'home':'pin'))+'</b>'+locationName(k),'visit:'+k,selected===k?'is-on':'')).join('');
+ function popup(which){
+  if(which===pop){blank();return}
+  blank();pop=which;toast('');room?.neutral();panel.hidden=false;
+  const menu=pop==='menu';
+  menuBtn.setAttribute('aria-expanded',String(menu));
+  panel.innerHTML=x+tag(menu?'Individual Study Kit Display':'First-person controls')+(menu?
+   '<div class="kr-places">'+options()+'</div><div class="kr-row">'+[1,2,3,4].map(n=>button('Objectives '+n,'visit:board'+n)).join('')+'</div>':
+   '<h3>Explore the room</h3><p>Drag to look around. Tap clear floor to walk there, or steer with the thumbstick. Tap the materials, wall posters, laptop or TV to take a closer look.</p><p>Use <b>Walk to</b> for a guided path. The lower controls take you home, let you crouch and change the zoom.</p><p><b>W A S D</b> to move, arrow keys to move or turn, <b>Page Up / Down</b> to tilt, <b>C</b> to crouch, <b>Z</b> to zoom and <b>E</b> to select the centre.</p>');
+  panel.scrollTop=0
+ }
+ const sounds=['room','dice','wheel','bag','truth'];
+ function arrive(k){
+  if(!active||pop)return;
+  hide();selected=k;
+  if(k==='floor'||k==='room'||k==='entry')return;
+  const n=k.startsWith('board')?Number(k.slice(5)):Number(k);
+  let label='',items='',extra='',line='';
+  if(n){
+   const ex=exhibits[n-1];label='Lesson '+n;
+   if(k.startsWith('board')){
+    line='boards';extra='<ol>'+study.plans[n].objectives.map(s=>'<li>'+esc(s)+'</li>').join('')+'</ol>';
+    items=button('View activity','visit:'+n,'xs-primary')+docBtn('plan-'+n,1,'Lesson plan')+docBtn('slides-'+n,1,'Slides')
+   }else{
+    line=sounds[n];items=gameBtn(ex[5],'Play')+docBtn(ex[6],1,'Materials')+docBtn('plan-'+n,1,'Plan')+docBtn(n===4?'review-4':'handout-'+n,1,n===4?'Review':'Handout')+button('Objectives','visit:board'+n)
+   }
+  }else if(k==='tv'||k==='laptop'){
+   label='Game library';line='laptop';
+   items=games.filter(g=>!cardIds[g.id]).map(g=>gameBtn(g.id)).join('')
+  }else if(k==='screen'){
+   label='Lesson slides';items=[1,2,3,4].map(n=>docBtn('slides-'+n,1,'Lesson '+n)).join('')+goto('exhibition-video','Montage')
+  }else if(k==='banner'){
+   label='Individual Study Kit Display';items=goto('miscellaneous','My display')+button('View photographs','walk:photos')+button('Study objectives','open:assess')
+  }
+  card.innerHTML=x+tag(label)+'<h3>'+locationName(k)+'</h3>'+extra+'<div class="kr-row">'+items+'</div>';
+  card.hidden=false;card.scrollTop=0;host.classList.add('kr-detail');
+  if(line)speak(line)
+ }
+ const failure=()=>{
+  if(!active||fallback)return;fallback=true;
+  opening('room',{overview:true,unavailable:true})
+ };
+ const action=what=>q('[data-do="walk:'+what+'"]');
+ const mode=(low,zoomed)=>{
+  for(const [k,state,label] of [['stand',low,low?'Stand up':'Crouch'],['zoom',zoomed,zoomed?'Zoom out':'Zoom in']]){
+   const e=action(k);e.setAttribute('aria-pressed',state);e.setAttribute('aria-label',label);e.title=label
+  }
+ };
+ const api={blank,plans:study.plans,game:gameById,goals:[...document.querySelectorAll('#objectives li')].map(el=>el.textContent.trim()),step:siteSound.kitStep,mode,failure,stop:hide,turn:()=>{if(!card.hidden)blank();if(!info.hidden)toast('')},busy:()=>player.open||!!pop,
+  reduced:()=>reducedMotion.matches,arrive,begin:k=>{hide();if(k!=='floor')toast('Walking to '+locationName(k),0)},message:toast,
+  frame:()=>{host.classList.add('kr-ready')}
+ };
+ disposers.push(()=>{active=false;clearTimeout(timer);room?.dispose()});
+ handle=(a,k)=>{
+  if(a==='visit'&&room){blank();room.focus(k);canvas.focus({preventScroll:true});return}
+  if(a!=='walk')return;
+  if(k==='orbit'||k==='photos'){opening('room',k==='orbit'?{overview:true}:{photo:0});return}
+  if(k==='menu'||k==='help'){popup(k);return}
+  if(k==='dismiss'){blank();canvas.focus({preventScroll:true});return}
+  if(!room)return;
+  blank();canvas.focus({preventScroll:true});
+  if(k==='home')room.focus('entry');else room.cmd(k)
+ };
+ // Esc dismisses the open sheet before closing the studio.
+ on(box,'cancel',e=>{if(pop||!card.hidden)e.preventDefault()});
+ prepareRoom().then(()=>{
+  if(!active)return;
+  if(!canvas.getContext('webgl2',{antialias:true,powerPreference:'low-power'})&&!canvas.getContext('webgl',{antialias:true,powerPreference:'low-power'}))return failure();
+  room=window.KitRoom(window.THREE,host,api);
+  if(!pop)toast(matchMedia('(pointer:coarse)').matches?'Drag to look  ·  Tap the floor to walk':'Drag to look  ·  WASD to walk  ·  Select an object',6200);
+  speak('room')
+ }).catch(e=>{console.warn('Walkthrough unavailable',e.message);failure()})
+}
+
+
+function roomView({item='',photo=-1,overview=false,unavailable=false}={}){
+ if(!overview&&!item&&photo<0)return walkView();
+
  let selected='',yaw=-33,turn=-33,zoom=1,mag=1,pitch=24,radius=1,drag=null,didDrag=false,prev=0,spot=null,walkAt=0;
  const markers=exhibits.map(([id,name],i)=>button('0'+(i+1),'pick:'+id,'xs-marker',name)).join('');
  const captions=exhibits.map(([id,name],i)=>chip('<small>0'+(i+1)+'</small>'+name,'pick:'+id,false)).join('');
  show('<div class="xs-room"><section class="xs-area">'+feature('Cyril Potter College of Education','Individual Study Kit Display')+
  '<div class="xs-cam">'+(photo<0?'<div class="xs-world">'+diorama()+'</div>'+actorBox()+markers:pic(art(gallery[photo][0]),gallery[photo][1],'xs-gallery'))+'</div>'+
- '<div class="xs-controls">'+(photo<0?'<label>Orbit <input aria-label="Orbit display" type="range" min="-80" max="27" value="-33" id="xs-angle"></label>':'')+'<label>Zoom <input type="range" min="75" max="220" value="100" id="xs-zoom"></label>'+tool('redo','reset','Reset view')+button(photo<0?'Photos':'3D view','switch','xs-link')+'</div></section><aside class="xs-side">'+(photo<0?'<div class="xs-caption"></div><div class="xs-list">'+captions+'</div>':'<div class="xs-caption">'+tag('Original photographs')+'<h3>'+gallery[photo][1]+'</h3></div><div class="xs-list">'+gallery.map(([id,name],i)=>chip(pic(art(id),'')+name,'photo:'+i,i===photo)).join('')+'</div>')+'</aside></div>');
+ '<div class="xs-controls">'+(photo<0?'<label>Orbit <input aria-label="Orbit display" type="range" min="-80" max="27" value="-33" id="xs-angle"></label>':'')+'<label>Zoom <input type="range" min="75" max="220" value="100" id="xs-zoom"></label>'+tool('redo','reset','Reset view')+button(photo<0?'Photos':'Overview','switch','xs-link')+button('Walk inside','open:room','xs-primary')+'</div></section><aside class="xs-side">'+(photo<0?'<div class="xs-caption"></div><div class="xs-list">'+captions+'</div>':'<div class="xs-caption">'+tag('Original photographs')+'<h3>'+gallery[photo][1]+'</h3></div><div class="xs-list">'+gallery.map(([id,name],i)=>chip(pic(art(id),'')+name,'photo:'+i,i===photo)).join('')+'</div>')+'</aside></div>');
  const cam=q('.xs-cam'),field=q('.xs-world'),robot=q('.xs-bot'),pins=qa('.xs-marker'),range=q('#xs-zoom'),angle=q('#xs-angle'),image=q('.xs-gallery');
  let px=0,py=0,prevPose=[77,3,179],origin=prevPose,dest=prevPose,pointDir=1;
  const pick=id=>{
@@ -311,6 +427,7 @@ function roomView({item='',photo=-1}={}){
   q('.xs-side').scrollTop=0;speak(id||'room')
  };
  if(photo<0)pick(item);
+ if(unavailable)q('.xs-caption').insertAdjacentHTML('afterbegin','<p>The walkthrough needs WebGL and its local files. You can still explore the overview and original photos.</p>');
  const resize=()=>{radius=Math.min(cam.clientWidth/881,cam.clientHeight/715)};
  const observer=new ResizeObserver(resize);observer.observe(cam);disposers.push(()=>observer.disconnect());resize();
  const placePhoto=()=>{if(!image)return;const a=cam.clientWidth*Math.max(0,mag-1)/2,b=cam.clientHeight*Math.max(0,mag-1)/2;px=cl(px,-a,a);py=cl(py,-b,b);image.style.transform='translate('+px+'px,'+py+'px) scale('+mag+')'};
@@ -326,7 +443,7 @@ function roomView({item='',photo=-1}={}){
  handle=(a,k)=>{
   if(a==='pick')pick(k);
   if(a==='photo')opening('room',{photo:+k});
-  if(a==='switch')opening('room',{photo:photo<0?0:-1});
+  if(a==='switch')opening('room',{photo:photo<0?0:-1,overview:true});
   if(a==='reset'){turn=-33;pitch=24;mag=1;px=py=0;range.value=100;if(angle)angle.value=turn;placePhoto()}
  };
  if(image)return;
@@ -580,11 +697,11 @@ function resumeButton(){
  const host=document.querySelector('.studio-access'),button=document.createElement('button');
  button.textContent='Resume Chapter '+resume.chapter.slice(-1)+' →';button.className='studio-start studio-resume';host.append(button);
  button.onclick=()=>{const place=resume;kb.go(place.id);
-  setTimeout(()=>{if(activePage.id===place.chapter)scrollTo({top:Math.max(0,el(place.id).getBoundingClientRect().top+scrollY+place.offset-mainHeader.offsetHeight-12),behavior:'instant'})},650)}
+  setTimeout(()=>{if(activePage.id===place.chapter)scrollTo({top:Math.max(0,el(place.id).getBoundingClientRect().top+scrollY+place.offset-chapterTop()-12),behavior:'instant'})},650)}
 }
 function checkRead(){
  if(!track||document.hidden||box.open||kb.busy()||document.body.classList.contains('kb-guided')||now()-readingStart<1.5)return;
- const n=+activePage.id.slice(-1),target=mainHeader.offsetHeight+12;
+ const n=+activePage.id.slice(-1),target=chapterTop()+12;
  const section=[...activePage.querySelectorAll('.topic[id],section[id],.page-head')].filter(x=>x===activePage||!x.closest('.resource-lesson')).filter(x=>x.offsetHeight&&x.getBoundingClientRect().top<=target+90).pop()||activePage;
  const node=section.id?section:activePage;
  resume={chapter:activePage.id,id:node.id,offset:target-node.getBoundingClientRect().top};

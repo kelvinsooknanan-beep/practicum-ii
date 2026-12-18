@@ -33,7 +33,7 @@ function openSettings(){
 }
 // Keep the nearest paragraph or resource in place as the two layouts reflow.
 function preservePlace(update){
- const top=mainHeader.offsetHeight;
+ const top=chapterTop();
  const sections=$$('.hero,.page-head,.library,.lesson-overview,.home-chapters,.topic,.topic p[data-report],.lesson-card,#materials,.table-scroll,.references li,.kit-photo',activePage);
  const anchor=sections.filter(n=>n.offsetHeight&&n.getBoundingClientRect().bottom>top).sort((a,b)=>Math.abs(a.getBoundingClientRect().top-top)-Math.abs(b.getBoundingClientRect().top-top))[0];
  const delta=anchor?anchor.getBoundingClientRect().top-top:0;
@@ -44,7 +44,7 @@ function preservePlace(update){
  else if(atEnd)window.scrollTo({top:root.scrollHeight,behavior:'instant'});
  else if(anchor&&anchor.offsetHeight){
    const offset=Math.max(-anchor.offsetHeight+44,Math.min(delta,innerHeight*.45));
-   window.scrollTo({top:scrollY+anchor.getBoundingClientRect().top-mainHeader.offsetHeight-offset,behavior:'instant'});
+   window.scrollTo({top:scrollY+anchor.getBoundingClientRect().top-chapterTop()-offset,behavior:'instant'});
  }
  updateScroll();requestMeasure();
 }
@@ -780,7 +780,29 @@ const siteSound=(()=>{
    if(!wanted()&&!asleep())entryPending=false;
    queueMicrotask(startAudio);
  }
- return {bind,cue,refresh,updateSoon,game,output:()=>ctx,levels:()=>({...prefs})};
+ // A quiet heel and sole sound. Reuse the website's effects mixer and mute state.
+ let kitNoise;
+ function kitStep(left,low){
+  if(!ctx||!fxBus||ctx.state!=='running'||!fxEnabled()||silent())return;
+  if(!kitNoise){
+   kitNoise=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*.175),ctx.sampleRate);
+   let data=kitNoise.getChannelData(0),acc=0;
+   for(let i=0;i<data.length;i++){
+    const t=i/ctx.sampleRate;
+    acc+=.115*(Math.random()*2-1-acc);
+    const heel=Math.exp(-51*t)*(1-Math.exp(-700*t));
+    const sole=Math.exp(-25*Math.max(0,t-.048))*(1-Math.exp(-160*Math.max(0,t-.048)));
+    data[i]=(acc*(heel+sole*.42)+.22*Math.sin(2*Math.PI*(130-245*t)*t)*heel)*Math.min(1,Math.max(0,(.174-t)*130))
+   }
+  }
+  const src=ctx.createBufferSource(),g=ctx.createGain();
+  src.buffer=kitNoise;src.playbackRate.value=(left?.955:1.035)+Math.random()*.04;
+  g.gain.value=low?.052:.091;src.connect(g);g.connect(fxBus);
+  src.onended=()=>{src.disconnect();g.disconnect()};src.start()
+ }
+
+
+ return {bind,cue,kitStep,refresh,updateSoon,game,output:()=>ctx,levels:()=>({...prefs})};
 })();
 
 function initVisuals(){
@@ -875,7 +897,7 @@ function requestMeasure(){
 }
 function illuminate(){
  if(reducedMotion.matches)return;
- const bottom=scrollY+innerHeight,top=scrollY+mainHeader.offsetHeight;
+ const bottom=scrollY+innerHeight,top=scrollY+chapterTop();
  let i=0;
  for(const it of observed){
   if(!it.height)continue;
@@ -899,7 +921,7 @@ function revealOnScroll(page){
  observed=[];
  if(reducedMotion.matches)return;
  const selectors='h1,.hero-copy>.eyebrow,.hero-copy>.story,.hero-copy>.actions,.exhibition-portrait,.page-head .eyebrow,.page-head .story,.page-head .actions,.topic>h2,.topic>h3,.topic>p,.topic li,.references li,.lesson-card,.lesson-card p,.table-scroll,.chapter-card,.map-link,.kit-photo,.resource-head h3,.resource-head p,.resource-jump,.lesson-jump,.tile,.media-card,.pager,.section-head h2,#map-heading,.feature,.covers,.sidebar a,.chip';
- observed=$$(selectors,page).filter(n=>!n.closest('.push-out')).map(node=>({node,on:false,height:0,top:0}));
+ observed=$$(selectors,page).filter(n=>!n.closest('.push-out,.section-track')).map(node=>({node,on:false,height:0,top:0}));
  let i=0;for(const it of observed)it.node.style.setProperty('--side',i++%2?1:-1);
  firstReveal=true;requestMeasure();
 }
@@ -1222,7 +1244,16 @@ function openPlayer(record,game,source){
   frame.allow='autoplay; fullscreen; gamepad';
   frame.allowFullscreen=true;
   frame.addEventListener('load',()=>{
-    if(player.open&&frame.isConnected)frame.focus({preventScroll:true});
+    if(!player.open||!frame.isConnected)return;
+    frame.focus({preventScroll:true});
+    // A focused game receives Escape before the exhibition dialog does.
+    const child=frame.contentDocument;
+    if(child&&source?.closest('.kr'))child.defaultView.addEventListener('keydown',event=>{
+     if(event.key!=='Escape'||event.defaultPrevented||event.repeat||child.querySelector('dialog[open]')||
+        document.fullscreenElement||child.fullscreenElement||child.pointerLockElement||!player.open)return;
+     event.preventDefault();
+     if(player.classList.contains('max'))restoreSize();else closePlayer()
+    });
   },{once:true});
   frame.addEventListener('load',()=>window.portfolioStudio?.observeGame(frame,record.id),{once:true});
   frame.src=gameURL;
@@ -1342,6 +1373,7 @@ function setReadingProgress() {
 }
 
 function updateHeaderLayout() {
+  sizeSections();
   document.documentElement.style.setProperty('--header-height', `${mainHeader.offsetHeight}px`);
   setReadingProgress();
 }
@@ -1426,6 +1458,50 @@ function sweep(node,dir=1,dist=90){
  if(!node||!node.animate||reducedMotion.matches)return;
  node.animate([{opacity:.43,transform:'translate3d('+(dir*dist)+'px,0,0)'},{opacity:1,transform:'none'}],{duration:530,easing:'cubic-bezier(.2,.8,.22,1)'});
 }
+// Keep page scrolling native. Only the link track ever pans horizontally.
+const materialsPage=el('chapter-3'), sectionBar=$('.sidebar',materialsPage);
+const sectionTrack=$('.section-track',sectionBar), sectionArrows=$$('.section-shift',sectionBar);
+const sectionLinks=$$('a',sectionTrack);
+function chapterTop(){
+ return mainHeader.offsetHeight+(activePage===materialsPage?sectionBar.offsetHeight:0)
+}
+function setTrackEdges(){
+ const x=sectionTrack.scrollLeft,limit=sectionTrack.scrollWidth-sectionTrack.clientWidth;
+ sectionArrows[0].disabled=x<=1;
+ sectionArrows[1].disabled=x>=limit-1
+}
+function revealTab(link,instant=false){
+ if(!link||sectionTrack.scrollWidth<=sectionTrack.clientWidth)return;
+ const left=link.offsetLeft,right=left+link.offsetWidth,at=sectionTrack.scrollLeft,width=sectionTrack.clientWidth;
+ if(left>=at&&right<=at+width)return;
+ const target=left-(width-link.offsetWidth)/2;
+ sectionTrack.scrollTo({left:Math.max(0,target),behavior:instant||reducedMotion.matches?'instant':'smooth'})
+}
+function sizeSections(){
+ if(activePage!==materialsPage)return;
+ const gap=parseFloat(getComputedStyle(sectionBar).columnGap)||0;
+ const room=sectionTrack.clientWidth+sectionArrows.reduce((w,b)=>w+(b.hidden?0:b.offsetWidth+gap),0);
+ const overflow=sectionTrack.scrollWidth>room+1;
+ for(const b of sectionArrows)if(b.hidden===overflow)b.hidden=!overflow;
+ const height=sectionBar.offsetHeight+'px';
+ if(root.style.getPropertyValue('--sections-height')!==height)root.style.setProperty('--sections-height',height);
+ revealTab($('.section-track a[aria-current]',sectionBar),true);
+ setTrackEdges()
+}
+sectionTrack.addEventListener('scroll',setTrackEdges,{passive:true});
+sectionTrack.addEventListener('focusin',e=>revealTab(e.target,true));
+for(const [i,arrow] of sectionArrows.entries())arrow.onclick=()=>{
+ const limit=sectionTrack.clientWidth,at=sectionTrack.scrollLeft;
+ const item=i?sectionLinks.find(a=>a.offsetLeft+a.offsetWidth>at+limit+1):
+  [...sectionLinks].reverse().find(a=>a.offsetLeft<at-1);
+ if(!item)return;
+ sectionTrack.scrollTo({left:i?item.offsetLeft-1:item.offsetLeft+item.offsetWidth-limit+1,
+  behavior:reducedMotion.matches?'instant':'smooth'})
+};
+if('ResizeObserver' in window)new ResizeObserver(sizeSections).observe(sectionBar);
+document.fonts?.ready.then(sizeSections);
+
+
 let lastY=0,direction=1,currentSection;
 function updateScroll(){
  if(scrollY!==lastY){direction=scrollY>lastY?1:-1;lastY=scrollY}
@@ -1434,14 +1510,21 @@ function updateScroll(){
  const sidebar=$('.sidebar',activePage);
  if(!sidebar)return;
  const links=$$('a',sidebar);
- let active=links[0];
+ const horizontal=sidebar===sectionBar;
+ const limit=horizontal?chapterTop()+Math.min(120,Math.max(24,(innerHeight-chapterTop())*.2)):mainHeader.offsetHeight+innerHeight*.25;
+ let active=links[0],last=-Infinity;
  for(const a of links){
    const section=el(a.hash.slice(1));
-   if(section&&activePage.contains(section)&&!section.hidden&&section.getBoundingClientRect().top<=mainHeader.offsetHeight+innerHeight*.25)active=a;
+   if(!section||!activePage.contains(section)||section.hidden)continue;
+   const y=section.getBoundingClientRect().top;
+   if(y>limit)continue;
+   // Plan and Classroom share a row when the two-column layout fits.
+   if(!horizontal||Math.abs(y-last)>1||a.hash===location.hash){active=a;last=y}
  }
  if(active!==currentSection){
    currentSection?.removeAttribute('aria-current');active?.setAttribute('aria-current','location');currentSection=active;
-   if(active&&sidebar.scrollHeight>sidebar.clientHeight+2&&active.offsetParent===sidebar){
+   if(horizontal)revealTab(active);
+   else if(active&&sidebar.scrollHeight>sidebar.clientHeight+2&&active.offsetParent===sidebar){
     const y=active.offsetTop;
     if(y<sidebar.scrollTop||y+active.offsetHeight>sidebar.scrollTop+sidebar.clientHeight)sidebar.scrollTop=Math.max(0,y-sidebar.clientHeight*.4)
    }
@@ -1486,6 +1569,7 @@ function showPage(source=null){
  activePage=view;
  window.portfolioStudio?.page();
  root.dataset.section=view.id;
+ sizeSections();
  if(lesson){
    selectLesson(lesson,tab,!changed);
    target=box;
@@ -1504,12 +1588,12 @@ function showPage(source=null){
  const title=$('h1',view);
  document.title=view===pages[0]?'Practicum II e‑Portfolio | Kelvin Sooknanan':title.textContent+' | Practicum II';
  const toTop=target===view;
- if(!changed&&!lesson&&requested&&id!=='construction'&&Math.abs(scrollY-(toTop?0:scrollY+target.getBoundingClientRect().top-mainHeader.offsetHeight-18))>64)
+ if(!changed&&!lesson&&requested&&id!=='construction'&&Math.abs(scrollY-(toTop?0:scrollY+target.getBoundingClientRect().top-chapterTop()-18))>64)
    siteSound.cue(document.body.classList.contains('kb-cinema')||['library','chapters','home'].includes(id)?'scroll':'tap',1,.72);
  if(!inPlace&&!document.body.classList.contains('kb-guided')){
    const dest=toTop?title:target;
    if(location.hash){dest.tabIndex=-1;dest.focus({preventScroll:true})}
-   const top=toTop?0:Math.max(0,scrollY+target.getBoundingClientRect().top-mainHeader.offsetHeight-18);
+   const top=toTop?0:Math.max(0,scrollY+target.getBoundingClientRect().top-chapterTop()-18);
    window.scrollTo({top,behavior:!changed&&motion&&requested&&!lesson?'smooth':'instant'});
  }
  if(changed&&!motion&&previous){running=softFade(view)}

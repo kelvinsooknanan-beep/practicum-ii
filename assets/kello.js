@@ -665,7 +665,7 @@ const isFree=()=>!window.portfolioStudio?.open&&!tour&&!manual&&panel.hidden&&fl
 function readColour(){const col=getComputedStyle(root).getPropertyValue('--main-a').trim();ink=/^#[a-f\d]{6}$/i.test(col)?col:'#78fff0'}
 function measure(){
  mapPage=null;
- viewportW=root.clientWidth;viewportH=innerHeight;roofY=mainHeader.offsetHeight+5;
+ viewportW=root.clientWidth;viewportH=innerHeight;roofY=chapterTop()+5;
  size=Math.max(38,Math.min(({Small:102,Medium:139,Large:175}[pref.size]||139)*(mobile() ? .83:1),(viewportH-roofY)*.36,viewportW*.36));
  walker.style.width=size*.6+'px';walker.style.height=size*.8+'px';
  if(x==null){x=right();y=floor()}
@@ -1215,7 +1215,7 @@ function tick(ms){
   if(!chat&&!tour&&!manual)pauseTimers(Math.max(0,t-suspended));
   suspended=null
  }
- if(mainHeader.offsetHeight+5!==roofY)measure();
+ if(chapterTop()+5!==roofY)measure();
  const stop=still();
  if(stop!==stillLast){stillLast=stop;if(stop){anchor=move=null;route=[];planned=[];unpin();clearProps();y=floor();pose('Idle',1)}else if(!chat&&!tour&&!manual)entrance()}
  frameNo++;
@@ -1963,7 +1963,7 @@ function shutdownFilm(){
  for(const a of tour.frozen||[])if(a.playState==='paused')a.play();
  journey.setAttribute('aria-live','polite');tourTitle.removeAttribute('aria-live');
  watch.removeAttribute('aria-pressed');document.body.classList.remove('kb-cinema');
- main.style.removeProperty('transform');hideBeam()
+ main.style.removeProperty('transform');sectionBar.style.transform='';hideBeam()
 }
 function movieMeta(){
  const stamp=Math.floor(tour.elapsed);
@@ -1976,7 +1976,7 @@ function openShot(i){
  Object.assign(tour,{step:i,shot:s,scene:moviePath[i],keys:[s.key],phase:'speaking',part:0,stamp:-1,sceneStart:sec(),cut:false});
  hideLine();hideBeam();lights.hidden=true;
  tourTitle.textContent=s.title;movieMeta();syncButtons();
- main.style.transform='';
+ main.style.transform='';sectionBar.style.transform='';tour.transform='';
  if(changed){
   tourMoving=true;
   try{
@@ -1993,7 +1993,7 @@ function openShot(i){
  if(i===0&&old===activePage)siteSound.cue('intro',1,.84);
  if(!reducedMotion.matches)journey.animate([{opacity:.28,transform:'translateY(5px)'},{opacity:1,transform:'none'}],{duration:370,easing:'ease-out'});
  tour.deckTop=tourBox.getBoundingClientRect().top+3;
- cameraShot(false);tour.shelf=false
+ measure();cameraShot(false);tour.shelf=false
 }
 // Layout coordinates ignore the temporary native chapter and tab slide transforms.
 function boxOf(node){
@@ -2017,12 +2017,13 @@ function cameraShot(secondary,resize=false){
  const length=Math.max(.1,end-start);
  const center=b.x+b.w*.5;
  const close=Math.max(1,Math.min(list?1.055:s.zoom,(viewportW-28)/Math.max(1,b.w),(room*1.015)/Math.max(1,b.h)));
- const sy=main.offsetTop,slot=roofY+room*.5+8;
+ const sy=activePage===materialsPage?boxOf(main).y:main.offsetTop,slot=roofY+room*.5+8;
  const limit=Math.max(0,document.documentElement.scrollHeight-innerHeight);
  const toY=clamp(b.y+Math.min(b.h,room)*.5-slot,0,limit);
  const travel=Math.abs(toY-scrollY);
  const sweep=list&&secondary ? .51:clamp(.79+travel/1800,.83,Math.min(1.92,length*.46));
  job.cam={target,b,room,center,sy,slot,close,start,length,sweep,from:scrollY,toY};
+ if(activePage===materialsPage)job.cam.bar={x:boxOf(sectionBar).x,top:mainHeader.offsetHeight};
  job.cut=secondary;job.frame=null;
  if(!list&&(secondary||!job.step&&travel>100||job.step&&film.shots[job.step-1].id===s.id)){
   if(travel>60||secondary)siteSound.cue(travel>60?'scroll':'cards',toY<scrollY?-1:1,.46)
@@ -2040,7 +2041,11 @@ function cameraTick(){
  const tx=clamp((viewportW*.5-c.center*c.close)*strength,viewportW*(1-z),0);
  const ty=Math.max((1-z)*(top+c.slot-c.sy),Math.min(0,roofY+12+top-c.sy-(c.b.y-c.sy)*z));
  const transform=strength&&z>1.0001?'translate3d('+tx.toFixed(2)+'px,'+ty.toFixed(2)+'px,0) scale('+z.toFixed(5)+')':'';
- if(job.transform!==transform){main.style.transform=transform;job.transform=transform}
+ if(job.transform!==transform){
+  main.style.transform=transform;job.transform=transform;
+  // Keep the sticky links at native scale while the film zooms into the article.
+  if(c.bar)sectionBar.style.transform=transform?'translate3d('+(((1-z)*c.bar.x-tx)/z)+'px,'+(((1-z)*(top+c.bar.top-c.sy)-ty)/z)+'px,0) scale('+(1/z)+')':''
+ }
  // Compute the outline from the same projection as the lens. No per-frame layout read.
  const r=c.b,l=Math.max(8,r.x*z+tx-10),t=Math.max(roofY+3,(r.y-c.sy)*z+c.sy+ty-top-9);
  const width=Math.min(viewportW-8,(r.x+r.w)*z+tx+10)-l;
@@ -2319,7 +2324,7 @@ function enterScene(index){
   }
   showPage()
  }finally{tourMoving=false}
- readColour();hold.focus({preventScroll:true});alignScene(old!==activePage);
+ measure();hold.focus({preventScroll:true});alignScene(old!==activePage);
  if(!still()){
   journey.animate([{opacity:.12,transform:'translateY(4px)'},{opacity:1,transform:'none'}],{duration:420,easing:'ease-out'});
   lights.animate([{opacity:0,offset:0},{opacity:0,offset:.54},{opacity:1}],{duration:1100,easing:'ease-in-out'})
