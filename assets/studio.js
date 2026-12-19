@@ -273,21 +273,64 @@ const exhibits=[
  ['laptop','Game library'],['boards','Specific objectives'],['screen','Material design']
 ];
 // Load the walkthrough on demand so ordinary chapter navigation never downloads a 3D engine.
-let roomBundle,roomMemory,voiceOverride=null,savedWalk=null;
+let roomMemory,voiceOverride=null,savedWalk=null;
 function releaseWalk(){
  const old=savedWalk;savedWalk=null;
  if(old)for(const off of old.disposers.splice(0))off()
 }
-function prepareRoom(){
- if(roomBundle)return roomBundle;
- const asset=name=>new Promise((resolve,reject)=>{
-  const s=document.createElement('script');s.src=name==='cards'?'assets/games/card-sets.js?v=48':'assets/room/'+name+'.js?v=49';
+// Share a single request even when a tap interrupts background preparation.
+const pendingAssets=new Map();
+function fetchRoomScript(name){
+ if(pendingAssets.has(name))return pendingAssets.get(name);
+ const path=name==='cards'?'assets/games/card-sets.js?v=48':'assets/room/'+name+'.js?v='+(name==='walk'?51:49);
+ const load=new Promise((resolve,reject)=>{
+  const s=document.createElement('script');s.src=path;
   s.onload=()=>{s.remove();resolve()};s.onerror=()=>{s.remove();reject(new Error(name))};
   document.head.append(s)
- });
- roomBundle=Promise.all([window.cardSets?null:asset('cards').catch(()=>null),window.THREE?null:asset('three.min'),window.KitRoom?null:asset('walk'),location.protocol==='file:'&&!window.KitPrints?asset('prints'):null]).catch(e=>{roomBundle=null;throw e});
- return roomBundle
+ }).finally(()=>pendingAssets.delete(name));
+ pendingAssets.set(name,load);return load
 }
+function requestDeck(){
+ return window.cardSets?Promise.resolve():fetchRoomScript('cards')
+}
+function prepareRoom(){
+ const list=[];
+ if(!window.THREE)list.push(fetchRoomScript('three.min'));
+ if(!window.KitRoom)list.push(fetchRoomScript('walk'));
+ if(location.protocol==='file:'&&!window.KitPrints)list.push(fetchRoomScript('prints'));
+ // The walkthrough and lesson materials can open even on a slow card download.
+ requestDeck().catch(()=>{});
+ return Promise.all(list)
+}
+const entrance=el('miscellaneous').querySelector('[data-studio="room"]');
+const sceneInfo=()=>({plans:study.plans,game:gameById,goals:[...document.querySelectorAll('#objectives li')].map(e=>e.textContent.trim())});
+let prepareTimer=0,preparing=false;
+function canPrime(){
+ return activePage?.id==='miscellaneous'&&!box.open&&!document.hidden&&!player.open&&!photoViewer.open&&
+  !settings.open&&!document.body.classList.contains('kb-guided')&&!navigator.connection?.saveData&&
+  !(navigator.deviceMemory&&navigator.deviceMemory<=2)
+}
+function warmRoom(){
+ if(!canPrime()||preparing)return;
+ preparing=true;
+ prepareRoom().then(()=>{
+  if(canPrime())window.KitRoom?.prime?.(window.THREE,sceneInfo())
+ }).catch(()=>{}).finally(()=>preparing=false)
+}
+function stopWarm(){
+ clearTimeout(prepareTimer);window.KitRoom?.drop?.()
+}
+function planRoom(){
+ clearTimeout(prepareTimer);
+ if(activePage?.id!=='miscellaneous'||document.hidden){stopWarm();return}
+ // Let the page transition paint before preparing the room in idle time.
+ if(canPrime())prepareTimer=setTimeout(warmRoom,160)
+}
+for(const event of ['pointerenter','focus','touchstart'])entrance.addEventListener(event,warmRoom,{passive:true});
+document.addEventListener('visibilitychange',planRoom);
+window.addEventListener('pagehide',stopWarm);
+window.addEventListener('pageshow',e=>{if(e.persisted)planRoom()});
+
 function walkView(overview=false){
  const shapes={pin:'M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0ZM9 10a3 3 0 1 0 6 0 3 3 0 1 0-6 0',
  down:'m6 9 6 6 6-6',grid:'M3 7l9-4 9 4-9 4zM3 12l9 4 9-4M3 17l9 4 9-4',photos:'M3 4h18v16H3zM3 16l6-6 5 5 3-3 4 4M15 8h.1',
@@ -304,7 +347,7 @@ function walkView(overview=false){
  '<section class="kr-pop" hidden></section><div class="kr-aim"></div><div role="status" class="kr-info">Preparing the display…</div>'+
  '<div class="kr-stick" aria-hidden="true"><i></i></div><div class="kr-tools">'+ctl('home','home','Return to the entrance')+ctl('stand','stand','Crouch')+ctl('zoom','zoom','Zoom in')+'</div>'+
  '<div class="kr-hint" hidden></div><section aria-live="polite" aria-label="Display details" class="kr-sheet" hidden></section><div class="kr-inspect" hidden></div></div>');
- const host=q('.kr'),panel=q('.kr-pop'),card=q('.kr-sheet'),info=q('.kr-info'),menuBtn=q('.kr-menu'),canvas=q('.kr canvas');
+ const host=q('.kr'),panel=q('.kr-pop'),card=q('.kr-sheet'),info=q('.kr-info'),menuBtn=q('.kr-menu');let canvas=q('.kr canvas');
  let active=true,room=null,pop='',selected='',timer,fallback=false,parked=false,queued=null;
 // An activity can be opened by its physical prop or from the station's accessible controls.
  const kinds=['','roll','scam','mystery','true-false'],verbs=['','Roll the dice','Draw a ticket','Draw from the bag','Turn a card'];
@@ -387,8 +430,25 @@ function walkView(overview=false){
   else room.focus(id)
  }
  function isAt(id){return room.at(id)}
+ function refreshTools(b,n){
+  const focus=document.activeElement===b,tools=b.closest('.kr-try');
+  if(!tools||!card.contains(tools))return;
+  tools.outerHTML=stationTools(+n);
+  if(focus)q('.kr-try button',card)?.focus({preventScroll:true})
+ }
+ function watchDeck(n){
+  const pending=pendingAssets.get('cards'),b=q('[data-do="reload:'+n+'"]',card);
+  if(!pending||!b)return;
+  b.disabled=true;b.textContent='Loading activity…';
+  const finish=()=>{
+   if(!active||!card.contains(b))return;
+   if(hasCards())refreshTools(b,n);
+   else{b.disabled=false;b.textContent='Reload activity'}
+  };
+  pending.then(finish,finish)
+ }
  function stationTools(n){
-  const direct=hasCards()?n===2?'<div class="kr-choose" role="group" aria-label="Choose a container">'+pots.map((name,i)=>button('<span class="dot"></span>'+name,'pot:'+i,'pot-'+i,'Draw from '+name.toLowerCase()+' container')).join('')+'</div>':button(iconSVG('play')+verbs[n],'draw:'+n,'xs-primary kr-main'):'';
+  const direct=hasCards()?n===2?'<div class="kr-choose" role="group" aria-label="Choose a container">'+pots.map((name,i)=>button('<span class="dot"></span>'+name,'pot:'+i,'pot-'+i,'Draw from '+name.toLowerCase()+' container')).join('')+'</div>':button(iconSVG('play')+verbs[n],'draw:'+n,'xs-primary kr-main'):button('Reload activity','reload:'+n,'xs-primary');
   return '<div class="kr-try">'+direct+button(iconSVG('making')+(n<3?'Watch it being made':'Watch Grade 7A'),'footage:'+n,'kr-clip')+'</div>'
  }
  function playFilm(n){
@@ -581,6 +641,7 @@ function walkView(overview=false){
  const x=button(iconSVG('close'),'walk:dismiss','kr-x','Dismiss');
  const options=()=>zones.map((k,i)=>button('<b>'+([1,2,3,4].includes(+k)?'0'+k:glyph(i===0?'home':'pin'))+'</b>'+locationName(k),'visit:'+k,selected===k?'is-on':'')).join('');
  function popup(which){
+  queued=null;
   if(which===pop){blank();return}
   blank();pop=which;toast('');room?.neutral();panel.hidden=false;
   const menu=pop==='menu';
@@ -627,6 +688,7 @@ function walkView(overview=false){
   }
   card.innerHTML=x+tag(label)+'<h3>'+locationName(k)+'</h3>'+extra+'<div class="kr-row">'+items+'</div>';
   card.hidden=false;card.scrollTop=0;host.classList.add('kr-detail');
+  if(n&&!hasCards())watchDeck(n);
   if(line&&!quiet)speak(line);else {hushStudio();spoken=line||''}
  }
  const failure=()=>{
@@ -642,15 +704,35 @@ function walkView(overview=false){
  };
  const api={blank:()=>{endWalk();return blank()},hint,paper:key=>{
   const [kind,id]=key.split(':');hide();launch(id,1,kind==='game',canvas)
- },plans:study.plans,game:gameById,goals:[...document.querySelectorAll('#objectives li')].map(el=>el.textContent.trim()),step:siteSound.kitStep,mode,failure,stop:()=>{requested=null;endWalk();hide()},turn:()=>{requested=null;endWalk();if(!card.hidden)blank();if(!info.hidden)toast('')},busy:()=>parked||player.open||!!pop||!!activity,paused:()=>parked||player.open||!!pop&&host.classList.contains('kr-ready')||!!activity?.film,handsOn:hasCards,pick,
+ },...sceneInfo(),step:siteSound.kitStep,mode,failure,stop:()=>{requested=null;endWalk();hide()},turn:()=>{requested=null;endWalk();if(!card.hidden)blank();if(!info.hidden)toast('')},busy:()=>parked||player.open||!!pop||!!activity,paused:()=>parked||player.open||!!pop&&host.classList.contains('kr-ready')||!!activity?.film,handsOn:hasCards,pick,
   reduced:()=>reducedMotion.matches,arrive,begin:k=>{hushStudio();spoken='';hide();if(k==='overview')toast('Exhibition overview',0);else if(k!=='floor')toast('Walking to '+locationName(k),0)},message:toast,
-  frame:()=>{host.classList.add('kr-ready')}
+  frame:()=>{
+   if(host.classList.contains('kr-ready'))return;
+   host.classList.add('kr-ready');
+   if(!pop&&!info.hidden&&info.textContent==='Preparing the display…'){
+    toast(matchMedia('(pointer:coarse)').matches?'Drag to look  ·  Tap the floor to walk':'Drag to look  ·  WASD to walk  ·  Select an object',6200)
+   }
+  }
  };
- disposers.push(()=>{active=false;clearTimeout(timer);room?.dispose()});
+ disposers.push(()=>{
+  active=false;clearTimeout(timer);
+  if(!room)return;
+  if(fallback||!canPrime()||!window.KitRoom?.park)room.dispose();
+  else window.KitRoom.park(room)
+ });
  handle=(a,k)=>{
   if(activity){sampleAction(a,k);return}
   if(!room&&(a==='visit'||a==='walk'&&!['menu','help','dismiss','photos'].includes(k))){
    queued=[a,k];blank();toast('Preparing '+(a==='visit'?locationName(k):'the display')+'…',0);return
+  }
+  if(a==='reload'){
+   const b=q('[data-do="reload:'+k+'"]',card);if(!b)return;
+   b.disabled=true;b.textContent='Loading…';
+   const retry=()=>{if(active&&card.contains(b)){b.disabled=false;b.textContent='Try again'}};
+   requestDeck().then(()=>{
+    if(!active||!card.contains(b))return;
+    if(!hasCards())return retry();refreshTools(b,k)
+   }).catch(retry);return
   }
   if(a==='footage'){playFilm(+k);return}
   if(a==='draw'){draw(+k);return}
@@ -682,7 +764,7 @@ function walkView(overview=false){
      parked=false;room.resume();
      if(overhead)room.focus('overview',true);
      else room.restore(roomMemory);
-     canvas.focus({preventScroll:true})
+     room.present();canvas.focus({preventScroll:true})
     }};
     disposers=[]
    }
@@ -700,13 +782,13 @@ function walkView(overview=false){
  on(box,'cancel',e=>{if(pop||!card.hidden)e.preventDefault()});
  prepareRoom().then(()=>{
   if(!active)return;
-  if(!canvas.getContext('webgl2',{antialias:true,powerPreference:'low-power'})&&!canvas.getContext('webgl',{antialias:true,powerPreference:'low-power'}))return failure();
-  room=window.KitRoom(window.THREE,host,api);
+  room=window.KitRoom(window.THREE,host,api);canvas=host.querySelector('canvas');
   if(overview)room.focus('overview',true);
   else if(roomMemory)room.restore(roomMemory);
-  else if(!pop)toast(matchMedia('(pointer:coarse)').matches?'Drag to look  ·  Tap the floor to walk':'Drag to look  ·  WASD to walk  ·  Select an object',6200);
+  const voice=!queued&&!roomMemory;
   if(queued){const next=queued;queued=null;handle(...next)}
-  else if(!roomMemory)speak('room')
+  room.present();
+  if(voice&&active)speak('room')
  }).catch(e=>{console.warn('Walkthrough unavailable',e.message);failure()})
 }
 
@@ -957,7 +1039,7 @@ function checkRead(){
 }
 function readLater(){clearTimeout(readerTimer);if(track)readerTimer=setTimeout(checkRead,330)}
 function page(){
- readingStart=now();track=/^chapter-[1-5]$/.test(activePage.id);
+ planRoom();readingStart=now();track=/^chapter-[1-5]$/.test(activePage.id);
  if(activePage.id==='home'){resume=saved('bookmark');resumeButton()}
  setTimeout(checkRead,2000)
 }

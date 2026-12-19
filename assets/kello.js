@@ -1614,10 +1614,15 @@ function drawProps(o,cx,cy,bound){
 let serviceRequested=false,confirmTimer=0;
 function adjustPreferences(raw){
  clearTimeout(confirmTimer);
- let q=raw.toLowerCase().replace(/['’]/g,'').trim().replace(/\b(kello ?bot|please|can you|could you|would you|for me|i want you to)\b/g,' ').replace(/[?!.,;]+$/g,'').trim();
+ // Resolve named volume controls before stripping a greeting such as "KelloBot, ...".
+ let q=raw.toLowerCase().replace(/['’]/g,'').trim()
+  .replace(/\b(?:kello ?bots?|kb|your|companion(?:s)?)\s+(?:voice\s+)?volume\b/g,'voice volume')
+  .replace(/\bvolume\s+(?:of|for|on)\s+(?:the\s+)?(?:kello ?bot|kb|your voice|companion)\b/g,'voice volume')
+  .replace(/\b(mute|unmute|silence)\s+(?:kello ?bot|kb|yourself)\s*(?=$|[.!?;,]|\b(?:please|and|then)\b)/g,'$1 voice ')
+  .replace(/\b(kello ?bots?|please|can you|could you|would you|for me|i want you to)\b/g,' ').replace(/[?!.,;]+$/g,'').trim();
  if(/\b(dont|do not|never|without|should i|if i|what if|how|why|which|what|who|where|when|did|does|is there|explain|tell me)\b/.test(q))return false;
  const change=/\b(enable|disable|increase|decrease|mute|unmute|stop|start|turn|play|set|put|switch|change|raise|lower|reduce|adjust|make|use|reset|restore|silence|quiet(er)?|louder|softer|smaller|bigger|larger|show|hide|pause|resume|follow|chase|track|boost|exit|enter|go into|off|on)\b/.test(q);
- if(!change&&!/^((background )?music|volume|sound|hover|click|pitch|effects|animations?|motion|reading mode|your lights)\b/.test(q))return false;
+ if(!change&&!/^((background )?music|voice volume|volume|sound|hover|click|pitch|effects|animations?|motion|reading mode|your lights)\b/.test(q))return false;
  if(!/\b(music|song|track|sound[s]?|audio|sfx|effects?|volume|louder|quieter|hover|clicks?|pitch|lights?|colou?r|voice|narration|narrator|read aloud|listen buttons?|reading mode|reader|text size|font|text|appearance|animation[s]?|motion|pointer|cursor|mouse|personality|movement|size|smaller|bigger|larger|yourself|companion|mute|unmute|pulse|lounge|orbit|drift|tide|prism|arcade|bamboo|ripple|voltage|h[1-8]|c[1-8])\b/.test(q))return false;
  if(!change&& !/\d|pulse|lounge|orbit|drift|tide|prism|arcade|bamboo|ripple|voltage|echo/.test(q))return false;
  const levels=siteSound.levels(),pending=[];
