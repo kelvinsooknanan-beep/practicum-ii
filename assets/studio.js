@@ -282,7 +282,7 @@ function releaseWalk(){
 const pendingAssets=new Map();
 function fetchRoomScript(name){
  if(pendingAssets.has(name))return pendingAssets.get(name);
- const path=name==='cards'?'assets/games/card-sets.js?v=48':'assets/room/'+name+'.js?v='+(name==='walk'?51:49);
+ const path=name==='cards'?'assets/games/card-sets.js?v=48':'assets/room/'+name+'.js?v='+(name==='walk'?52:49);
  const load=new Promise((resolve,reject)=>{
   const s=document.createElement('script');s.src=path;
   s.onload=()=>{s.remove();resolve()};s.onerror=()=>{s.remove();reject(new Error(name))};
@@ -338,8 +338,8 @@ function walkView(overview=false){
  home:'M4 11 12 4l8 7v10h-6v-6h-4v6H4z',help:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M9 9a3 3 0 1 1 5 2c-1 1-2 1-2 3m0 3h.01'};
  const glyph=id=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+shapes[id]+'"/></svg>';
  const ctl=(ico,cmd,lab,word='')=>button(glyph(ico)+word,'walk:'+cmd,'kr-tool',lab);
- const names={overview:'Exhibition overview',entry:'Kelvin’s display',1:'Roll and Decide',2:'Spin the Scam',3:'Mystery Bag',4:'True or False',screen:'Wall projection',banner:'Study banner',tv:'Gaming station',laptop:'Projector desk',room:'Classroom view'};
- const zones=['entry','screen','1','2','3','4','banner','laptop','tv','room'];
+ const names={overview:'Exhibition overview',entry:'Kelvin’s display',1:'Roll and Decide',2:'Spin the Scam',3:'Mystery Bag',4:'True or False',screen:'Wall projection',banner:'Study banner',tv:'Gaming station',laptop:'Projector desk',room:'Classroom view',chandradat:'Chandradat’s kit',doorway:'Chalkboard & door'};
+ const zones=['entry','screen','1','2','3','4','banner','laptop','tv','room','chandradat','doorway'];
  function locationName(k){return /^board/.test(k)?'Lesson '+k.slice(5)+' objectives':names[k]||''}
  show('<div class="kr"><canvas tabindex="0" aria-label="First-person view of the Individual Study Kit Display. Drag to look, tap the floor to walk, or choose a stop from Walk to."></canvas>'+
  '<div class="kr-top"><div>'+button(glyph('pin')+'Walk to'+glyph('down'),'walk:menu','kr-menu')+'</div><div>'+
@@ -661,7 +661,7 @@ function walkView(overview=false){
   }
   if(guide&&k!==String(guide.n))endWalk();
   if(k==='overview'){toast('Drag to orbit  ·  Select an item or tap the floor to walk');return}
-  if(k==='floor'||k==='room'||k==='entry')return;
+  if(['floor','room','entry','chandradat','doorway'].includes(k))return;
   const n=k.startsWith('board')?Number(k.slice(5)):Number(k);
   let label='',items='',extra='',line='';
   if(n){
