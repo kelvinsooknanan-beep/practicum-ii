@@ -710,6 +710,8 @@ const siteSound=(()=>{
  }
  function commit(){
    save();enable();prepare(true);show();refresh();
+   syncChapterVolume();
+   document.dispatchEvent(new Event('ks-sound-change'));
  }
  function bind(){
    const tabs=[el('tab-display'),el('tab-mixer'),el('tab-tones'),el('tab-kello')];
@@ -1085,10 +1087,32 @@ function silenceKello(){
  kelActive=null;
  siteSound.updateSoon();
 }
+let chapterNotice=null;
+function clearChapterNotice(){
+ if(!chapterNotice)return;
+ chapterNotice.lastElementChild.textContent='Hear summary';
+ chapterNotice.setAttribute('aria-label',chapterNotice.dataset.listenLabel);
+ chapterNotice=null
+}
+function syncChapterVolume(){
+ const prefs=siteSound.levels();
+ const level=window.studioGuide?.volume()??Math.min(1,prefs.siteLevel/80);
+ kelReader.volume=level;
+ kelReader.muted=!!prefs.muted||!level;
+ if(kelReader.muted&&kelActive)silenceKello();
+ if(!kelReader.muted)clearChapterNotice();
+ return !kelReader.muted
+}
 function playKello(btn){
  if(!listenEnabled||btn.hidden)return;
  const same=kelActive===btn;
- silenceKello();if(same)return;
+ silenceKello();clearChapterNotice();if(same)return;
+ if(!syncChapterVolume()){
+  chapterNotice=btn;
+  btn.lastElementChild.textContent='Sound muted';
+  btn.setAttribute('aria-label','Sound muted. Check the site and KelloBot volume in Settings.');
+  return
+ }
  pauseVideos(main);stopExternal();
  kelActive=btn;siteSound.refresh();
  btn.setAttribute('aria-pressed','true');btn.lastElementChild.textContent='Stop';
@@ -1228,7 +1252,7 @@ function openPlayer(record,game,source){
  pauseVideos(main);stopExternal();
  opener=source;
  $('#player-title').textContent=record.title;
- const gameURL=game?record.src+(record.src.includes('?')?'&':'?')+'v=44&ksGuide=44'+(sets[record.id]?'&motion='+root.dataset.motion+'&listen='+root.dataset.listening:''):'';
+ const gameURL=game?record.src+(record.src.includes('?')?'&':'?')+'v=49&ksGuide=44'+(sets[record.id]?'&gain='+(window.studioGuide?.volume()??1)+'&motion='+root.dataset.motion+'&listen='+root.dataset.listening:''):'';
  $('.pop',stage).href=game?gameURL:record.path+'/preview.pdf';
  $('.pop',stage).innerHTML=(game?'New tab':'PDF')+' <span class="out-arrow" aria-hidden="true"></span>';
  content.replaceChildren();
@@ -1241,14 +1265,15 @@ function openPlayer(record,game,source){
  if(game){
   const frame=document.createElement('iframe');
   frame.title=record.title;
-  frame.allow='autoplay; fullscreen; gamepad';
-  frame.allowFullscreen=true;
+  if(location.protocol==='file:')frame.allowFullscreen=true;
+  else frame.allow='autoplay; fullscreen; gamepad';
+  if(sets[record.id])frame.dataset.cards='true';
   frame.addEventListener('load',()=>{
     if(!player.open||!frame.isConnected)return;
     frame.focus({preventScroll:true});
-    // A focused game receives Escape before the exhibition dialog does.
+    // Respect games with their own Escape controls.
     const child=frame.contentDocument;
-    if(child&&source?.closest('.kr'))child.defaultView.addEventListener('keydown',event=>{
+    if(child&&['classquest-game','colour-wheel'].includes(record.id))child.defaultView.addEventListener('keydown',event=>{
      if(event.key!=='Escape'||event.defaultPrevented||event.repeat||child.querySelector('dialog[open]')||
         document.fullscreenElement||child.fullscreenElement||child.pointerLockElement||!player.open)return;
      event.preventDefault();
@@ -1295,6 +1320,13 @@ expand.onclick=async()=>{
  player.classList.add('max');fullLabel();
 };
 document.addEventListener('fullscreenchange',fullLabel);
+// Local files can have separate opaque origins. Accept only the displayed card frame.
+window.addEventListener('message',event=>{
+ if(event.data?.type!=='ks-card-back'||!player.open||document.fullscreenElement)return;
+ const frame=content.querySelector('iframe[data-cards]');
+ if(!frame||frame.contentWindow!==event.source||(location.protocol!=='file:'&&event.origin!==location.origin))return;
+ if(player.classList.contains('max'))restoreSize();else closePlayer()
+});
 function closePlayer(){
  restoreSize();
  if(player.open)player.close();

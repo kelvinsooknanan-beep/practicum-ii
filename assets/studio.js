@@ -1,10 +1,10 @@
 (()=>{
 'use strict';
-const lines={"project": "Take a closer look. You can turn the projection, enlarge it, or open the original source.", "room": "Welcome to the Individual Study Kit Display. Kelvin brought the materials from all four lessons to the college. Pick something to explore.", "dice": "Add the two numbers to find your picture. Can you explain what makes a choice safe?", "wheel": "Look closely at the message. What warning sign would make you stop before you open a link?", "bag": "Imagine you found a picture for a project. Who made it, and do you have permission to use it?", "truth": "A friend asks for your password. Which right are you protecting when you keep it private?", "laptop": "Here's the laptop. You can try any of the classroom games here.", "boards": "Each of these four posters sets out what the students should be able to do by the end of a lesson.", "screen": "Here you can see how the materials came together, from the first picture cards to the final slides.", "choice1": "The team answered correctly. But how would you know whether every student understood?", "reveal1": "Kelvin kept the teams. In the next lesson he paused before calling on one student, then asked for the warning sign.", "choice2": "A student can see the message, but has trouble reading it. How would you give that student a turn?", "reveal2": "The games could read the words aloud. Students could listen, make a choice, and explain their thinking.", "choice3": "Two posters look almost the same. How would you check that the student knows who deserves credit?", "reveal3": "In Credit Detective, students used clues to find the original creator and choose the credit line.", "choice4": "The points are on the screen. What else would you listen for before the lesson ends?", "reveal4": "Kelvin asked for an individual explanation. The points showed participation. The explanation showed the reasoning behind a choice.", "student1": "Think about what a good digital citizen would do. Then try the choices yourself.", "student2": "Watch for messages that put pressure on you to act quickly. Look for the warning sign.", "student3": "Follow the clues. Who made the work, and how should you use it?", "student4": "Think about the right you want to protect, and what you can do to protect it.", "teacher": "Take the teacher's seat. Choose an objective to see the activity, the materials, and how Kelvin checked for understanding.", "making": "These materials took shape over fifty two days. Move the line across the slide to see what changed.", "done": "You've finished this lesson. You can play the classroom game or see how Kelvin taught it.", "encourage": "Take your time. What clue did you notice? Try explaining the choice in your own words.", "finish": "Four lessons. Twenty-two students. And a teacher who was learning just as much as they were."};
+const lines={"project":"Take a closer look. You can turn the projection, enlarge it, or open the original source.","room":"Welcome to the Individual Study Kit Display. Kelvin brought the materials from all four lessons to the college. Pick something to explore.","dice":"Add the two numbers to find your picture. Can you explain what makes a choice safe?","wheel":"Look closely at the message. What warning sign would make you stop before you open a link?","bag":"Imagine you found a picture for a project. Who made it, and do you have permission to use it?","truth":"A friend asks for your password. Which right are you protecting when you keep it private?","laptop":"Here's the laptop. You can try any of the classroom games here.","boards":"Each of these four posters sets out what the students should be able to do by the end of a lesson.","screen":"Here you can see how the materials came together, from the first picture cards to the final slides.","choice1":"The team answered correctly. But how would you know whether every student understood?","reveal1":"Kelvin kept the teams. In the next lesson he paused before calling on one student, then asked for the warning sign.","choice2":"A student can see the message, but has trouble reading it. How would you give that student a turn?","reveal2":"The games could read the words aloud. Students could listen, make a choice, and explain their thinking.","choice3":"Two posters look almost the same. How would you check that the student knows who deserves credit?","reveal3":"In Credit Detective, students used clues to find the original creator and choose the credit line.","choice4":"The points are on the screen. What else would you listen for before the lesson ends?","reveal4":"Kelvin asked for an individual explanation. The points showed participation. The explanation showed the reasoning behind a choice.","student1":"Think about what a good digital citizen would do. Then try the choices yourself.","student2":"Watch for messages that put pressure on you to act quickly. Look for the warning sign.","student3":"Follow the clues. Who made the work, and how should you use it?","student4":"Think about the right you want to protect, and what you can do to protect it.","teacher":"Take the teacher's seat. Choose an objective to see the activity, the materials, and how Kelvin checked for understanding.","making":"These materials took shape over fifty two days. Move the line across the slide to see what changed.","done":"You've finished this lesson. You can play the classroom game or see how Kelvin taught it.","encourage":"Take your time. What clue did you notice? Try explaining the choice in your own words."};
 const kb=window.studioGuide, study=window.KBstudy, q=(s,base=box)=>base.querySelector(s), qa=(s,base=box)=>[...base.querySelectorAll(s)], esc=escapeHTML;
 const box=document.createElement('dialog'),cl=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),smooth=p=>cl(p)**2*(3-2*cl(p)),now=()=>performance.now()/1000;
-const pagesMap={room:'3D display',lesson:'Lessons',change:'Teaching decisions',making:'Making of',assess:'Assessor',projector:'Projector',credits:'Credits'};
-const ico={sound:'M11 5 6 9H3v6h3l5 4ZM15 8q4 4 0 8M18 5q7 7 0 14',quiet:'M11 5 6 9H3v6h3l5 4Zm4 4 6 6m0-6-6 6',close:'M5 5 19 19M19 5 5 19',back:'M20 12H4M11 5l-7 7 7 7',play:'M6 4 20 12 6 20Z',project:'M4 3h16v13H4zM12 16v5M8 21h8M8 7h8m-8 4h4',kit:'M2 7 12 2l10 5v10l-10 5-10-5ZM2 7l10 5 10-5M12 12v10',big:'M14 4h6v6M4 14v6h6M20 4l-6 6M4 20l6-6',redo:'M4 4v6h6M4 10a8 8 0 1 1 0 5'};
+const pagesMap={lesson:'Lesson Practice',change:'Teaching Decisions',making:'Material Design',assess:'Lesson Evidence',projector:'Projector'};
+const ico={"lesson": "M3 5h5q3 0 4 2 1-2 4-2h5v14h-5q-3 0-4 2-1-2-4-2H3ZM12 7v14", "change": "M12 21v-6a7 7 0 0 1 7-7h2m-5-5 5 5-5 5M12 15a7 7 0 0 0-7-7H3m5-5L3 8l5 5", "making": "m4 15-1 6 6-1L21 8a2 2 0 0 0 0-3l-2-2a2 2 0 0 0-3 0ZM14 5l5 5M4 15l5 5M3 5h6M3 9h3", "assess": "M7 4H4v17h16V4h-3M8 3h8v4H8Zm0 11 3 3 5-6", "projector": "M3 4h18v12H3zM12 16v5M8 21h8M10 8v4l4-2Z",sound:'M11 5 6 9H3v6h3l5 4ZM15 8q4 4 0 8M18 5q7 7 0 14',quiet:'M11 5 6 9H3v6h3l5 4Zm4 4 6 6m0-6-6 6',close:'M5 5 19 19M19 5 5 19',back:'M20 12H4M11 5l-7 7 7 7',play:'M6 4 20 12 6 20Z',project:'M4 3h16v13H4zM12 16v5M8 21h8M8 7h8m-8 4h4',kit:'M2 7 12 2l10 5v10l-10 5-10-5ZM2 7l10 5 10-5M12 12v10',big:'M14 4h6v6M4 14v6h6M20 4l-6 6M4 20l6-6',redo:'M4 4v6h6M4 10a8 8 0 1 1 0 5'};
 const iconSVG=id=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+ico[id]+'"/></svg>';
 const button=(label,action,cls='',title='')=>'<button type="button" class="'+cls+'" data-do="'+esc(action)+'"'+(title?' aria-label="'+esc(title)+'" title="'+esc(title)+'"':'')+'>'+label+'</button>';
 const tool=(id,action,title)=>button(iconSVG(id),action,'xs-tool',title);
@@ -16,11 +16,11 @@ const art=id=>'assets/kit-gallery/'+id+(id==='digital-game-setup'?'.webp':'.jpg'
 const gallery=[['full-exhibition-display','Full exhibition display'],['teaching-materials','The four sets of materials'],['digital-game-setup','Classroom games and projector'],['exhibition-portrait','Kelvin at the display'],['projected-recording','Classroom recording'],['classquest-display','ClassQuest at the display'],['presenting-the-kit','Presenting the kit']];
 const audioCache=new Map();
 const bank={};
-let source,spoken='',ticket=0,muted=false,nav='',started,loop=0,painted=-1,disposers=[],step=null,handle=null,goBack=null,slide=0,srcDeck=[],lessonNo=1,playerFocus,stageMuted=false;
+let source,spoken='',ticket=0,muted=false,started,loop=0,painted=-1,disposers=[],step=null,handle=null,goBack=null,slide=0,srcDeck=[],lessonNo=1,playerFocus,stageMuted=false;
 function loadSound(id){
  const group=/^(question|why)/.test(id)?'practice':'voice';
  if(!bank[group])bank[group]=new Promise((ok,fail)=>{
-  const s=document.createElement('script');s.src='assets/studio-'+group+'.js?v=44';
+  const s=document.createElement('script');s.src='assets/studio-'+group+'.js?v=46';
   s.onload=()=>{s.remove();ok(group==='voice'?window.studioVoice:window.studioPractice)};s.onerror=()=>{s.remove();delete bank[group];fail()};document.head.append(s)
  });
  return bank[group]
@@ -30,7 +30,7 @@ function hushStudio(){
  if(source){source.onended=null;try{source.stop()}catch{}source.disconnect();source=null}
  if(window.kelloSpeaking){window.kelloSpeaking=false;siteSound.refresh()}
 }
-async function speak(id){
+async function speak(id,offset=0){
  hushStudio();spoken=id;
  if(!id||muted||!kb.volume()||!box.open||document.hidden||player.open)return;
  const serial=ticket;
@@ -44,7 +44,7 @@ async function speak(id){
   const gain=ctx.createGain();gain.gain.value=kb.volume();gain.connect(ctx.destination);
   source=ctx.createBufferSource();source.buffer=buf;source.connect(gain);
   source.onended=()=>{if(ticket===serial){source=null;window.kelloSpeaking=false;siteSound.refresh()}gain.disconnect()};
-  source.start();window.kelloSpeaking=true;siteSound.refresh()
+  source.startedAt=ctx.currentTime-offset;source.start(0,Math.min(offset,buf.duration));window.kelloSpeaking=true;siteSound.refresh()
  }catch{if(ticket===serial){audioCache.delete(id);q('.xs-voice').title='Audio unavailable · captions on'}}
 }
 function voiceUI(){
@@ -70,7 +70,7 @@ function animate(t){
  loop=requestAnimationFrame(animate);
  if(document.hidden||player.open||!step||t-painted<(kb.rig.api==='WebGL'?30:48))return;
  painted=t;
- if(body.scrollTop>0&&nav!=='credits'){
+ if(body.scrollTop>0){
   const hero=q('.xs-bot');
   if(hero&&hero.getBoundingClientRect().bottom<0)return
  }
@@ -83,6 +83,11 @@ function dispose(){
 }
 function on(target,type,fn,options){target.addEventListener(type,fn,options);disposers.push(()=>target.removeEventListener(type,fn,options))}
 function opening(key,options={}){
+ if(!box.open||key!=='room'||options.unavailable){releaseWalk();roomMemory=null}
+ else if(options.overview)roomMemory=null;
+ if(key==='room'){
+  if(activePage.id!=='miscellaneous')return leave('miscellaneous')
+ }else if(!Object.prototype.hasOwnProperty.call(pagesMap,key))return;
  qa('.xs-help').forEach(n=>n.remove());
  if(!box.open){
   showMenu(false);if(settings.open)settings.close();
@@ -90,13 +95,18 @@ function opening(key,options={}){
   root.classList.add('studio-open');box.showModal();cycle();loop=requestAnimationFrame(animate);
   if(!muted&&kb.volume())try{kb.context()}catch{}
  }
- dispose();nav=key;started=now();
- box.dataset.view=key;box.setAttribute('aria-label','Practicum II · '+pagesMap[key]);
+ dispose();started=now();
+ box.dataset.view=key;box.setAttribute('aria-label','Practicum II · '+(pagesMap[key]||'3D Exhibition'));
  qa('[data-pagekey]').forEach(e=>{e.setAttribute('aria-pressed',String(e.dataset.pagekey===key))});
- q('select').value=key;q('.xs-back').hidden=true;voiceUI();
+ q('select').value=key==='room'?'':key;q('.xs-back').hidden=true;voiceUI();
  q('.xs-view').replaceChildren();q('.xs-view').scrollTop=0;
  siteSound.cue('tap',1,.56);
- const view={room:roomView,lesson:lessonView,change:changeView,making:makingView,assess:assessView,projector:projection,credits:creditsView}[key];
+ if(savedWalk&&key==='room'&&(options.photo??-1)<0&&!options.unavailable){
+  const old=savedWalk;savedWalk=null;
+  body.append(old.host);disposers=old.disposers;handle=old.handle;goBack=old.goBack;
+  old.wake(options.overview);return
+ }
+ const view={room:roomView,lesson:lessonView,change:changeView,making:makingView,assess:assessView,projector:projection}[key];
  view(options);if(goBack&&!q('.kr'))q('.xs-back').hidden=false;
  if(step)step(0);
  if(!box.contains(document.activeElement)||document.activeElement===box)body.focus({preventScroll:true})
@@ -107,7 +117,7 @@ function show(html){
 function close(){
  if(box.open)box.close();
  if(!root.classList.contains('studio-open'))return;
- dispose();cancelAnimationFrame(loop);root.classList.remove('studio-open');
+ dispose();releaseWalk();roomMemory=null;cancelAnimationFrame(loop);root.classList.remove('studio-open');
  kb.restore();q('.xs-view').replaceChildren();siteSound.refresh();cycle()
 }
 function leave(id){close();kb.go(id)}
@@ -118,7 +128,7 @@ function launch(id,p,game,b){
  openPlayer(r,game,b);if(!game&&p>1)changePage(p)
 }
 box.id='study-studio';box.setAttribute('aria-label','Explore Practicum II');
-box.innerHTML='<header class="xs-head"><span class="xs-logo">'+iconSVG('kit')+' Practicum II</span>'+button(iconSVG('back'),'back','xs-tool xs-back','Back')+'<div class="xs-nav">'+Object.entries(pagesMap).map(([key,name])=>'<button data-pagekey="'+key+'" data-do="open:'+key+'">'+name+'</button>').join('')+'</div><select aria-label="Choose an experience">'+Object.entries(pagesMap).map(([key,name])=>'<option value="'+key+'">'+name+'</option>').join('')+'</select>'+button('','mute','xs-tool xs-voice','Mute KelloBot')+button(iconSVG('close'),'close','xs-tool xs-close','Close experience')+'</header><div class="xs-view" tabindex="-1"></div>';
+box.innerHTML='<header class="xs-head"><span class="xs-logo">'+iconSVG('kit')+' Practicum II</span><span class="xs-visit">'+iconSVG('kit')+'<span><small>3D Exhibition</small>Individual Study Kit Display</span></span>'+button(iconSVG('back'),'back','xs-tool xs-back','Back')+'<nav aria-label="Practicum activities" class="xs-nav">'+Object.entries(pagesMap).map(([key,name])=>'<button data-pagekey="'+key+'" data-do="open:'+key+'">'+iconSVG(key)+name+'</button>').join('')+'</nav><select aria-label="Choose an experience">'+Object.entries(pagesMap).map(([key,name])=>'<option value="'+key+'">'+name+'</option>').join('')+'</select>'+button('','mute','xs-tool xs-voice','Mute KelloBot')+button(iconSVG('close'),'close','xs-tool xs-close','Close experience')+'</header><div class="xs-view" tabindex="-1"></div>';
 document.body.append(box);
 const body=q('.xs-view');
 box.addEventListener('cancel',e=>{e.preventDefault();if(goBack)goBack();else close()});
@@ -140,11 +150,12 @@ box.addEventListener('click',e=>{
   if(a==='speak'&&source&&spoken===k){hushStudio();return}
   if(!kb.volume()){const v=q('.xs-voice');v.classList.remove('needs-sound');void v.offsetWidth;v.classList.add('needs-sound');return}
   muted=a==='mute'?!muted:false;stageMuted=muted;voiceUI();
+  if(a==='mute'&&voiceOverride?.())return;
   return speak(a==='speak'?k:spoken)
  }
  handle?.(a,k,m,b)
 });
-player.addEventListener('close',()=>{if(box.open&&playerFocus?.isConnected)playerFocus.focus({preventScroll:true});playerFocus=null});
+player.addEventListener('close',()=>{if(player.open)return;if(box.open&&playerFocus?.isConnected)playerFocus.focus({preventScroll:true});playerFocus=null});
 document.addEventListener('visibilitychange',()=>{if(box.open&&document.hidden)hushStudio()});
 function tabs(current,cmd='lesson'){
  return '<div class="xs-row xs-tabs">'+lessons.map((l,i)=>chip('Lesson '+(i+1),cmd+':'+(i+1),current===i+1)).join('')+'</div>'
@@ -207,9 +218,13 @@ function command(raw){
    const deck=sources(refs,c);if(deck.length){opening('projector',{deck});return true}
   }
  }
- if(/^(open |start |show |launch |go to )?(assessor mode|the virtual exhibition|virtual exhibition|3d display|teaching decisions|behind the creation|closing credits|the projector|projector|experience a lesson)[.!]*$/.test(c)){
-  opening(c.includes('assessor')?'assess':c.includes('decision')?'change':c.includes('creation')?'making':c.includes('credits')?'credits':c.includes('projector')?'projector':c.includes('lesson')?'lesson':'room');return true
+ const action=c.replace(/^(?:please |can you )?(?:open |start |show (?:me )?|launch |go to |enter )?(?:the )?/,'').replace(/[.!?]+$/,'');
+ if(/^(?:(?:3d |virtual )?(?:exhibition|display|walkthrough)|3d room)$/.test(action)){
+  leave('miscellaneous');return true
  }
+ const target=Object.entries(pagesMap).find(([,v])=>v.toLowerCase()===action)?.[0]||
+  ({'assessor mode':'assess','review lesson evidence':'assess','explore teaching decisions':'change','behind the creation':'making','explore material design':'making','experience a lesson':'lesson','try a lesson':'lesson'})[action];
+ if(typeof target==='string'){opening(target);return true}
  if(/^project (the )?(last |that |this )?(answer|reply|source|that|it)[.!]*$/.test(c)){
   const prev=[...document.querySelectorAll('.studio-preview')].pop();if(prev){prev.click();return true}
  }
@@ -251,73 +266,317 @@ function projection({deck,at=0}={}){
 }
 
 const exhibits=[
- ['dice','Roll and Decide',-210,35,70,'roll-web','picture-board'],
- ['wheel','Spin the Scam',-45,44,116,'scam-web','scam-tickets'],
- ['bag','Mystery Bag',105,93,90,'mystery-web','mystery-cards'],
- ['truth','True or False',249,34,109,'true-false-web','true-false-cards'],
- ['laptop','Game library',205,187,-102],
- ['boards','Specific objectives',-337,159,-5],
- ['screen','Construction films',-68,230,-215]
+ ['dice','Roll and Decide','roll-web','picture-board'],
+ ['wheel','Spin the Scam','scam-web','scam-tickets'],
+ ['bag','Mystery Bag','mystery-web','mystery-cards'],
+ ['truth','True or False','true-false-web','true-false-cards'],
+ ['laptop','Game library'],['boards','Specific objectives'],['screen','Material design']
 ];
-const faces=['front','back','left','right','top','bottom'];
-function block(x,h,z,w,height,depth,style,content={},attr=''){
- return '<div class="xs-block '+style+'" style="--x:'+x+'px;--h:'+(-h)+'px;--z:'+z+'px;--w:'+w+'px;--b:'+height+'px;--d:'+depth+'px" '+attr+'>'+faces.map(f=>'<div class="bf-'+f+'">'+(content[f]||'')+'</div>').join('')+'</div>'
-}
-function diorama(){
- const img=(id,p)=>pic(pageURL(id,p),'');
- const wall=n=>'<div class="xs-bill"><strong>LESSON 0'+n+'</strong><b>SPECIFIC OBJECTIVES</b>'+study.plans[n].objectives.map(t=>'<p>'+esc(t)+'</p>').join('')+'</div>';
- let s=block(0,-11,0,685,22,448,'xs-floor')+block(-342,171,0,10,365,448,'xs-wall',{right:'<div class="xs-louvres"></div>'+[1,2,3,4].map(wall).join('')},'data-item="boards"')+
- block(0,171,-221,674,365,10,'xs-wall xs-backwall',{front:'<div class="xs-louvres"></div><div class="xs-banner">KELVIN SOOKNANAN<small>DIGITAL LITERACY &nbsp; / &nbsp; GRADE 7A</small></div>'});
- s+=block(-67,174,-209,316,185,9,'xs-screen',{front:pic('assets/media/exhibition-montage.jpg','')+'<b>▶</b>'},'data-item="screen"');
- s+=block(0,1,51,633,2,310,'xs-mat')+block(199,97,-106,224,15,148,'xs-desk');
- for(const a of [-1,1])for(const b of [-1,1])s+=block(199+a*97,45,-106+b*61,13,90,13,'xs-desk');
- s+=block(202,109,-104,150,8,90,'xs-metal',{top:'<div class="xs-keys"></div>'})+block(202,160,-146,150,96,7,'xs-metal',{front:pic(visual('cybertown'),'')},'data-item="laptop"');
- s+=block(-209,5,70,178,5,133,'xs-book',{top:img('picture-board',1)},'data-item="dice"');
- for(let i=0;i<2;i++)s+=block(-237+54*i,29,86,43,43,43,'xs-die xs-die'+i,{front:i?'6':'●',top:i?'0':'⠿',right:i?'6':'⠶',left:i?'0':'●',back:'3',bottom:'5'},'data-item="dice"');
- for(let i=0;i<4;i++)s+=block(-81+i%2*57,19,59+Math.floor(i/2)*55,52,33,45,'xs-bin bin'+i,{top:'<b>0'+(i+1)+'</b>'},'data-item="wheel"');
- s+=block(92,48,85,93,90,78,'xs-mystery',{front:'?',top:'<i></i>',right:'?'},'data-item="bag"');
- for(let i=0;i<3;i++)s+=block(206+i*25,6+i*3,101,83,5,100,'xs-book',{top:img('true-false-cards',i+1)},'data-item="truth"');
- for(let i=0;i<3;i++)s+=block(-232+96*i,6,-61,80,8,101,'xs-book',{top:img('handout-'+(i+1),1)},'data-item="boards"');
- s+=block(-225,55,-157,78,106,52,'xs-coral',{front:'<b>7A</b>'});
- return s
-}
 // Load the walkthrough on demand so ordinary chapter navigation never downloads a 3D engine.
-let roomBundle;
+let roomBundle,roomMemory,voiceOverride=null,savedWalk=null;
+function releaseWalk(){
+ const old=savedWalk;savedWalk=null;
+ if(old)for(const off of old.disposers.splice(0))off()
+}
 function prepareRoom(){
  if(roomBundle)return roomBundle;
  const asset=name=>new Promise((resolve,reject)=>{
-  const s=document.createElement('script');s.src='assets/room/'+name+'.js?v=45';
+  const s=document.createElement('script');s.src=name==='cards'?'assets/games/card-sets.js?v=48':'assets/room/'+name+'.js?v=49';
   s.onload=()=>{s.remove();resolve()};s.onerror=()=>{s.remove();reject(new Error(name))};
   document.head.append(s)
  });
- roomBundle=Promise.all([window.THREE?null:asset('three.min'),window.KitRoom?null:asset('walk'),location.protocol==='file:'&&!window.KitPrints?asset('prints'):null]).catch(e=>{roomBundle=null;throw e});
+ roomBundle=Promise.all([window.cardSets?null:asset('cards').catch(()=>null),window.THREE?null:asset('three.min'),window.KitRoom?null:asset('walk'),location.protocol==='file:'&&!window.KitPrints?asset('prints'):null]).catch(e=>{roomBundle=null;throw e});
  return roomBundle
 }
-function walkView(){
+function walkView(overview=false){
  const shapes={pin:'M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0ZM9 10a3 3 0 1 0 6 0 3 3 0 1 0-6 0',
  down:'m6 9 6 6 6-6',grid:'M3 7l9-4 9 4-9 4zM3 12l9 4 9-4M3 17l9 4 9-4',photos:'M3 4h18v16H3zM3 16l6-6 5 5 3-3 4 4M15 8h.1',
  zoom:'M16 16l5 5M3 10a7 7 0 1 0 14 0 7 7 0 1 0-14 0M10 7v6M7 10h6',stand:'M8 20v-7h8l-3-5h-3L6 11M16 4a1.8 1.8 0 1 0 .1 0M3 20h18M17 9l4 4',
  home:'M4 11 12 4l8 7v10h-6v-6h-4v6H4z',help:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M9 9a3 3 0 1 1 5 2c-1 1-2 1-2 3m0 3h.01'};
  const glyph=id=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+shapes[id]+'"/></svg>';
  const ctl=(ico,cmd,lab,word='')=>button(glyph(ico)+word,'walk:'+cmd,'kr-tool',lab);
- const names={entry:'Kit display',1:'Roll and Decide',2:'Spin the Scam',3:'Mystery Bag',4:'True or False',screen:'Wall projection',banner:'Study banner',tv:'Gaming station',laptop:'Projector desk',room:'Classroom'};
+ const names={overview:'Exhibition overview',entry:'Kelvin’s display',1:'Roll and Decide',2:'Spin the Scam',3:'Mystery Bag',4:'True or False',screen:'Wall projection',banner:'Study banner',tv:'Gaming station',laptop:'Projector desk',room:'Classroom view'};
  const zones=['entry','screen','1','2','3','4','banner','laptop','tv','room'];
  function locationName(k){return /^board/.test(k)?'Lesson '+k.slice(5)+' objectives':names[k]||''}
  show('<div class="kr"><canvas tabindex="0" aria-label="First-person view of the Individual Study Kit Display. Drag to look, tap the floor to walk, or choose a stop from Walk to."></canvas>'+
  '<div class="kr-top"><div>'+button(glyph('pin')+'Walk to'+glyph('down'),'walk:menu','kr-menu')+'</div><div>'+
- ctl('grid','orbit','Orbit view','<span>Overview</span>')+ctl('photos','photos','Original photographs','<span>Photos</span>')+ctl('help','help','How to explore')+'</div></div>'+
+ ctl('grid','orbit','Exhibition overview','<span>Overview</span>')+ctl('photos','photos','Original photographs','<span>Photos</span>')+ctl('help','help','How to explore')+'</div></div>'+
  '<section class="kr-pop" hidden></section><div class="kr-aim"></div><div role="status" class="kr-info">Preparing the display…</div>'+
  '<div class="kr-stick" aria-hidden="true"><i></i></div><div class="kr-tools">'+ctl('home','home','Return to the entrance')+ctl('stand','stand','Crouch')+ctl('zoom','zoom','Zoom in')+'</div>'+
- '<section class="kr-sheet" hidden></section></div>');
+ '<div class="kr-hint" hidden></div><section aria-live="polite" aria-label="Display details" class="kr-sheet" hidden></section><div class="kr-inspect" hidden></div></div>');
  const host=q('.kr'),panel=q('.kr-pop'),card=q('.kr-sheet'),info=q('.kr-info'),menuBtn=q('.kr-menu'),canvas=q('.kr canvas');
- let active=true,room=null,pop='',selected='',timer,fallback=false;
+ let active=true,room=null,pop='',selected='',timer,fallback=false,parked=false,queued=null;
+// An activity can be opened by its physical prop or from the station's accessible controls.
+ const kinds=['','roll','scam','mystery','true-false'],verbs=['','Roll the dice','Draw a ticket','Draw from the bag','Turn a card'];
+ const pots=['Yellow-green','Pink','Green','Orange'],colors=[1,2,3,0];
+ const inspect=q('.kr-inspect'),piles=new Map();
+ let activity=null,requested=null,sampleAudio=null,voiceToken=0,turnState=null;
+ const hasCards=()=>kinds.slice(1).every(k=>window.cardSets?.[k]?.cards?.length);
+ function hintAction(key){
+  const [,n,i]=key.split(':');
+  return n==='1'&&i>=0?'Picture '+(+i+1):n==='2'?'Draw from '+pots[i].toLowerCase()+' container':n==='4'?'Turn card '+(+i+1):n==='3'&&i>=0?'Pick up '+window.cardSets.mystery.cards[i].work:verbs[n]
+ }
+ const some=list=>list[Math.floor(Math.random()*list.length)];
+ function choose(n,slot){
+  const key=kinds[n],set=window.cardSets[key],all=set.cards;
+  const pileKey=n===2?key+slot:key;
+  let deck=piles.get(pileKey);
+  if(!deck||!deck.length){
+   deck=all.map((_,i)=>i);
+   if(n===2){
+    // Each pot holds one example of every ticket type.
+    deck=set.options.map((type,i)=>deck.filter(j=>all[j].answer===type)[(slot+i)%4])
+   }
+   piles.set(pileKey,deck)
+  }
+  const index=slot>=0&&n!==2?slot:some(deck);
+  const i=deck.indexOf(index);if(i>=0)deck.splice(i,1);
+  return {n,key,set,index,item:all[index],slot,answer:-1}
+ }
+ function clearRead(){
+  voiceToken++;
+  if(sampleAudio){
+   sampleAudio.onended=sampleAudio.onerror=null;sampleAudio.pause();sampleAudio.removeAttribute('src');sampleAudio=null;
+   window.kelloSpeaking=false;siteSound.refresh()
+  }
+  const btn=q('.kr-read');
+  if(btn){btn.setAttribute('aria-pressed','false');btn.lastElementChild.textContent='Listen'}
+ }
+ function read(){
+  clearRead();const a=activity;
+  if(!a||a.film||!a.open||muted||!kb.volume()||!listenEnabled||document.hidden)return;
+  hushStudio();const which=voiceToken;
+  const {key,n,index,slot,item,set,answer}=a,id=key+'-'+(index+1);
+  const order=answer>=0?[set.options[answer]===item.answer?'correct':'incorrect',id+'-explain']:[id,key+'-ask'];
+  if(answer<0&&n===1)order.unshift('rollsum-'+(index+1));
+  if(answer<0&&n===2)order.unshift('color-'+colors[slot]);
+  const audio=sampleAudio=new Audio(),btn=q('.kr-read');
+  const fail=()=>{if(voiceToken!==which)return;clearRead();if(btn)btn.lastElementChild.textContent='Retry audio'};
+  const playNext=()=>{
+   if(voiceToken!==which)return;
+   if(!order.length||muted||!kb.volume()||document.hidden)return clearRead();
+   audio.volume=cl(kb.volume());audio.src='assets/kellobot/'+order.shift()+'.mp3';
+   audio.play().catch(fail)
+  };
+  if(btn){btn.setAttribute('aria-pressed','true');btn.lastElementChild.textContent='Stop'}
+  window.kelloSpeaking=true;siteSound.refresh();
+  audio.onerror=fail;audio.onended=playNext;playNext()
+ }
+ function voiceToggle(){
+  if(!activity)return;
+  if(muted||activity.film)clearRead();else read()
+ }
+ function cancelPickup(){
+  requested=null;clearRead();turnState=null;
+  const movie=q('video',inspect);if(movie){movie.pause();movie.removeAttribute('src');movie.load();siteSound.refresh()}
+  room?.settle();activity=null;inspect.replaceChildren();inspect.hidden=true;host.classList.remove('is-holding');
+  for(const c of host.children)if(c!==inspect)c.inert=false
+ }
+ disposers.push(()=>{voiceOverride=null;cancelPickup()});
+ voiceOverride=()=>{if(!activity)return false;voiceToggle();return true};
+ on(document,'visibilitychange',()=>{if(document.hidden){clearRead();q('video',inspect)?.pause()}});
+ function openLayer(){
+  endWalk();hushStudio();spoken='';room.neutral();blank();toast('');
+  host.classList.add('is-holding');for(const c of host.children)if(c!==inspect)c.inert=true;
+  inspect.hidden=false
+ }
+ function pick(id,slot){
+  if(!hasCards()||activity)return;
+  endWalk();requested={id,slot};
+  if(isAt(id)){requested=null;draw(+id,slot)}
+  else room.focus(id)
+ }
+ function isAt(id){return room.at(id)}
+ function stationTools(n){
+  const direct=hasCards()?n===2?'<div class="kr-choose" role="group" aria-label="Choose a container">'+pots.map((name,i)=>button('<span class="dot"></span>'+name,'pot:'+i,'pot-'+i,'Draw from '+name.toLowerCase()+' container')).join('')+'</div>':button(iconSVG('play')+verbs[n],'draw:'+n,'xs-primary kr-main'):'';
+  return '<div class="kr-try">'+direct+button(iconSVG('making')+(n<3?'Watch it being made':'Watch Grade 7A'),'footage:'+n,'kr-clip')+'</div>'
+ }
+ function playFilm(n){
+  const f=n<3?catalog.videos.find(v=>v.lesson===n&&!v.supporting):supplement.classroom[n-3];
+  if(!f||activity)return;
+  activity={n,film:true};openLayer();inspect.className='kr-inspect kr-footage in';
+  inspect.innerHTML='<div class="kr-film">'+button(iconSVG('back')+'Return to display','sample:return','kr-return')+
+   '<video controls playsinline preload="metadata" poster="'+esc(f.poster)+'" src="'+esc(f.video)+'">'+(f.captions&&location.protocol!=='file:'?'<track kind="captions" srclang="en" label="English" src="'+esc(f.captions)+'">':'')+'</video><p>'+esc(f.title)+'</p></div>';
+  const movie=q('video',inspect);movie.volume=cl(siteSound.levels().siteLevel/100);movie.muted=siteSound.levels().muted;
+  for(const t of ['playing','pause','ended'])movie.addEventListener(t,()=>siteSound.refresh());
+  q('.kr-return',inspect).focus({preventScroll:true});
+  movie.play().catch(()=>{})
+ }
+ function report(a){
+  const {n,item,answer,set,key,index,slot}=a;
+  const shown=answer>=0,correct=shown&&set.options[answer]===item.answer;
+  const title=n===1?'Picture '+(index+1):n===2?pots[slot]+' ticket':n===3?item.work.replace(' (tricky)',''):'Card '+(index+1);
+  const ask=['','Is this safe or unsafe?','What kind of message is this?','What should happen next?','Is the statement true or false?'][n];
+  const face=n===1?'<div class="kr-sum" aria-label="'+(index%6+1)+' plus '+(index>=6?6:0)+' equals '+(index+1)+'"><i aria-hidden="true">'+['⚀','⚁','⚂','⚃','⚄','⚅'][index%6]+'</i> + <b>'+(index>=6?6:0)+'</b> = '+(index+1)+'</div>':'';
+  const listen=listenEnabled?button(iconSVG('sound')+'<span>Listen</span>','sample:listen','kr-read'):'';
+  const header='<div class="kr-meta">'+tag('Lesson '+n+' &nbsp; / &nbsp; '+locationName(String(n)))+listen+'</div>';
+  const options='<div class="kr-answers">'+set.options.map((s,i)=>button(esc(s),'answer:'+i)).join('')+'</div>';
+  const why=n===3&&item.response.startsWith(item.answer+'. ')?item.response.slice(item.answer.length+2):item.response;
+  const after='<div class="kr-feedback'+(correct?'':' kr-rethink')+'" role="status"><strong>'+(correct?'Correct · ':'Correct answer · ')+esc(item.answer)+'</strong><p>'+esc(why)+'</p></div>'+
+   '<div class="kr-answers kr-next">'+button(['','Roll again','Next ticket','Draw again','Next card'][n],'sample:more','xs-primary')+'</div>';
+  const side=q('.kr-question',inspect);
+  side.innerHTML=header+face+'<h3>'+esc(title)+'</h3><p class="kr-scenario">'+esc(item.prompt)+'</p>'+
+    (shown?after:'<p class="kr-query">'+ask+'</p>'+options);
+  side.scrollTop=0;
+  if(a.open){side.focus({preventScroll:true});if(shown&&side.scrollHeight>side.clientHeight)side.scrollTop=side.scrollHeight}
+ }
+ function motionPaper(a,back){
+  const paper=q('.kr-stock',inspect),rect=paper.getBoundingClientRect(),bounds=host.getBoundingClientRect();
+  const source=room.anchor(a.n,a.index,a.slot);
+  const ox=source.x-(rect.x+rect.width/2-bounds.x),oy=source.y-(rect.y+rect.height/2-bounds.y),size=cl(source.size/rect.width,.04,.85);
+  const transform=(x,y,s,rx,ry,rz)=>'perspective(1150px) translate3d('+x+'px,'+y+'px,0) scale('+s+') rotateX('+rx+'deg) rotateY('+ry+'deg) rotateZ('+rz+'deg)';
+  const tilt=a.n===4?177:0;
+  const path=[
+   {transform:transform(ox,oy,size,a.n===3&&a.slot<0?0:52,tilt,0),opacity:0,offset:0},
+   {transform:transform(ox,oy-source.up*.74,size*1.04,19,tilt,3),opacity:1,offset:.24},
+   {transform:transform(ox*.38,oy*.36-source.up,Math.min(.96,size+.5),-6,tilt?64:-19,-7),opacity:1,offset:.59},
+   {transform:transform(0,-4,1.018,2,-3,1),opacity:1,offset:.90},
+   {transform:transform(0,0,1,0,0,0),opacity:1,offset:1}
+  ];
+  if(reducedMotion.matches||!paper.animate)return Promise.resolve();
+  const animation=paper.animate(path,{duration:back?355:695,easing:'cubic-bezier(.32,.03,.19,1)',direction:back?'reverse':'normal',fill:'both'});
+  return animation.finished.then(()=>{if(!back)animation.cancel()}).catch(()=>{})
+ }
+ function draw(n,slot=-1){
+  if(activity||!hasCards()||!room)return;
+  openLayer();
+  const a=activity=choose(n,slot),{item,index}=a;
+  inspect.className='kr-inspect kr-n'+n;
+  inspect.innerHTML=button(iconSVG('back')+'Put back','sample:return','kr-return')+
+   '<div class="kr-layout"><div class="kr-artzone"><div class="kr-stock"><div class="kr-paper">'+
+    '<img draggable="false" class="kr-face" alt="'+esc(item.work||item.prompt)+'" src="assets/games/'+esc(item.image)+'">'+
+    (n===4?'<img draggable="false" alt="" class="kr-reverse" src="assets/games/cards/truth-13.png">':'')+
+   '</div></div></div><section tabindex="-1" aria-label="Classroom activity" class="kr-question"></section></div>';
+  report(a);q('.kr-question',inspect).inert=true;
+  q('.kr-return',inspect).focus({preventScroll:true});
+  room.lift(n,index,slot);siteSound.cue(n===1?'launch':'cards',1,.32);
+  const delay=reducedMotion.matches?0:n===1?850:n===2?340:45;
+  const ready=q('.kr-face',inspect).decode?.().catch(()=>{});
+  Promise.all([new Promise(ok=>setTimeout(ok,delay)),Promise.race([ready,new Promise(ok=>setTimeout(ok,1500))])]).then(async()=>{
+   if(a!==activity||a.closing)return;
+   inspect.classList.add('in');
+   await motionPaper(a,false);
+   if(a!==activity||a.closing)return;
+   a.open=true;inspect.classList.add('readable');
+   const section=q('.kr-question',inspect);section.inert=false;section.focus({preventScroll:true});read()
+  })
+ }
+ async function putBack(next=false){
+  const a=activity;if(!a||a.closing)return;
+  clearRead();a.closing=true;inspect.classList.remove('readable','in');siteSound.cue('close',1,.4);
+  if(a.open){
+   const stock=q('.kr-stock',inspect);stock.style.opacity=1;
+   q('.kr-paper',inspect).style.transform='';await motionPaper(a,true)
+  }
+  if(a!==activity||!active)return;
+  const {n,slot}=a;
+  cancelPickup();
+  if(next){draw(n,n===2?slot:-1);return}
+  arrive(String(n),true);
+  const target=a.film?q('.kr-clip',card):q('.kr-main',card)||qa('.kr-choose button',card)[slot];
+  (target||canvas).focus({preventScroll:true})
+ }
+ function sampleAction(action,k){
+  const a=activity;
+  if(!a||a.closing)return;
+  if(action==='sample'&&k==='return'){putBack();return}
+  if(a.film||!a.open)return;
+  if(action==='answer'&&a.answer<0&&a.set.options[+k]){
+   clearRead();a.answer=+k;report(a);read();return
+  }
+  if(k==='more'&&a.answer>=0){putBack(true);return}
+  if(k==='listen'){
+   if(sampleAudio)clearRead();
+   else if(kb.volume()){muted=false;stageMuted=false;voiceUI();read()}
+   else q('.kr-read span').textContent='Voice off'
+  }
+ }
+ function movePaper(e){
+  if(!activity?.open||activity.closing||!turnState||e.pointerId!==turnState.id)return;
+  const dx=e.clientX-turnState.x,dy=e.clientY-turnState.y;
+  turnState.elem.style.transform='perspective(1000px) rotateX('+cl(-dy/5,-19,19)+'deg) rotateY('+cl(dx/4,-32,32)+'deg)'
+ }
+ on(inspect,'pointerdown',e=>{
+  const elem=e.target.closest('.kr-paper');
+  if(!elem||!activity?.open||turnState||e.button!==0)return;
+  turnState={x:e.clientX,y:e.clientY,id:e.pointerId,elem};elem.setPointerCapture(e.pointerId);elem.classList.add('moving')
+ });
+ on(inspect,'pointermove',movePaper);
+ const releasePaper=()=>{if(!turnState)return;turnState.elem.style.transform='';turnState.elem.classList.remove('moving');turnState=null};
+ on(inspect,'lostpointercapture',releasePaper);on(inspect,'pointercancel',releasePaper);
+
+ // Handle the nested activity before Escape reaches the parent exhibition dialog.
+ on(window,'keydown',e=>{
+  if(!active||!activity||!box.open||player.open||document.fullscreenElement||e.key!=='Escape')return;
+  e.preventDefault();e.stopPropagation();
+  if(!e.repeat)putBack()
+ },true);
+
+ const tip=q('.kr-hint');
+ function hint(k,x,y){
+  if(!k||!active||pop||player.open){tip.hidden=true;return}
+  const [type,id]=k.split(':');
+  let text=type==='grab'?hintAction(k):type==='game'?'Play '+gameById(id).title:type==='doc'?'Open '+doc(id).title:
+   k==='fan'?'Switch fan':locationName(k);
+  if(!text){tip.hidden=true;return}
+  if(tip.textContent!==text)tip.textContent=text;
+  tip.hidden=false;
+  tip.style.transform='translate('+Math.round(cl(x+15,8,host.clientWidth-tip.offsetWidth-8))+'px,'+
+   Math.round(y>tip.offsetHeight+23?y-tip.offsetHeight-14:y+17)+'px)'
+ }
+ function beamPanel(){
+  return '<div class="kr-beam" role="group" aria-label="Select a preview to project">'+
+   [0,1,2,3,4,-1].map(i=>button(i===0?'Title':i<0?'Auto':String(i),'beam:'+i,'',i===0?'Project title':i<0?'Cycle through slides':'Project Lesson '+i)
+   .replace('type="button"','type="button" aria-pressed="'+(room.choice()===i)+'"')).join('')+
+   '</div><p class="kr-under">Open the full presentation</p>'
+ }
+ let guide=null;
+ function endWalk(){
+  if(guide){hushStudio();spoken='';guide=null}
+  step=null
+ }
+ function pauseVoice(){
+  if(source&&guide)guide.offset=Math.max(0,source.context.currentTime-source.startedAt);
+  hushStudio()
+ }
+ function resumeVoice(){
+  if(guide&&guide.offset!=null){
+   const pos=guide.offset;guide.offset=null;
+   if(!muted&&!source)speak(sounds[guide.n],pos)
+  }
+ }
+ function visitGuide(n){
+  guide={n,elapsed:0,ready:false,paused:false,tick:now()};
+  blank();room.neutral();canvas.focus({preventScroll:true});room.focus(String(n));
+  step=()=>{
+   if(!guide||!guide.ready||guide.paused||pop)return;
+   const t=now();guide.elapsed+=cl(t-guide.tick,0,.5);guide.tick=t;
+   const meter=q('.kr-meter i');
+   if(meter)meter.style.transform='scaleX('+cl(guide.elapsed/12)+')';
+   if(guide.elapsed>=12&&!source)advance(1)
+  }
+ }
+ function advance(by){
+  const n=guide.n+by;
+  if(n>4){endWalk();hide();room.focus('entry');canvas.focus({preventScroll:true})}
+  else visitGuide(Math.max(1,n))
+ }
+ on(document,'visibilitychange',()=>{
+  if(!guide)return;
+  guide.tick=now();
+  if(document.hidden&&guide.ready&&!guide.paused){
+   guide.paused=true;pauseVoice();
+   const control=q('[data-do="guide:pause"]');if(control)control.textContent='Resume'
+  }
+ },true);
+
  const toast=(s,t=3400)=>{clearTimeout(timer);info.textContent=s;info.hidden=!s;if(t)timer=setTimeout(()=>info.hidden=true,t)};
  function blank(){
-  const had=pop||!card.hidden;pop='';panel.hidden=true;panel.replaceChildren();card.hidden=true;menuBtn.setAttribute('aria-expanded','false');
+  hint('');const had=pop||!card.hidden;pop='';panel.hidden=true;panel.replaceChildren();card.hidden=true;menuBtn.setAttribute('aria-expanded','false');
   host.classList.remove('kr-detail');return !!had
  }
  const hide=()=>{blank();selected='';toast('')};
- const cancel=()=>{if(blank()){canvas.focus({preventScroll:true})}else close()};
+ const cancel=()=>{if(activity){putBack();return}if(requested){requested=null;room.freeze();return}if(guide){endWalk();room?.freeze();hide();canvas.focus({preventScroll:true});return}if(blank()){canvas.focus({preventScroll:true})}else close()};
  goBack=cancel;q('.xs-back').hidden=true;
  const x=button(iconSVG('close'),'walk:dismiss','kr-x','Dismiss');
  const options=()=>zones.map((k,i)=>button('<b>'+([1,2,3,4].includes(+k)?'0'+k:glyph(i===0?'home':'pin'))+'</b>'+locationName(k),'visit:'+k,selected===k?'is-on':'')).join('');
@@ -327,14 +586,20 @@ function walkView(){
   const menu=pop==='menu';
   menuBtn.setAttribute('aria-expanded',String(menu));
   panel.innerHTML=x+tag(menu?'Individual Study Kit Display':'First-person controls')+(menu?
-   '<div class="kr-places">'+options()+'</div><div class="kr-row">'+[1,2,3,4].map(n=>button('Objectives '+n,'visit:board'+n)).join('')+'</div>':
-   '<h3>Explore the room</h3><p>Drag to look around. Tap clear floor to walk there, or steer with the thumbstick. Tap the materials, wall posters, laptop or TV to take a closer look.</p><p>Use <b>Walk to</b> for a guided path. The lower controls take you home, let you crouch and change the zoom.</p><p><b>W A S D</b> to move, arrow keys to move or turn, <b>Page Up / Down</b> to tilt, <b>C</b> to crouch, <b>Z</b> to zoom and <b>E</b> to select the centre.</p>');
+   button(iconSVG('play')+'Four-lesson walkthrough','walk:guide','kr-guide')+'<div class="kr-places">'+options()+'</div><div class="kr-row">'+[1,2,3,4].map(n=>button('Objectives '+n,'visit:board'+n)).join('')+'</div>':
+   '<h3>Explore the room</h3><p>Drag to look around. Tap the floor to walk or use the thumbstick. Pinch or use the mouse wheel to zoom. Select a printed plan or handout to read it. Select a game poster to play. Tap the dice, a coloured container, the orange bag or a blue card to try a classroom question. Drag the card to tilt it.</p><p>Choose <b>Walk to</b> for a short walkthrough with KelloBot or pick any stop. Select the wall projection to change slides. Open <b>Photos</b> to compare your view with the exhibition, then choose <b>Return to room</b>.</p><p><b>W A S D</b> to move, arrow keys to move or turn, <b>Page Up / Down</b> to tilt, <b>C</b> to crouch, <b>Z</b> to zoom and <b>E</b> to select the centre.</p>');
   panel.scrollTop=0
  }
  const sounds=['room','dice','wheel','bag','truth'];
- function arrive(k){
-  if(!active||pop)return;
+ function arrive(k,quiet=false){
+  if(!active||pop||activity)return;
   hide();selected=k;
+  if(requested){
+   const r=requested;requested=null;
+   if(r.id===k){requestAnimationFrame(()=>{if(active&&!pop&&!activity&&selected===k)draw(+k,r.slot)});return}
+  }
+  if(guide&&k!==String(guide.n))endWalk();
+  if(k==='overview'){toast('Drag to orbit  ·  Select an item or tap the floor to walk');return}
   if(k==='floor'||k==='room'||k==='entry')return;
   const n=k.startsWith('board')?Number(k.slice(5)):Number(k);
   let label='',items='',extra='',line='';
@@ -344,22 +609,29 @@ function walkView(){
     line='boards';extra='<ol>'+study.plans[n].objectives.map(s=>'<li>'+esc(s)+'</li>').join('')+'</ol>';
     items=button('View activity','visit:'+n,'xs-primary')+docBtn('plan-'+n,1,'Lesson plan')+docBtn('slides-'+n,1,'Slides')
    }else{
-    line=sounds[n];items=gameBtn(ex[5],'Play')+docBtn(ex[6],1,'Materials')+docBtn('plan-'+n,1,'Plan')+docBtn(n===4?'review-4':'handout-'+n,1,n===4?'Review':'Handout')+button('Objectives','visit:board'+n)
+    line=sounds[n];
+    if(guide){
+     guide.ready=true;guide.tick=now();guide.elapsed=0;
+     label='Walkthrough &nbsp; / &nbsp; Lesson '+n+' of 4';
+     extra='<p class="kr-caption">'+esc(lines[line])+'</p><div class="kr-meter"><i></i></div>';
+     items=(n>1?button('Previous','guide:prev'):'')+button('Pause','guide:pause')+button(n===4?'Finish':'Next lesson','guide:next','xs-primary')
+    }else {extra=stationTools(n);items=button('Full game','game:'+ex[2])+docBtn(ex[3],1,'Materials')+docBtn('plan-'+n,1,'Plan')+docBtn(n===4?'review-4':'handout-'+n,1,n===4?'Review':'Handout')+button('Objectives','visit:board'+n)}
    }
   }else if(k==='tv'||k==='laptop'){
    label='Game library';line='laptop';
    items=games.filter(g=>!cardIds[g.id]).map(g=>gameBtn(g.id)).join('')
   }else if(k==='screen'){
-   label='Lesson slides';items=[1,2,3,4].map(n=>docBtn('slides-'+n,1,'Lesson '+n)).join('')+goto('exhibition-video','Montage')
+   label='Projector';extra=beamPanel();items=[1,2,3,4].map(n=>docBtn('slides-'+n,1,'Lesson '+n)).join('')+goto('exhibition-video','Montage')
   }else if(k==='banner'){
    label='Individual Study Kit Display';items=goto('miscellaneous','My display')+button('View photographs','walk:photos')+button('Study objectives','open:assess')
   }
   card.innerHTML=x+tag(label)+'<h3>'+locationName(k)+'</h3>'+extra+'<div class="kr-row">'+items+'</div>';
   card.hidden=false;card.scrollTop=0;host.classList.add('kr-detail');
-  if(line)speak(line)
+  if(line&&!quiet)speak(line);else {hushStudio();spoken=line||''}
  }
  const failure=()=>{
   if(!active||fallback)return;fallback=true;
+  if(parked){releaseWalk();return}
   opening('room',{overview:true,unavailable:true})
  };
  const action=what=>q('[data-do="walk:'+what+'"]');
@@ -368,15 +640,56 @@ function walkView(){
    const e=action(k);e.setAttribute('aria-pressed',state);e.setAttribute('aria-label',label);e.title=label
   }
  };
- const api={blank,plans:study.plans,game:gameById,goals:[...document.querySelectorAll('#objectives li')].map(el=>el.textContent.trim()),step:siteSound.kitStep,mode,failure,stop:hide,turn:()=>{if(!card.hidden)blank();if(!info.hidden)toast('')},busy:()=>player.open||!!pop,
-  reduced:()=>reducedMotion.matches,arrive,begin:k=>{hide();if(k!=='floor')toast('Walking to '+locationName(k),0)},message:toast,
+ const api={blank:()=>{endWalk();return blank()},hint,paper:key=>{
+  const [kind,id]=key.split(':');hide();launch(id,1,kind==='game',canvas)
+ },plans:study.plans,game:gameById,goals:[...document.querySelectorAll('#objectives li')].map(el=>el.textContent.trim()),step:siteSound.kitStep,mode,failure,stop:()=>{requested=null;endWalk();hide()},turn:()=>{requested=null;endWalk();if(!card.hidden)blank();if(!info.hidden)toast('')},busy:()=>parked||player.open||!!pop||!!activity,paused:()=>parked||player.open||!!pop&&host.classList.contains('kr-ready')||!!activity?.film,handsOn:hasCards,pick,
+  reduced:()=>reducedMotion.matches,arrive,begin:k=>{hushStudio();spoken='';hide();if(k==='overview')toast('Exhibition overview',0);else if(k!=='floor')toast('Walking to '+locationName(k),0)},message:toast,
   frame:()=>{host.classList.add('kr-ready')}
  };
  disposers.push(()=>{active=false;clearTimeout(timer);room?.dispose()});
  handle=(a,k)=>{
+  if(activity){sampleAction(a,k);return}
+  if(!room&&(a==='visit'||a==='walk'&&!['menu','help','dismiss','photos'].includes(k))){
+   queued=[a,k];blank();toast('Preparing '+(a==='visit'?locationName(k):'the display')+'…',0);return
+  }
+  if(a==='footage'){playFilm(+k);return}
+  if(a==='draw'){draw(+k);return}
+  if(a==='pot'){draw(2,+k);return}
+  if(requested){requested=null;room?.freeze()}
+  if(a==='guide'&&guide&&room){
+   if(k==='pause'){
+    guide.paused=!guide.paused;
+    q('[data-do="guide:pause"]').textContent=guide.paused?'Resume':'Pause';
+    if(guide.paused)pauseVoice();else resumeVoice();
+    guide.tick=now();return
+   }
+   advance(k==='prev'?-1:1);return
+  }
+  if(a==='beam'&&room){
+   room.project(Number(k));
+   qa('.kr-beam button').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.do==='beam:'+k)));
+   return
+  }
+  if(a==='visit'||a==='walk'){if(guide)room?.freeze();endWalk()}
   if(a==='visit'&&room){blank();room.focus(k);canvas.focus({preventScroll:true});return}
   if(a!=='walk')return;
-  if(k==='orbit'||k==='photos'){opening('room',k==='orbit'?{overview:true}:{photo:0});return}
+  if(k==='photos'){
+   const photo=({1:1,2:1,3:1,4:1,laptop:2,tv:5,screen:4})[selected]||0;
+   roomMemory=room?.snapshot();
+   if(room){
+    room.freeze();room.suspend();parked=true;host.remove();
+    savedWalk={host,handle,goBack,disposers,wake(overhead){
+     parked=false;room.resume();
+     if(overhead)room.focus('overview',true);
+     else room.restore(roomMemory);
+     canvas.focus({preventScroll:true})
+    }};
+    disposers=[]
+   }
+   opening('room',{photo});return
+  }
+  if(k==='guide'&&room){visitGuide(1);return}
+  if(k==='orbit'&&room){blank();room.focus('overview');canvas.focus({preventScroll:true});return}
   if(k==='menu'||k==='help'){popup(k);return}
   if(k==='dismiss'){blank();canvas.focus({preventScroll:true});return}
   if(!room)return;
@@ -389,93 +702,57 @@ function walkView(){
   if(!active)return;
   if(!canvas.getContext('webgl2',{antialias:true,powerPreference:'low-power'})&&!canvas.getContext('webgl',{antialias:true,powerPreference:'low-power'}))return failure();
   room=window.KitRoom(window.THREE,host,api);
-  if(!pop)toast(matchMedia('(pointer:coarse)').matches?'Drag to look  ·  Tap the floor to walk':'Drag to look  ·  WASD to walk  ·  Select an object',6200);
-  speak('room')
+  if(overview)room.focus('overview',true);
+  else if(roomMemory)room.restore(roomMemory);
+  else if(!pop)toast(matchMedia('(pointer:coarse)').matches?'Drag to look  ·  Tap the floor to walk':'Drag to look  ·  WASD to walk  ·  Select an object',6200);
+  if(queued){const next=queued;queued=null;handle(...next)}
+  else if(!roomMemory)speak('room')
  }).catch(e=>{console.warn('Walkthrough unavailable',e.message);failure()})
 }
 
 
-function roomView({item='',photo=-1,overview=false,unavailable=false}={}){
- if(!overview&&!item&&photo<0)return walkView();
-
- let selected='',yaw=-33,turn=-33,zoom=1,mag=1,pitch=24,radius=1,drag=null,didDrag=false,prev=0,spot=null,walkAt=0;
- const markers=exhibits.map(([id,name],i)=>button('0'+(i+1),'pick:'+id,'xs-marker',name)).join('');
- const captions=exhibits.map(([id,name],i)=>chip('<small>0'+(i+1)+'</small>'+name,'pick:'+id,false)).join('');
- show('<div class="xs-room"><section class="xs-area">'+feature('Cyril Potter College of Education','Individual Study Kit Display')+
- '<div class="xs-cam">'+(photo<0?'<div class="xs-world">'+diorama()+'</div>'+actorBox()+markers:pic(art(gallery[photo][0]),gallery[photo][1],'xs-gallery'))+'</div>'+
- '<div class="xs-controls">'+(photo<0?'<label>Orbit <input aria-label="Orbit display" type="range" min="-80" max="27" value="-33" id="xs-angle"></label>':'')+'<label>Zoom <input type="range" min="75" max="220" value="100" id="xs-zoom"></label>'+tool('redo','reset','Reset view')+button(photo<0?'Photos':'Overview','switch','xs-link')+button('Walk inside','open:room','xs-primary')+'</div></section><aside class="xs-side">'+(photo<0?'<div class="xs-caption"></div><div class="xs-list">'+captions+'</div>':'<div class="xs-caption">'+tag('Original photographs')+'<h3>'+gallery[photo][1]+'</h3></div><div class="xs-list">'+gallery.map(([id,name],i)=>chip(pic(art(id),'')+name,'photo:'+i,i===photo)).join('')+'</div>')+'</aside></div>');
- const cam=q('.xs-cam'),field=q('.xs-world'),robot=q('.xs-bot'),pins=qa('.xs-marker'),range=q('#xs-zoom'),angle=q('#xs-angle'),image=q('.xs-gallery');
- let px=0,py=0,prevPose=[77,3,179],origin=prevPose,dest=prevPose,pointDir=1;
- const pick=id=>{
-  const info=exhibits.find(e=>e[0]===id);selected=id;
-  let content='';
-  if(info){
-   const [key,name,x,h,z,g,d]=info;
-   content=feature('Exhibit 0'+(exhibits.indexOf(info)+1),name)+voice(key)+'<div class="xs-row">';
-   if(g)content+=gameBtn(g,'Play activity')+docBtn(d,1,'Materials');
-   if(key==='boards')content+=button('Explore 10 objectives','open:assess','xs-primary');
-   if(key==='screen')content+=button('Watch the making of','open:making','xs-primary');
-   content+='</div>';
-   if(key==='laptop')content+='<div class="xs-library">'+games.map(g=>button(pic(visual(g.id),'')+esc(g.title),'game:'+g.id,'xs-chip')).join('')+'</div>';
-   if(id==='dice')qa('.xs-die').forEach((el,i)=>{el.animate([{rotate:'0deg',translate:'0 0'},{rotate:'y 360deg',translate:'0 -80px',offset:.45},{rotate:'y 720deg',translate:'0 0'}],{duration:900+i*140,easing:'ease-in-out'});q('.bf-front',el).textContent=i?Math.random()>.5?'6':'0':String(1+Math.floor(Math.random()*6))});
-   if(id==='bag')q('.xs-mystery i').animate([{translate:'0'},{translate:'0 -26px'},{translate:'0'}],{duration:720});
-   turn=id==='boards'?-62:id==='screen'?-10:-27;angle.value=turn;
-   origin=prevPose;dest={dice:[-82,3,166],wheel:[59,3,179],bag:[64,3,184],truth:[154,3,158],laptop:[124,105,-54],boards:[-186,3,5],screen:[-63,3,12]}[id];pointDir=dest[0]>x?-1:1;walkAt=now();if(cam.getBoundingClientRect().bottom<120)cam.scrollIntoView({block:'center',behavior:'smooth'})
-  }else content=tag('Virtual exhibition')+'<h3>Explore the kit</h3>'+voice('room')+'<p>Drag to turn the room. Select a numbered object or choose one below.</p>';
-  q('.xs-caption').innerHTML=content;
-  qa('.xs-list button, .xs-marker').forEach(e=>{e.classList.toggle('is-on',e.dataset.do==='pick:'+id);e.setAttribute('aria-pressed',String(e.classList.contains('is-on')))});
-  q('.xs-side').scrollTop=0;speak(id||'room')
- };
- if(photo<0)pick(item);
- if(unavailable)q('.xs-caption').insertAdjacentHTML('afterbegin','<p>The walkthrough needs WebGL and its local files. You can still explore the overview and original photos.</p>');
- const resize=()=>{radius=Math.min(cam.clientWidth/881,cam.clientHeight/715)};
- const observer=new ResizeObserver(resize);observer.observe(cam);disposers.push(()=>observer.disconnect());resize();
- const placePhoto=()=>{if(!image)return;const a=cam.clientWidth*Math.max(0,mag-1)/2,b=cam.clientHeight*Math.max(0,mag-1)/2;px=cl(px,-a,a);py=cl(py,-b,b);image.style.transform='translate('+px+'px,'+py+'px) scale('+mag+')'};
- on(range,'input',()=>{mag=range.value/100;placePhoto()});
- if(angle)on(angle,'input',()=>turn=+angle.value);
- on(cam,'pointerdown',e=>{if(e.target.closest('button'))return;drag={x:e.clientX,y:e.clientY,a:turn,p:pitch,px,py,id:e.pointerId,item:e.target.closest('[data-item]')?.dataset.item};cam.setPointerCapture(e.pointerId);didDrag=false});
- on(cam,'pointermove',e=>{if(drag&&e.pointerId===drag.id){
-  const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>5)didDrag=true;
-  if(image){px=drag.px+dx;py=drag.py+dy;placePhoto()}else{turn=cl(drag.a+dx*.23,-80,27);angle.value=turn;pitch=cl(drag.p-dy*.13,12,54)}
- }});
- on(cam,'pointerup',e=>{if(drag&&e.pointerId===drag.id){if(!didDrag&&drag.item)pick(drag.item);drag=null}});
- on(cam,'pointercancel',()=>drag=null);
- handle=(a,k)=>{
-  if(a==='pick')pick(k);
-  if(a==='photo')opening('room',{photo:+k});
-  if(a==='switch')opening('room',{photo:photo<0?0:-1,overview:true});
-  if(a==='reset'){turn=-33;pitch=24;mag=1;px=py=0;range.value=100;if(angle)angle.value=turn;placePhoto()}
- };
- if(image)return;
- const rad=Math.PI/180;
- step=t=>{
-  const gain=1-Math.exp(-Math.max(.008,t-prev)*13);prev=t;
-  yaw+=(turn-yaw)*gain;zoom+=(mag-zoom)*gain;
-  const scale=radius*zoom,cos=Math.cos(yaw*rad),sin=Math.sin(yaw*rad),c=Math.cos(pitch*rad),s=Math.sin(pitch*rad);
-  const xy=([x,h,z])=>[scale*(x*cos+z*sin),scale*((163-h)*c+s*(z*cos-x*sin))];
-  const shift=(x,y)=>'translate3d('+x.toFixed(2)+'px,'+y.toFixed(2)+'px,0)';
-  const focus=exhibits.find(a=>a[0]===selected),[hx,hy]=focus?xy(focus.slice(2,5)):[0,0],pan=cl((zoom-1)*1.15);
-  const place=pos=>{const [x,y]=xy(pos);return shift(x-pan*hx,y-pan*hy)};
-  const value=shift(-hx*pan,-hy*pan)+' scale('+scale.toFixed(4)+') rotateX('+(-pitch)+'deg) rotateY('+yaw.toFixed(2)+'deg) translateY(163px)';
-  if(field.dataset.angle!==value){
-   field.style.transform=value;field.dataset.angle=value;
-   pins.forEach((pin,i)=>{pin.style.transform=place(exhibits[i].slice(2,5))+' translate(-50%,-109%)'})
-  }
-  const dt=now()-walkAt,high=Math.abs(origin[1]-dest[1])>40,climbing=high&&(dest[1]>origin[1]?dt>1.2&&dt<2.36:dt<1.16);
-  const p=smooth((dt-(high&&origin[1]>40?1.16:0))/1.2),v=high?smooth((dt-(dest[1]>40?1.2:0))/1.16):p;
-  prevPose=origin.map((x,i)=>x+(dest[i]-x)*(i===1?v:p));
-  robot.style.transform=place(prevPose)+' translate(-50%,-88%)';const width=cl(scale*144,66,215);
-  robot.style.width=width.toFixed(1)+'px';
-  const [bx,by]=xy(prevPose);
-  pins.forEach((pin,i)=>{
-   const [px,py]=xy(exhibits[i].slice(2,5)),diff=px-bx;
-   const distance=width*.19+19;
-   const collide=Math.abs(diff)<distance&&by-py> -21&&by-py<width*.79;
-   pin.style.translate=collide?((diff<0?-1:1)*(distance-Math.abs(diff))).toFixed(1)+'px 0':'0'
-  });
-  const walking=dt<(high?2.36:1.2)&&Math.hypot(...dest.map((v,i)=>v-origin[i]))>2,dir=walking?(origin[0]>dest[0]?-1:1):pointDir;
-  actor({action:climbing?'Climb':walking?'Walk':!selected?t%10<2?'Wave':'Idle':dt%7<5?'Point':'Talk',dir,pointHeight:selected==='boards'||selected==='screen'?.62:0,turn:walking?dir*.52:0})
+function roomView({photo=-1,unavailable=false,pick='',overview=false}={}){
+ if(photo<0&&!unavailable)return walkView(overview);
+ const i=Math.max(0,photo),[id,caption]=gallery[i],ex=exhibits.find(r=>r[0]===pick);
+ const galleryLinks=gallery.map(([src,name],j)=>chip(pic(art(src),'')+name,'photo:'+j,j===i)).join('');
+ const shortcuts=exhibits.map(([key,title],j)=>chip('<small>0'+(j+1)+'</small>'+title,'pick:'+key,key===pick)).join('');
+ let details='';
+ if(ex){
+  if(ex[2])details=gameBtn(ex[2],'Play activity')+docBtn(ex[3],1,'Materials');
+  else if(pick==='boards')details=button('Review objectives','open:assess','xs-primary');
+  else if(pick==='screen')details=button('Explore material design','open:making','xs-primary');
+  else details=games.filter(g=>!cardIds[g.id]).map(g=>gameBtn(g.id)).join('');
+  details=voice(pick)+'<div class="xs-row">'+details+'</div>'
  }
+ const nav=button(iconSVG('back'),'prev','xs-tool','Previous photograph')+button(iconSVG('back'),'next','xs-tool xs-right','Next photograph');
+ const controls='<label>Zoom <input type="range" min="100" max="300" value="100" id="xs-zoom"></label>'+tool('redo','reset','Reset view');
+ const ret=unavailable?button('Retry 3D','open:room','xs-link'):button('Overview','overview','xs-link')+button(roomMemory?'Return to room':'Walk inside','open:room','xs-primary');
+ show('<div class="xs-room xs-album"><section class="xs-area">'+feature('Photograph '+(i+1)+' of '+gallery.length,caption)+
+ '<div class="xs-cam">'+pic(art(id),caption,'xs-gallery')+'</div><div class="xs-controls">'+nav+controls+ret+'</div></section>'+
+ '<aside class="xs-side"><div class="xs-caption">'+actorBox()+tag('Individual Study Kit Display')+'<h3>'+(ex?ex[1]:'Exhibition photographs')+'</h3>'+
+ (unavailable?'<p>3D is unavailable in this browser. You can still explore the photographs and lesson materials here.</p>':'')+details+'</div>'+
+ '<div class="xs-list">'+galleryLinks+'</div><hr>'+'<div class="xs-tools-label">'+tag('Teaching materials')+'</div>'+'<div class="xs-library">'+shortcuts+'</div></aside></div>');
+ const cam=q('.xs-cam'),image=q('.xs-gallery'),slider=q('#xs-zoom');
+ let x=0,y=0,mag=1,drag;
+ function pan(){
+  const w=cam.clientWidth,h=cam.clientHeight,fit=Math.min(w/(image.naturalWidth||w),h/(image.naturalHeight||h));
+  const limX=Math.max(0,((image.naturalWidth||w)*fit*mag-w)/2),limY=Math.max(0,((image.naturalHeight||h)*fit*mag-h)/2);
+  x=cl(x,-limX,limX);y=cl(y,-limY,limY);image.style.transform='translate('+x+'px,'+y+'px) scale('+mag+')'
+ }
+ on(slider,'input',()=>{mag=+slider.value/100;pan()});
+ on(window,'resize',pan);on(image,'load',pan);
+ on(cam,'pointerdown',e=>{drag=[e.pointerId,e.clientX-x,e.clientY-y];cam.setPointerCapture(e.pointerId)});
+ on(cam,'pointermove',e=>{if(drag&&e.pointerId===drag[0]){x=e.clientX-drag[1];y=e.clientY-drag[2];pan()}});
+ on(cam,'lostpointercapture',()=>drag=null);
+ handle=(a,k)=>{
+  if(a==='pick')opening('room',{unavailable,pick:k,photo:({dice:1,wheel:1,bag:1,truth:1,boards:0,screen:4,laptop:2})[k]});
+  if(a==='photo'||a==='prev'||a==='next')opening('room',{unavailable,photo:a==='photo'?+k:(i+(a==='prev'?-1:1)+gallery.length)%gallery.length});
+  if(a==='overview')opening('room',{overview:true});
+  if(a==='reset'){mag=1;x=y=0;slider.value=100;pan()}
+ };
+ if(!unavailable)goBack=()=>opening('room');
+ if(ex||unavailable)speak(pick||'room');
+ step=t=>actor({action:source?'Talk':t<1.6?'Wave':'Idle',turn:-.22})
 }
 
 const decisions=[
@@ -504,7 +781,7 @@ function changeView({round=1}={}){
  const [name,task,id,options,ref,idx,more]=decisions[round-1],quote=study.rows.filter(r=>r[0]===ref)[idx][4];
  const line='choice'+round;
  const scene='<div class="xs-scene">'+pic(visual(id),task)+'<div class="xs-audience">'+[1,2,3,4,5].map(n=>'<i></i>').join('')+'</div>'+actorBox()+'<span class="xs-still">Ⅱ &nbsp; '+task+'</span></div>';
- show(wrap(feature('Teaching evolution   /   Classroom reconstruction',name,tabs(round,'round'))+'<div class="xs-split">'+scene+'<div class="xs-decision">'+voice(line)+'<div class="xs-picks">'+options.map(([s],i)=>button('<i>'+String.fromCharCode(65+i)+'</i>'+esc(s),'answer:'+i)).join('')+'</div><div class="xs-result" aria-live="polite"></div></div></div>'));
+ show(wrap(feature('Teaching decisions   /   Lesson '+round,name,tabs(round,'round'))+'<div class="xs-split">'+scene+'<div class="xs-decision">'+voice(line)+'<div class="xs-picks">'+options.map(([s],i)=>button('<i>'+String.fromCharCode(65+i)+'</i>'+esc(s),'answer:'+i)).join('')+'</div><div class="xs-result" aria-live="polite"></div></div></div>'));
  let answered=false;
  const timer=setTimeout(()=>{if(!answered)speak(line)},1250);disposers.push(()=>clearTimeout(timer));
  handle=(a,k,m,b)=>{
@@ -564,7 +841,7 @@ const practice=[null,[
 const rounds=[null,...lessons.map(()=>[])];
 function lessonView({n=lessonNo,teacher=false,objective=0}={}){
  lessonNo=n;
- const top=feature('Experience a lesson',lessons[n-1].name,tabs(n)+'<div class="xs-row xs-switch">'+chip('Student','student',!teacher)+chip('Teacher','teacher',teacher)+'</div>');
+ const top=feature('Lesson practice',lessons[n-1].name,tabs(n)+'<div class="xs-row xs-switch">'+chip('Student','student',!teacher)+chip('Teacher','teacher',teacher)+'</div>');
  if(teacher)return assessView({n,objective,top});
  const picks=rounds[n],audioKey=n+String(picks.length),total=picks.filter(Boolean).length,done=picks.length===practice[n].length;
  const game=evidence[n].at(-1)[3],side=done?'<div>'+tag('Practice complete')+'<h3>'+total+' / '+picks.length+' correct</h3>'+voice('done')+'<div class="xs-row">'+gameBtn(game)+button('Try again','again','xs-link')+button('Next lesson →','lesson:'+(n%4+1),'xs-link')+'</div></div>':'<div class="xs-activity" aria-live="polite"></div>';
@@ -594,7 +871,7 @@ function lessonView({n=lessonNo,teacher=false,objective=0}={}){
 function assessView({n=lessonNo,objective=0,top=''}={}){
  lessonNo=n;const p=study.plans[n],rows=evidence[n],teacher=!!top;
  const [title,i,page,g,d,reflection]=rows[objective],part=p.stages[i],check=p.stages.at(-1),plan='plan-'+n;
- const heads=top||feature('Assessor mode   /   10 objectives',lessons[n-1].name,tabs(n));
+ const heads=top||feature('Lesson evidence   /   10 objectives',lessons[n-1].name,tabs(n));
  const left=tag('Lesson '+n+'  /  Objectives')+'<div class="xs-picks">'+rows.map(([name],i)=>chip('<i>0'+(i+1)+'</i>'+name,'objective:'+i,i===objective)).join('')+'</div>'+
  stage('slides-'+n,page)+docBtn('slides-'+n,page,'View slide '+page);
  const detail=tag('Objective '+(objective+1)+'   /   '+title)+'<h3>'+esc(p.objectives[objective])+'</h3><div class="xs-row">'+docBtn(plan,p.pages[objective],'Plan · p. '+p.pages[objective])+docBtn(d,1,'Supporting material')+(g?gameBtn(g):'')+'</div>'+
@@ -624,65 +901,31 @@ const comparePairs=[
 function makingView({index=0,pair=0,watch=false}={}){
  const [name,start,days,from,to,first,last,n]=historyRows[index];
  const clip=catalog.videos.find(v=>!v.supporting&&v.lesson===n),[caption,early,final]=comparePairs[pair];
+ const clipName=clip.title.replace(/^Making /,'Designing ');
  if(watch){
   goBack=()=>opening('making',{index,pair});
-  show(wrap(feature(name+'   /   Construction film',clip.title)+'<video class="xs-movie" playsinline controls preload="metadata" poster="'+clip.poster+'" src="'+clip.video+'">'+(clip.captions&&location.protocol!=='file:'?'<track src="'+clip.captions+'" kind="captions" srclang="en" label="English">':'')+'</video>'+button('Back to the timeline','back','xs-link')));
+  show(wrap(feature('Material design   /   '+name,clipName)+'<video class="xs-movie" playsinline controls preload="metadata" poster="'+clip.poster+'" src="'+clip.video+'">'+(clip.captions&&location.protocol!=='file:'?'<track src="'+clip.captions+'" kind="captions" srclang="en" label="English">':'')+'</video>'+button('Back to the timeline','back','xs-link')));
   const v=q('video');v.play().catch(()=>{});return
  }
- const left=timeline(index)+cardWrap(tag(name+'   /   '+days+' days')+'<p>'+from+' · '+first+'<br>'+to+' · '+last+'</p>'+button(iconSVG('play')+esc(clip.title),'film','xs-primary')+'<div class="xs-row">'+goto('construction-timeline','Full record')+(n?goto('film-'+n,'More footage'):goto('making-tracker','How it worked'))+'</div>');
- const right='<div class="xs-compare">'+tag('Lesson 1   /   '+caption)+'<div class="xs-scrub">'+pic(pageURL('slides-1',final),'Revised slide')+pic(pageURL('slides-1-basic',early),'Earlier slide','xs-before')+'<i></i><input aria-label="Reveal earlier or revised slide" type="range" min="0" max="100" value="48"></div><div class="xs-row xs-labels">'+docBtn('slides-1-basic',early,'Earlier · '+early)+docBtn('slides-1',final,'Revised · '+final)+'</div><div class="xs-row">'+comparePairs.map(([title],i)=>chip(title,'pair:'+i,i===pair)).join('')+'</div>'+voice('making')+'</div>';
- show(wrap(feature('Behind the creation','52 days in the making')+'<div class="xs-split xs-making"><div>'+left+'</div>'+right+'</div>'));
- on(q('.xs-scrub input'),'input',e=>q('.xs-scrub').style.setProperty('--split',e.target.value+'%'));
+ const left=timeline(index)+cardWrap(tag(name+'   /   '+days+' days')+'<p>'+from+' · '+first+'<br>'+to+' · '+last+'</p>'+button(iconSVG('play')+esc(clipName),'film','xs-primary')+'<div class="xs-row">'+goto('construction-timeline','Full record')+(n?goto('film-'+n,'More footage'):goto('making-tracker','How it worked'))+'</div>');
+ const right='<div class="xs-compare">'+tag('Lesson 1   /   '+caption+'   /   Slide comparison')+'<div class="xs-scrub">'+pic(pageURL('slides-1',final),'Revised slide')+pic(pageURL('slides-1-basic',early),'Earlier slide','xs-before')+'<i></i><input aria-label="Reveal earlier or revised slide" type="range" min="0" max="100" value="0" aria-valuetext="Revised slide"></div><div class="xs-row xs-labels">'+docBtn('slides-1-basic',early,'Earlier slide '+early)+docBtn('slides-1',final,'Revised slide '+final)+'</div><div class="xs-row">'+comparePairs.map(([title],i)=>chip(title,'pair:'+i,i===pair)).join('')+'</div>'+voice('making')+'</div>';
+ show(wrap(feature('Material design','How the teaching materials evolved')+'<div class="xs-split xs-making"><div>'+left+'</div>'+right+'</div>'));
+ on(q('.xs-scrub input'),'input',e=>{
+  const pct=+e.target.value;
+  q('.xs-scrub').style.setProperty('--split',pct+'%');
+  e.target.setAttribute('aria-valuetext',pct===0?'Revised slide':pct===100?'Earlier slide':pct+'% earlier slide')
+ });
  if(index===0&&pair===0)speak('making');
  handle=(a,k)=>{
-  if(a==='period'||a==='pair'||a==='film')opening('making',{index:a==='period'?+k:index,pair:a==='pair'?+k:pair,watch:a==='film'})
- }
-}
-
-const shots=[
- ['Skeldon High School','Grade 7A','classroom-lesson-3',true],
- ['Digital Literacy','Four lessons','classroom-lesson-4',true],
- ['Design and construction','Kelvin Sooknanan','teaching-materials'],
- ['Individual Study Kit Display','Cyril Potter College of Education','full-exhibition-display'],
- ['With thanks to','Mr. Mahendra Algu and the students of Grade 7A','presenting-the-kit'],
- ['Practicum II','Kelvin Sooknanan','exhibition-portrait'],
- ['KelloBot',lines.finish]
-];
-function creditsView(){
- const clip=r=>r[3]?'<video playsinline muted loop preload="metadata" poster="assets/media/'+r[2]+'.jpg" src="assets/media/'+r[2]+'.mp4"></video>':r[2]?pic(art(r[2]),r[0]):actorBox();
- show('<div class="xs-credits">'+shots.map((r,i)=>'<div class="xs-shot" aria-hidden="true">'+clip(r)+'<div class="xs-credit-copy">'+tag(r[0])+'<h2>'+esc(r[1])+'</h2></div></div>').join('')+'<div class="xs-endbar"><div class="xs-reel"><i></i></div><div class="xs-row">'+button('Pause','pause','xs-link')+button('Replay','replay','xs-link')+button('Skip credits','close','xs-link')+'</div></div></div>');
- disposers.push(()=>q('.xs-voice').disabled=false);
- const cards=qa('.xs-shot'),meter=q('.xs-reel i'),pause=q('[data-do="pause"]');
- let last=now(),index=-1,time=0,paused=false,heldByPage=false;
- function sync(){
-  const video=q('video',cards[index]||box);q('.xs-voice').disabled=paused;
-  if(paused||heldByPage){hushStudio();video?.pause()}
-  else{
-   if(index===6&&time<=31&&!source)speak('finish');
-   if(video){video.muted=true;video.play().catch(()=>{})}
+  if(a==='period'||a==='pair'||a==='film'){
+   const savedTop=body.scrollTop;
+   opening('making',{index:a==='period'?+k:index,pair:a==='pair'?+k:pair,watch:a==='film'});
+   if(a!=='film'){
+    body.scrollTop=savedTop;
+    const btn=q('[data-do="'+a+':'+k+'"]');btn?.focus({preventScroll:true});
+    if(a==='period'&&innerWidth<800)q('.xs-making .xs-card')?.scrollIntoView({block:'nearest',behavior:reducedMotion.matches?'instant':'smooth'})
+   }
   }
-  pause.textContent=paused?'Resume':'Pause';last=now()
- }
- handle=a=>{
-  if(a==='pause'){paused=!paused;if(index===6&&!paused)time=30;sync()}
-  if(a==='replay')opening('credits',{muted});
- };
- on(document,'visibilitychange',()=>{heldByPage=document.hidden;if(index===6&&!heldByPage&&time<36)time=30;sync()});
- step=()=>{
-  const t=now(),dt=Math.min(.42,t-last);last=t;
-  if(paused||heldByPage)return;
-  time+=dt;
-  const i=Math.min(6,Math.floor(time/5));
-  if(index!==i){
-   if(index>=0){cards[index].classList.remove('is-live');cards[index].setAttribute('aria-hidden','true');q('video',cards[index])?.pause()}
-   index=i;cards[i].classList.add('is-live');cards[i].setAttribute('aria-hidden','false');sync()
-  }
-  if(i===6){
-   const age=time-30;actor({action:age<1?'Tidy':age<5.7?'Talk':age<6.3?'Wink':'Wave',variant:0,phase:cl(age),turn:-.33*(1-cl(age))});
-   if(age>8.3&&!source)return close()
-  }
-  meter.style.width=cl(time/38.3)*100+'%';
-  const media=q('video,img',cards[i]);if(media)media.style.transform='scale('+(1+.017*(time%5))+')'
  }
 }
 
@@ -744,7 +987,7 @@ function observeGame(frame,id){
  if(!cardIds[id]&&!['cybertown','credit-detective','hallway-dash','knock-knock-game'].includes(id))return;
  let misses=0;
  function evaluate(e){
-  if(!player.open||!frame.isConnected||e.source!==frame.contentWindow||e.origin!==location.origin||e.data?.type!=='ks-practice'||typeof e.data.right!=='boolean')return;
+  if(!player.open||!frame.isConnected||e.source!==frame.contentWindow||(location.protocol!=='file:'&&e.origin!==location.origin)||e.data?.type!=='ks-practice'||typeof e.data.right!=='boolean')return;
   misses=e.data.right?0:misses+1;
   if(misses>=2){misses=0;signal('support')}
  }
@@ -756,6 +999,6 @@ function observeGame(frame,id){
   }
  },{once:true})
 }
-window.portfolioStudio={get open(){return box.open},project,command,signal,page,observeGame,credits:mute=>opening('credits',{muted:mute})};
+window.portfolioStudio={get open(){return box.open},project,command,signal,page,observeGame};
 
 })();

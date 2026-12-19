@@ -431,7 +431,7 @@ const replyCue=document.createElement('div');
 replyCue.id='kb-dialogue';replyCue.hidden=true;replyCue.setAttribute('aria-hidden','true');
 panel.querySelector('.kb-top').after(replyCue);
 let speaking=null,playToken=0,manual=null,lastLine='',lastChatKey='',bubbleText='',bubbleWidth=0;
-const globalMute=()=>!listenEnabled||el('site-level').value==='0'||el('sound-mute').getAttribute('aria-pressed')==='true';
+const globalMute=()=>el('site-level').value==='0'||el('sound-mute').getAttribute('aria-pressed')==='true';
 const playingVideo=new Set();
 document.addEventListener('play',e=>{if(e.target.tagName==='VIDEO')playingVideo.add(e.target)},true);
 for(const type of ['pause','ended','emptied'])document.addEventListener(type,e=>playingVideo.delete(e.target),true);
@@ -441,11 +441,20 @@ function media(){
  for(const v of playingVideo)if(!v.paused&&!v.ended&&activePage.contains(v))return true;
  return !!openedRecording?.open&&activePage.contains(openedRecording)
 }
+document.addEventListener('ks-sound-change',()=>{
+ narrator.volume=clamp(pref.volume/100*Number(el('site-level').value)/80);
+ if(speaking?.chatVoice){
+  if(globalMute()||!pref.volume)hush();
+  else if(speaking.gain?.gain)speaking.gain.gain.value=narrator.volume
+ }else if(speaking||tour)muteState();
+ if(tour)syncButtons()
+});
 function voiceControls(){
+ syncChapterVolume();
  const b=get('speak');
  b.setAttribute('aria-pressed',String(pref.voice));b.title=pref.voice?'Mute chat narration':'Read chat replies aloud';b.setAttribute('aria-label',b.title);
  get('voice-note').textContent='KelloBot reads replies in Liam’s voice. New wording may take a moment to prepare on this device. The tour has its own mute control.';
- narrator.volume=pref.volume/100;
+ narrator.volume=clamp(pref.volume/100*Number(el('site-level').value)/80);
  if(typeof tour!=='undefined'&&tour)syncButtons()
 }
 function hush(){
@@ -476,7 +485,7 @@ function playClip(key,mode='chat',onFinish=null){
  if(kelActive)silenceKello();
  const token=playToken;
  const job=speaking={key,mode,start:sec(),len:data[key][0],failed:false,token,done:onFinish};
- narrator.src=audioURL(key);narrator.volume=pref.volume/100;
+ narrator.src=audioURL(key);narrator.volume=clamp(pref.volume/100*Number(el('site-level').value)/80);
  const fail=()=>{
   if(token!==playToken||job.failed)return;
   job.failed=true;job.start=(tour?.paused?tour.stopped:sec())-Math.min(narrator.currentTime||0,job.len);narrator.pause();
@@ -486,7 +495,7 @@ function playClip(key,mode='chat',onFinish=null){
  narrator.onended=()=>{if(token===playToken&&!job.failed){hush();onFinish?.()}};
  narrator.onerror=fail;
  narrator.muted=globalMute()||!!tour?.mute;
- narrator.play().then(()=>{if(token===playToken)muteState()}).catch(e=>{if(!tour?.paused)fail()});
+ narrator.play().then(()=>{if(token===playToken)muteState()}).catch(e=>{if(!tour?.paused&&e.name!=='AbortError')fail()});
 }
 
 function currentCue(info,t){
@@ -2372,15 +2381,19 @@ function pauseTour(on){
   if(tour.phase==='gap')tour.until+=gap;
   if(speaking){
    speaking.start+=gap;speaking.lastAdvance=sec();
-   if(!speaking.failed)narrator.play().then(muteState).catch(()=>narrator.onerror?.())
+   if(!speaking.failed){
+    const owner=tour,clip=speaking;
+    narrator.play().then(()=>{if(tour===owner&&speaking===clip)muteState()}).catch(e=>{
+     if(tour===owner&&speaking===clip&&!owner.paused&&e.name!=='AbortError')narrator.onerror?.()
+    })
+   }
   }
  }
  syncButtons()
 }
 function endTour(done=false){
  if(!tour)return;
- const wasFilm=tour.film,filmMuted=tour.mute;
- if(done&&wasFilm)queueMicrotask(()=>window.portfolioStudio?.credits(filmMuted));
+ const wasFilm=tour.film;
  if(wasFilm)shutdownFilm();
  tour=null;hush();hideLine();tourBox.hidden=true;lights.hidden=true;lights.style.opacity='';
  readAt=sec()+13;restAfter=sec()+1.5;ground=null;

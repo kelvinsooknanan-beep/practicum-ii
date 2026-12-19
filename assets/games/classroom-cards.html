@@ -185,7 +185,8 @@ if(!cardListening){
  auto.closest('.read-check').hidden=true;
  get('audio-note').hidden=true;
 }
-const reader=new Audio();
+const reader=new Audio(),gain=Number(params.get('gain')??1);
+if(Number.isFinite(gain))reader.volume=Math.min(1,Math.max(0,gain));
 let token=0,playlist=[id==='scam'?'pick':id+'-intro'];
 function stopReading(){
  token++;reader.onended=reader.onerror=null;reader.pause();
@@ -195,6 +196,7 @@ function stopReading(){
 function readAloud(list=playlist){
  stopReading();
  if(!cardListening||busy||!list.length)return;
+ if(!reader.volume){get('audio-note').textContent='Sound is muted in the portfolio settings.';return}
  const stamp=token;
  listen.setAttribute('aria-pressed','true');get('speak-label').textContent='Stop';
  function fail(){
@@ -388,14 +390,16 @@ function selectColour(i){
  }
 }
 window.addEventListener('message',event=>{
- if(!frame||!wheel.open||event.source!==frame.contentWindow||event.data?.activity!=='wheel-ticket')return;
+ if(!frame||!wheel.open||event.source!==frame.contentWindow||(location.protocol!=='file:'&&event.origin!==location.origin))return;
+ if(event.data?.activity==='wheel-back'){closeWheel();draw.focus();return}
+ if(event.data?.activity!=='wheel-ticket')return;
  const i=event.data.index;
  if(Number.isInteger(i)&&i>=-1&&i<colours.length)selectColour(i);
 });
 function openWheel(){
  selectColour(-1);result.textContent='Spin to choose a colour, then draw your ticket.';
  frame=document.createElement('iframe');frame.title='Four-colour classroom wheel';
- frame.src='colour-wheel.html?pick=1&v=8';get('wheel-holder').replaceChildren(frame);
+ frame.src='colour-wheel.html?pick=1&v=49';get('wheel-holder').replaceChildren(frame);
  wheel.showModal();
 }
 function closeWheel(){
@@ -403,6 +407,12 @@ function closeWheel(){
  if(wheel.open)wheel.close();
 }
 get('leave').onclick=closeWheel;
+window.addEventListener('keydown',e=>{
+ if(e.key!=='Escape'||e.repeat||e.defaultPrevented||wheel.open||document.fullscreenElement||
+    window===parent||!params.has('ksGuide'))return;
+ e.preventDefault();
+ parent.postMessage({type:'ks-card-back'},location.protocol==='file:'?'*':location.origin);
+});
 wheel.oncancel=event=>{event.preventDefault();closeWheel()};
 take.onclick=()=>{
  if(take.disabled||!wheel.open)return;
