@@ -199,7 +199,7 @@ function mesh(ex,ey,n,m){
    if(j<m&&i<n){const a=j*(n+1)+i,b=a+n+1;idx.push(a,a+1,b,a+1,b+1,b)}
   }
  }
- return {v:new Float32Array(points),i:new Uint16Array(idx)}
+ return {v:new Float32Array(points),i:new Uint16Array(idx),grids:[[n,m,0,false]]}
 }
 const palette={},color=c=>palette[c]||(palette[c]=[1,3,5].map(i=>parseInt(c.substr(i,2),16)/255));
 // Parametric surfaces use the same indexed geometry for both renderers.
@@ -211,7 +211,7 @@ function surface(nx,ny,fn,flip=false){
   v.push(...fn(x,y),...normal(flip?cross(B,A):cross(A,B)));
   if(i<nx&&j<ny)idx.push(...(flip?[a,b,a+1,a+1,b,b+1]:[a,a+1,b,a+1,b+1,b]));
  }
- extra.push({v:new Float32Array(v),i:new Uint16Array(idx)});
+ extra.push({v:new Float32Array(v),i:new Uint16Array(idx),grids:[[nx,ny,0,flip]]});
  return extra.length+6
 }
 const sm=x=>cl(x)**2*(3-2*cl(x)), tau=2*pi, signed=(x,p)=>Math.sign(x)*abs(x)**p;
@@ -340,14 +340,16 @@ const nape=surface(100,42,(u,v)=>{
 // Each lock is a curved closed spindle with a ridged face, an offset tip
 // and an independent sweep. Combine by pigment for low draw-call counts.
 function bundle(parts){
+ const grids=[];
  const vs=[],ix=[];
  for(const id of parts){
   const m=extra[id-7],off=vs.length/6;
+  if(m.grids)for(const [x,y,start,rev] of m.grids)grids.push([x,y,off+start,rev]);
   for(const z of m.v)vs.push(z);
   for(const z of m.i)ix.push(z+off);
  }
  if(vs.length>6*65535)throw Error('Character mesh overflow');
- return {v:new Float32Array(vs),i:new Uint16Array(ix)}
+ return {v:new Float32Array(vs),i:new Uint16Array(ix),grids:grids.length?grids:null}
 }
 function sweptHair(){
  const first=extra.length,groups=[[],[],[],[]];
@@ -1791,5 +1793,99 @@ class KelloRig{
  g.end();
  }
 }
+
+// The companion in the room shares the portrait rig, gait solver and materials.
+// Batch body sections into one indexed mesh. One pose upload drives all the joints.
+KelloRig.exhibition=function(T){
+ const puppet=Object.create(KelloRig.prototype),rows=512,store=new Float32Array(12*4*rows);
+ const poseMap=new T.DataTexture(store,12,rows,T.RGBAFormat,T.FloatType);
+ poseMap.magFilter=poseMap.minFilter=T.NearestFilter;poseMap.generateMipmaps=false;
+ const uniforms={poses:{value:poseMap},thighAngles:{value:new T.Vector2()},visibility:{value:1}};
+ const vertexShader='attribute float piece; uniform sampler2D poses; uniform vec2 thighAngles; varying vec3 n,v,localPoint,tint; varying float mat;\n'+
+ 'vec4 fetchPart(float i){return texture2D(poses,vec2((i+.5)/12.,(piece+.5)/512.));}\n'+
+ 'void main(){vec3 pos=position; vec4 A=fetchPart(0.),B=fetchPart(1.),C=fetchPart(2.),D=fetchPart(3.),E=fetchPart(4.);'+
+ 'if(E.w<0.){gl_Position=vec4(2.,2.,2.,1.);return;}'+
+ 'mat3 rot=mat3(A.xyz,B.xyz,C.xyz);vec3 offset=vec3(A.w,B.w,C.w),sz=D.xyz;mat=D.w;tint=E.xyz;'+
+ 'bool cloth=E.w==1.||E.w==2.,coatTail=E.w==2.||E.w==6.,neckSkin=E.w==3.,bentArm=E.w==4.,tailoredLeg=E.w==5.;'+
+ 'mat3 calfRotation=rot,pelvisRotation=rot,ankleRotation=rot;vec3 calfOrigin=offset,pelvisOrigin=offset,ankleOrigin=offset;'+
+ 'if(E.w>0.){A=fetchPart(5.);B=fetchPart(6.);C=fetchPart(7.);calfRotation=mat3(A.xyz,B.xyz,C.xyz);calfOrigin=vec3(A.w,B.w,C.w);pelvisRotation=calfRotation;pelvisOrigin=calfOrigin;}'+
+ 'if(tailoredLeg){A=fetchPart(8.);B=fetchPart(9.);C=fetchPart(10.);ankleRotation=mat3(A.xyz,B.xyz,C.xyz);ankleOrigin=vec3(A.w,B.w,C.w);}'+
+ vert.slice(vert.indexOf(' localPoint=pos;'),vert.indexOf(' if(mat< -1.5)'))+
+ 'n=normalize(normalMatrix*n);vec4 mv=modelViewMatrix*vec4(v,1.);if(mat< -1.5){mv.xy+=n.xy*(-mat-2.)*.295;mv.z-=.005;}gl_Position=projectionMatrix*mv;}';
+ const fragmentShader=frag.replace('uniform vec3 tint;','varying vec3 tint;').replace('uniform float mat;','varying float mat;uniform float visibility;').replace('vec4(color,1.);','vec4(color,visibility);');
+ const material=new T.ShaderMaterial({uniforms,vertexShader,fragmentShader,transparent:true,depthWrite:true});
+ const body=new T.Mesh(new T.BufferGeometry(),material);
+ body.frustumCulled=false;body.renderOrder=5;
+ const pieces=[],slots=new Map(),used=new Uint16Array(raw.length);
+ let clothRoot,hips,changed=true,time=0;
+ function bind(j,t){
+  for(let k=0;k<3;k++,j+=4){store[j]=t[k*3];store[j+1]=t[k*3+1];store[j+2]=t[k*3+2];store[j+3]=t[k+9]}
+ }
+ function add(t,k,x,y,z,c,m,reverse){
+  const code=(k*512+used[k]++)*2+(reverse?1:0);
+  let idx=slots.get(code);
+  if(idx===undefined){
+   idx=pieces.length;slots.set(code,idx);pieces.push({k,reverse});changed=true
+  }
+  if(idx>=rows)return;
+  const j=idx*48;
+  bind(j,t);
+  const tag=t.calf?5:k===sleeve?4:k===faceMesh?3:t===clothRoot?(tails.has(k)?2:1):tails.has(k)?6:0;
+  if(tag>0)bind(j+20,t.calf||t.elbow||t.cervical||hips);
+  if(t.calf)bind(j+32,t.ankle);
+  store[j+12]=x;store[j+13]=y;store[j+14]=z;store[j+15]=m;
+  store[j+16]=c[0];store[j+17]=c[1];store[j+18]=c[2];store[j+19]=tag
+ }
+ function assemble(){
+  const xyz=[],ns=[],id=[],ix=[];
+  for(let q=0;q<pieces.length;q++){
+   const {k,reverse}=pieces[q],s=raw[k];
+   const push=i=>{const t=i*6;xyz.push(s.v[t],s.v[t+1],s.v[t+2]);ns.push(s.v[t+3],s.v[t+4],s.v[t+5]);id.push(q)};
+   const tri=(a,b,c)=>{if(reverse)ix.push(c,b,a);else ix.push(a,b,c)};
+   if(!s.grids){
+    const base=id.length;
+    for(let j=0;j<s.v.length/6;j++)push(j);
+    for(let j=0;j<s.i.length;j+=3)tri(base+s.i[j],base+s.i[j+1],base+s.i[j+2])
+   }else for(const [nx,ny,start,flip] of s.grids){
+    const fixed=k<7,fine=k===faceMesh||k===coat||k===pantLeg||k===sleeve||k===oxford;
+    const nx2=Math.min(nx,k===faceMesh?36:fine?17:fixed?(k===2?8:6):s.grids.length>4?7:Math.min(14,Math.max(6,Math.ceil(nx*.41))));
+    const ny2=Math.min(ny,k===faceMesh?44:fine?20:fixed?4:s.grids.length>4?7:Math.min(16,Math.max(5,Math.ceil(ny*.47))));
+    const base=id.length;
+    for(let j=0;j<=ny2;j++)for(let i=0;i<=nx2;i++){
+     push(start+Math.round(j*ny/ny2)*(nx+1)+Math.round(i*nx/nx2));
+     if(i<nx2&&j<ny2){
+      const a=base+j*(nx2+1)+i,b=a+nx2+1;
+      if(flip){tri(a,b,a+1);tri(a+1,b,b+1)}else{tri(a,a+1,b);tri(a+1,b+1,b)}
+     }
+    }
+   }
+  }
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3));
+  geo.setAttribute('normal',new T.Float32BufferAttribute(ns,3));
+  geo.setAttribute('piece',new T.Float32BufferAttribute(id,1));geo.setIndex(ix);
+  body.geometry.dispose();body.geometry=geo;changed=false
+ }
+ puppet.g={
+  begin(z,chest,pelvis,swing){
+   used.fill(0);hips=pelvis;clothRoot=chest;
+   uniforms.thighAngles.value.set(...swing);
+   for(let i=0;i<pieces.length;i++)store[i*48+19]=-1
+  },
+  draw(t,k,x,y,z,c,m){
+   if(m===7||m===3.25||k===coat||k===sleeve||k===pantLeg||k===oxford)
+    add(t,k,x,y,z,color(m===3.25?'#39182a':'#0b0a20'),m===3.25?-2.009:-2.0065,true);
+   add(t,k,x,y,z,m===8?c:color(c),m,false)
+  },end(){},lip(){}
+ };
+ for(const t of [4.06,0])puppet.draw({action:'Walk',t,phase:.4});
+ puppet.draw({action:'Wave',t:1,phase:.45});
+ assemble();poseMap.needsUpdate=true;
+ return {body,base:-FLOOR/2,update(options,opacity){
+   puppet.draw(options);if(changed)assemble();
+   uniforms.visibility.value=opacity;poseMap.needsUpdate=true;time=options.t
+ },dispose(){body.geometry.dispose();material.dispose();poseMap.dispose()}}
+};
+
 window.KelloRig=Object.assign(KelloRig,{moves,variants,pace,tempo,frame:FRAME});
 })();

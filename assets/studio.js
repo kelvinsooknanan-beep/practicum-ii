@@ -96,7 +96,7 @@ function opening(key,options={}){
   if(!muted&&kb.volume())try{kb.context()}catch{}
  }
  dispose();started=now();
- box.dataset.view=key;box.setAttribute('aria-label','Practicum II · '+(pagesMap[key]||'3D Exhibition'));
+ root.classList.toggle('viewing-room',key==='room');box.dataset.view=key;box.setAttribute('aria-label','Practicum II · '+(pagesMap[key]||'3D Exhibition'));
  qa('[data-pagekey]').forEach(e=>{e.setAttribute('aria-pressed',String(e.dataset.pagekey===key))});
  q('select').value=key==='room'?'':key;q('.xs-back').hidden=true;voiceUI();
  q('.xs-view').replaceChildren();q('.xs-view').scrollTop=0;
@@ -117,7 +117,7 @@ function show(html){
 function close(){
  if(box.open)box.close();
  if(!root.classList.contains('studio-open'))return;
- dispose();releaseWalk();roomMemory=null;cancelAnimationFrame(loop);root.classList.remove('studio-open');
+ dispose();releaseWalk();roomMemory=null;cancelAnimationFrame(loop);root.classList.remove('studio-open','viewing-room');
  kb.restore();q('.xs-view').replaceChildren();siteSound.refresh();cycle()
 }
 function leave(id){close();kb.go(id)}
@@ -282,7 +282,7 @@ function releaseWalk(){
 const pendingAssets=new Map();
 function fetchRoomScript(name){
  if(pendingAssets.has(name))return pendingAssets.get(name);
- const path=name==='cards'?'assets/games/card-sets.js?v=48':'assets/room/'+name+'.js?v='+(name==='walk'?52:49);
+ const path=name==='cards'?'assets/games/card-sets.js?v=48':'assets/room/'+name+'.js?v='+(name==='walk'?53:49);
  const load=new Promise((resolve,reject)=>{
   const s=document.createElement('script');s.src=path;
   s.onload=()=>{s.remove();resolve()};s.onerror=()=>{s.remove();reject(new Error(name))};
@@ -304,6 +304,10 @@ function prepareRoom(){
 }
 const entrance=el('miscellaneous').querySelector('[data-studio="room"]');
 const sceneInfo=()=>({plans:study.plans,game:gameById,goals:[...document.querySelectorAll('#objectives li')].map(e=>e.textContent.trim())});
+el('kit-browse').addEventListener('click',()=>{
+ const gallery=el('kit-photographs');
+ gallery.focus({preventScroll:true});gallery.scrollIntoView({behavior:reducedMotion.matches?'instant':'smooth',block:'start'})
+});
 let prepareTimer=0,preparing=false;
 function canPrime(){
  return activePage?.id==='miscellaneous'&&!box.open&&!document.hidden&&!player.open&&!photoViewer.open&&
@@ -324,6 +328,7 @@ function planRoom(){
  clearTimeout(prepareTimer);
  if(activePage?.id!=='miscellaneous'||document.hidden){stopWarm();return}
  // Let the page transition paint before preparing the room in idle time.
+ entrance.closest('.kit-intro')?.classList.add('kit-present');
  if(canPrime())prepareTimer=setTimeout(warmRoom,160)
 }
 for(const event of ['pointerenter','focus','touchstart'])entrance.addEventListener(event,warmRoom,{passive:true});
@@ -332,22 +337,29 @@ window.addEventListener('pagehide',stopWarm);
 window.addEventListener('pageshow',e=>{if(e.persisted)planRoom()});
 
 function walkView(overview=false){
- const shapes={pin:'M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0ZM9 10a3 3 0 1 0 6 0 3 3 0 1 0-6 0',
+ const shapes={book:'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5Q17 3 12 6v14',pin:'M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0ZM9 10a3 3 0 1 0 6 0 3 3 0 1 0-6 0',
  down:'m6 9 6 6 6-6',grid:'M3 7l9-4 9 4-9 4zM3 12l9 4 9-4M3 17l9 4 9-4',photos:'M3 4h18v16H3zM3 16l6-6 5 5 3-3 4 4M15 8h.1',
  zoom:'M16 16l5 5M3 10a7 7 0 1 0 14 0 7 7 0 1 0-14 0M10 7v6M7 10h6',stand:'M8 20v-7h8l-3-5h-3L6 11M16 4a1.8 1.8 0 1 0 .1 0M3 20h18M17 9l4 4',
  home:'M4 11 12 4l8 7v10h-6v-6h-4v6H4z',help:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M9 9a3 3 0 1 1 5 2c-1 1-2 1-2 3m0 3h.01'};
  const glyph=id=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+shapes[id]+'"/></svg>';
  const ctl=(ico,cmd,lab,word='')=>button(glyph(ico)+word,'walk:'+cmd,'kr-tool',lab);
- const names={overview:'Exhibition overview',entry:'Kelvin’s display',1:'Roll and Decide',2:'Spin the Scam',3:'Mystery Bag',4:'True or False',screen:'Wall projection',banner:'Study banner',tv:'Gaming station',laptop:'Projector desk',room:'Classroom view',chandradat:'Chandradat’s kit',doorway:'Chalkboard & door'};
+ const names={overview:'Exhibition overview',entry:'Kelvin’s display',1:'Roll and Decide',2:'Spin the Scam',3:'Mystery Bag',4:'True or False',screen:'Wall projection',banner:'Study banner',tv:'Gaming station',laptop:'Projector desk',friend:'Wave to KelloBot',threshold:'Entrance',room:'Classroom view',chandradat:'Chandradat’s kit',doorway:'Chalkboard & door'};
  const zones=['entry','screen','1','2','3','4','banner','laptop','tv','room','chandradat','doorway'];
  function locationName(k){return /^board/.test(k)?'Lesson '+k.slice(5)+' objectives':names[k]||''}
  show('<div class="kr"><canvas tabindex="0" aria-label="First-person view of the Individual Study Kit Display. Drag to look, tap the floor to walk, or choose a stop from Walk to."></canvas>'+
+ '<div class="kr-loading" role="status"><div class="kr-pass">'+
+ '<div class="kr-preview" aria-hidden="true"></div><div class="kr-pass-copy">'+
+ '<div class="kr-stamp">'+glyph('grid')+' CPCE &nbsp; / &nbsp; PRACTICUM II</div>'+
+ '<strong>Individual Study Kit Display</strong><div class="kr-progress"><i></i></div>'+
+ '<div class="kr-stage">Preparing the exhibition…</div></div></div></div>'+
  '<div class="kr-top"><div>'+button(glyph('pin')+'Walk to'+glyph('down'),'walk:menu','kr-menu')+'</div><div>'+
- ctl('grid','orbit','Exhibition overview','<span>Overview</span>')+ctl('photos','photos','Original photographs','<span>Photos</span>')+ctl('help','help','How to explore')+'</div></div>'+
+ ctl('book','objectives','Read objectives','<span>Objectives</span>')+ctl('grid','orbit','Exhibition overview','<span>Overview</span>')+ctl('photos','photos','Original photographs','<span>Photos</span>')+ctl('help','help','How to explore')+'</div></div>'+
  '<section class="kr-pop" hidden></section><div class="kr-aim"></div><div role="status" class="kr-info">Preparing the display…</div>'+
  '<div class="kr-stick" aria-hidden="true"><i></i></div><div class="kr-tools">'+ctl('home','home','Return to the entrance')+ctl('stand','stand','Crouch')+ctl('zoom','zoom','Zoom in')+'</div>'+
  '<div class="kr-hint" hidden></div><section aria-live="polite" aria-label="Display details" class="kr-sheet" hidden></section><div class="kr-inspect" hidden></div></div>');
  const host=q('.kr'),panel=q('.kr-pop'),card=q('.kr-sheet'),info=q('.kr-info'),menuBtn=q('.kr-menu');let canvas=q('.kr canvas');
+ const loader=q('.kr-loading'),label=q('.kr-stage'),bar=q('.kr-progress i');
+ const mark=(phase,text)=>{bar.style.transform='scaleX('+phase+')';label.textContent=text};
  let active=true,room=null,pop='',selected='',timer,fallback=false,parked=false,queued=null;
 // An activity can be opened by its physical prop or from the station's accessible controls.
  const kinds=['','roll','scam','mystery','true-false'],verbs=['','Roll the dice','Draw a ticket','Draw from the bag','Turn a card'];
@@ -640,15 +652,28 @@ function walkView(overview=false){
  goBack=cancel;q('.xs-back').hidden=true;
  const x=button(iconSVG('close'),'walk:dismiss','kr-x','Dismiss');
  const options=()=>zones.map((k,i)=>button('<b>'+([1,2,3,4].includes(+k)?'0'+k:glyph(i===0?'home':'pin'))+'</b>'+locationName(k),'visit:'+k,selected===k?'is-on':'')).join('');
+ function reader(n){
+  if(guide){room?.freeze();endWalk()}requested=null;queued=null;
+  room?.neutral();blank();toast('');pop='objectives';panel.hidden=false;
+  panel.classList.add('kr-reader');
+  const content=n?study.plans[n].objectives:sceneInfo().goals;
+  const topic=['Objectives of the study','Digital Citizenship','Online Dangers','Respecting Others’ Work Online','Rights and Responsibilities of Digital Citizens'][n];
+  panel.innerHTML=x+tag('Display reader')+
+   '<div class="kr-index" role="group" aria-label="Choose objectives">'+[0,1,2,3,4].map(i=>chip(i?'Lesson '+i:'Study','goals:'+i,i===n)).join('')+
+   '</div><h3 tabindex="-1">'+esc(topic)+'</h3><ol>'+content.map(s=>'<li>'+esc(s)+'</li>').join('')+'</ol>'+
+   button(glyph('pin')+'Go to this '+(n?'board':'banner'),'visit:'+(n?'board'+n:'banner'),'xs-primary');
+  panel.scrollTop=0;q('h3',panel).focus({preventScroll:true})
+ }
  function popup(which){
   queued=null;
   if(which===pop){blank();return}
   blank();pop=which;toast('');room?.neutral();panel.hidden=false;
+  panel.classList.remove('kr-reader');
   const menu=pop==='menu';
   menuBtn.setAttribute('aria-expanded',String(menu));
   panel.innerHTML=x+tag(menu?'Individual Study Kit Display':'First-person controls')+(menu?
    button(iconSVG('play')+'Four-lesson walkthrough','walk:guide','kr-guide')+'<div class="kr-places">'+options()+'</div><div class="kr-row">'+[1,2,3,4].map(n=>button('Objectives '+n,'visit:board'+n)).join('')+'</div>':
-   '<h3>Explore the room</h3><p>Drag to look around. Tap the floor to walk or use the thumbstick. Pinch or use the mouse wheel to zoom. Select a printed plan or handout to read it. Select a game poster to play. Tap the dice, a coloured container, the orange bag or a blue card to try a classroom question. Drag the card to tilt it.</p><p>Choose <b>Walk to</b> for a short walkthrough with KelloBot or pick any stop. Select the wall projection to change slides. Open <b>Photos</b> to compare your view with the exhibition, then choose <b>Return to room</b>.</p><p><b>W A S D</b> to move, arrow keys to move or turn, <b>Page Up / Down</b> to tilt, <b>C</b> to crouch, <b>Z</b> to zoom and <b>E</b> to select the centre.</p>');
+   '<h3>Explore the room</h3><p>Drag to look around. Tap the floor to walk or use the thumbstick. Open the book to read the objectives from anywhere. Tap KelloBot to say hello. Pinch or use the mouse wheel to zoom. Select a printed plan or handout to read it. Select a game poster to play. Tap the dice, a coloured container, the orange bag or a blue card to try a classroom question. Drag the card to tilt it.</p><p>Choose <b>Walk to</b> for a short walkthrough with KelloBot or pick any stop. Select the wall projection to change slides. Open <b>Photos</b> to compare your view with the exhibition, then choose <b>Return to room</b>.</p><p><b>W A S D</b> to move, arrow keys to move or turn, <b>Page Up / Down</b> to tilt, <b>C</b> to crouch, <b>Z</b> to zoom and <b>E</b> to select the centre.</p>');
   panel.scrollTop=0
  }
  const sounds=['room','dice','wheel','bag','truth'];
@@ -661,7 +686,7 @@ function walkView(overview=false){
   }
   if(guide&&k!==String(guide.n))endWalk();
   if(k==='overview'){toast('Drag to orbit  ·  Select an item or tap the floor to walk');return}
-  if(['floor','room','entry','chandradat','doorway'].includes(k))return;
+  if(['floor','room','threshold','entry','chandradat','doorway'].includes(k))return;
   const n=k.startsWith('board')?Number(k.slice(5)):Number(k);
   let label='',items='',extra='',line='';
   if(n){
@@ -708,7 +733,9 @@ function walkView(overview=false){
   reduced:()=>reducedMotion.matches,arrive,begin:k=>{hushStudio();spoken='';hide();if(k==='overview')toast('Exhibition overview',0);else if(k!=='floor')toast('Walking to '+locationName(k),0)},message:toast,
   frame:()=>{
    if(host.classList.contains('kr-ready'))return;
-   host.classList.add('kr-ready');
+   mark(1,'Welcome to the exhibition');
+   host.classList.add('kr-ready');loader.setAttribute('aria-hidden','true');
+   setTimeout(()=>loader.remove(),850);
    if(!pop&&!info.hidden&&info.textContent==='Preparing the display…'){
     toast(matchMedia('(pointer:coarse)').matches?'Drag to look  ·  Tap the floor to walk':'Drag to look  ·  WASD to walk  ·  Select an object',6200)
    }
@@ -733,6 +760,10 @@ function walkView(overview=false){
     if(!active||!card.contains(b))return;
     if(!hasCards())return retry();refreshTools(b,k)
    }).catch(retry);return
+  }
+  if(a==='goals'||a==='walk'&&k==='objectives'){
+   if(a==='walk'&&pop==='objectives'){blank();canvas.focus({preventScroll:true});return}
+   reader(a==='goals'?+k:/^board/.test(selected)?+selected.slice(5):0);return
   }
   if(a==='footage'){playFilm(+k);return}
   if(a==='draw'){draw(+k);return}
@@ -776,18 +807,23 @@ function walkView(overview=false){
   if(k==='dismiss'){blank();canvas.focus({preventScroll:true});return}
   if(!room)return;
   blank();canvas.focus({preventScroll:true});
-  if(k==='home')room.focus('entry');else room.cmd(k)
+  if(k==='home')room.focus('threshold');else room.cmd(k)
  };
  // Esc dismisses the open sheet before closing the studio.
  on(box,'cancel',e=>{if(pop||!card.hidden)e.preventDefault()});
- prepareRoom().then(()=>{
+ const openingFrame=window.KitRoom&&window.THREE?null:new Promise(resolve=>requestAnimationFrame(resolve));
+ Promise.all([prepareRoom(),openingFrame]).then(()=>{
+  if(!active)return;
+  mark(.56,'Setting up the classroom…');
+  return new Promise(resolve=>requestAnimationFrame(resolve))
+ }).then(()=>{
   if(!active)return;
   room=window.KitRoom(window.THREE,host,api);canvas=host.querySelector('canvas');
   if(overview)room.focus('overview',true);
   else if(roomMemory)room.restore(roomMemory);
   const voice=!queued&&!roomMemory;
   if(queued){const next=queued;queued=null;handle(...next)}
-  room.present();
+  mark(.86,'Lighting the room…');room.present();
   if(voice&&active)speak('room')
  }).catch(e=>{console.warn('Walkthrough unavailable',e.message);failure()})
 }
