@@ -89,6 +89,8 @@ function opening(key,options={}){
  if(key==='room'){
   if(activePage.id!=='miscellaneous')return leave('miscellaneous')
  }else if(!Object.prototype.hasOwnProperty.call(pagesMap,key))return;
+ if(key==='room'&&(options.photo??-1)<0&&!options.unavailable)screenVisit.begin();
+ else if(key!=='room'||options.unavailable)screenVisit.end();
  qa('.xs-help').forEach(n=>n.remove());
  if(!box.open){
   showMenu(false);if(settings.open)settings.close();
@@ -116,6 +118,7 @@ function show(html){
  const body=q('.xs-view');body.innerHTML=html;body.scrollTop=0
 }
 function close(){
+ screenVisit.end();
  if(box.open)box.close();
  if(!root.classList.contains('studio-open'))return;
  dispose();releaseWalk();roomMemory=null;cancelAnimationFrame(loop);root.classList.remove('studio-open','viewing-room');
@@ -132,6 +135,96 @@ box.id='study-studio';box.setAttribute('aria-label','Explore Practicum II');
 box.innerHTML='<header class="xs-head"><span class="xs-logo">'+iconSVG('kit')+' Practicum II</span><span class="xs-visit">'+iconSVG('kit')+'<span><small>3D Exhibition</small>Individual Study Kit Display</span></span>'+button(iconSVG('back'),'back','xs-tool xs-back','Back')+'<nav aria-label="Practicum activities" class="xs-nav">'+Object.entries(pagesMap).map(([key,name])=>'<button data-pagekey="'+key+'" data-do="open:'+key+'">'+iconSVG(key)+name+'</button>').join('')+'</nav><select aria-label="Choose an experience">'+Object.entries(pagesMap).map(([key,name])=>'<option value="'+key+'">'+name+'</option>').join('')+'</select>'+button('','mute','xs-tool xs-voice','Mute KelloBot')+button(iconSVG('close'),'close','xs-tool xs-close','Close experience')+'</header><div class="xs-view" tabindex="-1"></div>';
 document.body.append(box);
 const body=q('.xs-view');
+// Only the 3D visit owns this session. Never leave a visitor's existing
+// full screen mode or take it back from a game or a video player.
+const screenVisit=(()=>{
+ const html=document.documentElement;
+ const full=()=>document.fullscreenElement||document.webkitFullscreenElement;
+ const request=html.requestFullscreen||html.webkitRequestFullscreen;
+ const exit=document.exitFullscreen||document.webkitExitFullscreen;
+ const mobile=()=>{
+  const ua=navigator.userAgent;
+  if(/Windows (NT|95|98)/i.test(ua))return false;
+  if(/iPad|iPhone|iPod|Android|Mobile/i.test(ua)||navigator.userAgentData?.mobile)return true;
+  if(!navigator.maxTouchPoints)return false;
+  if(/MacIntel/.test(navigator.platform))return true;
+  return matchMedia('(pointer:coarse) and (hover:none)').matches&&
+   !matchMedia('(any-pointer:fine)').matches&&Math.min(screen.width,screen.height)<950
+ };
+ const portrait=matchMedia('(orientation:portrait)');
+ const control=document.createElement('button');
+ control.type='button';control.className='xs-tool kr-expand';control.hidden=true;
+ q('.xs-close').before(control);
+ let session=null;
+ function label(){
+  const current=full();
+  control.hidden=!session||!request||!exit||document.fullscreenEnabled===false||
+    !!current&&current!==html||!!current&&!session.owned;
+  const title=current?'Exit full screen':'Enter full screen';
+  if(control.title===title)return;
+  control.title=title;control.setAttribute('aria-label',title);
+  control.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+(current?'M9 3v6H3m12-6v6h6M9 21v-6H3m12 6v-6h6':'M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5')+'"/></svg>'
+ }
+ function unlock(s){
+  if(s?.locked)try{screen.orientation.unlock()}catch{}
+  if(s)s.locked=false
+ }
+ // Fullscreen puts its element above any already open dialog. Raise the
+ // same modal in the same task, preserving the canvas and focused control.
+ function raise(s){
+  if(!s?.owned||s.stacked||full()!==html)return;
+  s.stacked=true;
+  if(!box.open||player.open)return;
+  const focus=document.activeElement;
+  box.close();box.showModal();
+  if(focus&&box.contains(focus))focus.focus({preventScroll:true})
+ }
+ function orient(s){
+  if(!s||s!==session||s.locked||!s.phone||!screen.orientation?.lock||full()!==html||!s.owned)return;
+  s.locked=true;
+  try{Promise.resolve(screen.orientation.lock('landscape')).catch(()=>{s.locked=false})}catch{s.locked=false}
+ }
+ function leave(s){
+  unlock(s);
+  if(!s?.owned||full()!==html||!exit)return;
+  s.owned=false;
+  try{Promise.resolve(exit.call(document)).catch(()=>{})}catch{}
+ }
+ function enter(s){
+  if(!s||!request||full()||document.fullscreenEnabled===false){label();return}
+  s.stacked=false;s.owned=true;
+  const denied=()=>{s.owned=false;if(session===s)label()};
+  try{
+   const result=request.call(html,{navigationUI:'hide'});
+   Promise.resolve(result).then(()=>{
+    if(s!==session){if(!session)leave(s);return}
+    raise(s);orient(s);label()
+   },denied)
+  }catch{denied()}
+ }
+ function changed(){
+  if(!session)return;
+  if(!full()){unlock(session);session.owned=false}
+  else {raise(session);orient(session)}
+  label()
+ }
+ document.addEventListener('fullscreenchange',changed);
+ document.addEventListener('webkitfullscreenchange',changed);
+ control.onclick=()=>{if(!session)return;if(full())leave(session);else enter(session)};
+ function begin(){
+  if(session)return;
+  session={owned:false,locked:false,phone:mobile()};
+  label();
+  // Keep the request inside the Enter click, before any asset or audio promises.
+  enter(session)
+ }
+ function end(){
+  const s=session;session=null;
+  leave(s);label()
+ }
+ return {begin,end,mobile,phone:()=>session?.phone??mobile(),portrait}
+})();
+
 box.addEventListener('cancel',e=>{e.preventDefault();if(goBack)goBack();else close()});
 box.addEventListener('close',()=>{if(!box.open)close()});
 q('select').onchange=e=>opening(e.target.value);
@@ -283,7 +376,7 @@ function releaseWalk(){
 const pendingAssets=new Map();
 function fetchRoomScript(name){
  if(pendingAssets.has(name))return pendingAssets.get(name);
- const path=name==='cards'?'assets/games/card-sets.js?v=48':'assets/room/'+name+'.js?v='+(name==='walk'?55:49);
+ const path=name==='cards'?'assets/games/card-sets.js?v=48':'assets/room/'+name+'.js?v='+(name==='walk'?56:49);
  const load=new Promise((resolve,reject)=>{
   const s=document.createElement('script');s.src=path;
   s.onload=()=>{s.remove();resolve()};s.onerror=()=>{s.remove();reject(new Error(name))};
@@ -305,10 +398,7 @@ function prepareRoom(){
 }
 const entrance=el('miscellaneous').querySelector('[data-studio="room"]');
 const sceneInfo=()=>({plans:study.plans,game:gameById,goals:[...document.querySelectorAll('#objectives li')].map(e=>e.textContent.trim())});
-el('kit-browse').addEventListener('click',()=>{
- const gallery=el('kit-photographs');
- gallery.focus({preventScroll:true});gallery.scrollIntoView({behavior:reducedMotion.matches?'instant':'smooth',block:'start'})
-});
+entrance.closest('.kit-intro').classList.toggle('kit-mobile',screenVisit.mobile());
 let prepareTimer=0,preparing=false;
 function canPrime(){
  return activePage?.id==='miscellaneous'&&!box.open&&!document.hidden&&!player.open&&!photoViewer.open&&
@@ -348,20 +438,88 @@ function walkView(overview=false){
  const zones=['entry','screen','1','2','3','4','banner','laptop','tv','room','chandradat','doorway'];
  function locationName(k){return /^board/.test(k)?'Lesson '+k.slice(5)+' objectives':names[k]||''}
  show('<div class="kr"><canvas tabindex="0" aria-label="First-person view of the Individual Study Kit Display. Drag to look, tap the floor to walk, or choose a stop from Walk to."></canvas>'+
- '<div class="kr-loading" role="status"><div class="kr-pass">'+
- '<div class="kr-preview" aria-hidden="true"></div><div class="kr-pass-copy">'+
- '<div class="kr-stamp">'+glyph('grid')+' CPCE &nbsp; / &nbsp; PRACTICUM II</div>'+
- '<strong>Individual Study Kit Display</strong><div class="kr-progress"><i></i></div>'+
- '<div class="kr-stage">Preparing the exhibition…</div></div></div></div>'+
+ "<div class=\"kr-loading\" role=\"status\" aria-live=\"polite\"><div class=\"kr-grid\"></div><div class=\"kr-welcome\"><div class=\"kr-copy\"><div class=\"kr-overline\"><i></i> CPCE &nbsp; / &nbsp; Practicum II</div><strong>Individual Study<br><span>Kit Display</span></strong><div class=\"kr-status\"><div class=\"kr-progress\" aria-hidden=\"true\"><i></i></div><div class=\"kr-note\"><span class=\"kr-stage\">Preparing the exhibition…</span><span class=\"kr-steps\" aria-hidden=\"true\"><i></i><i></i><i></i></span></div></div></div><div class=\"kr-island\"><svg class=\"kr-model\" width=\"720\" height=\"560\" viewBox=\"0 0 720 560\" aria-hidden=\"true\" xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" stroke-linejoin=\"round\" stroke-linecap=\"round\"><defs><linearGradient id=\"v56left\" x2=\"1\" y2=\".62\"><stop stop-color=\"#394f91\"/><stop offset=\"1\" stop-color=\"#242566\"/></linearGradient><linearGradient id=\"v56right\" x1=\"1\" x2=\".2\" y2=\".84\"><stop stop-color=\"#6c5bb1\"/><stop offset=\"1\" stop-color=\"#292c65\"/></linearGradient><linearGradient id=\"v56tile\" x2=\".5\" y2=\"1\"><stop stop-color=\"#243d79\"/><stop offset=\".62\" stop-color=\"#333577\"/><stop offset=\"1\" stop-color=\"#191f54\"/></linearGradient><linearGradient id=\"v56paper\" x2=\"0\" y2=\"1\"><stop stop-color=\"#e8ffff\"/><stop offset=\"1\" stop-color=\"#7eafff\"/></linearGradient><linearGradient id=\"v56cast\" x2=\".8\" y2=\"1\"><stop stop-color=\"#ceffff\" stop-opacity=\".24\"/><stop offset=\"1\" stop-color=\"#57baff\" stop-opacity=\".03\"/></linearGradient><radialGradient id=\"v56light\"><stop stop-color=\"#4efff5\" stop-opacity=\".42\"/><stop offset=\"1\" stop-color=\"#4abfff\" stop-opacity=\"0\"/></radialGradient><radialGradient id=\"v56aura\"><stop stop-color=\"#957afa\" stop-opacity=\".48\"/><stop offset=\"1\" stop-color=\"#5856ff\" stop-opacity=\"0\"/></radialGradient></defs><ellipse cx=\"360\" cy=\"350\" rx=\"357\" ry=\"210\" fill=\"url(#v56aura)\"/><g stroke=\"#8f9aff\"><ellipse cx=\"360\" cy=\"342\" rx=\"349\" ry=\"189\" stroke-opacity=\".21\"/><ellipse cx=\"360\" cy=\"342\" rx=\"334\" ry=\"179\" stroke-dasharray=\"1 9\" stroke-opacity=\".63\" stroke-width=\"2\"/></g><g class=\"kr-trace\" stroke-width=\"2\" stroke=\"#7eefff\"><ellipse cx=\"360\" cy=\"342\" rx=\"349\" ry=\"189\" stroke-dasharray=\"123 655 44 520 76 454\"/></g><circle cx=\"10.8\" cy=\"342\" r=\"3.4\" fill=\"#a2faf6\"/><circle cx=\"709.2\" cy=\"342\" r=\"3.4\" fill=\"#a2faf6\"/><g class=\"kr-build\"><polygon points=\"656.4,341.7 360.0,489.9 360.0,478.4 656.4,330.2\" fill=\"#3c4698\" stroke=\"#93aaff\" stroke-width=\"1.35\"/><polygon points=\"63.6,341.7 360.0,489.9 360.0,478.4 63.6,330.2\" fill=\"#1d2252\" stroke=\"#93aaff\" stroke-width=\"1.35\"/><polygon points=\"360.0,182.0 63.6,330.2 360.0,478.4 656.4,330.2\" fill=\"url(#v56tile)\" stroke=\"#93aaff\" stroke-width=\"1.35\"/><polyline points=\"63.6,347.0 360.0,495.2 656.4,347.0\" stroke=\"#63e4ef\" stroke-width=\"1.6\" opacity=\"0.84\"/><polyline points=\"335.3,194.3 631.7,342.5\" stroke=\"#a6dfff\" stroke-width=\"0.7\" opacity=\"0.28\"/><polyline points=\"384.7,194.3 88.3,342.5\" stroke=\"#a6dfff\" stroke-width=\"0.7\" opacity=\"0.28\"/><polyline points=\"310.6,206.7 607.0,354.9\" stroke=\"#a6dfff\" stroke-width=\"0.7\" opacity=\"0.28\"/><polyline points=\"409.4,206.7 113.0,354.9\" stroke=\"#a6dfff\" stroke-width=\"0.7\" opacity=\"0.28\"/><polyline points=\"285.9,219.1 582.3,367.2\" stroke=\"#a6dfff\" stroke-width=\"0.7\" opacity=\"0.28\"/><polyline points=\"434.1,219.1 137.7,367.2\" stroke=\"#a6dfff\" stroke-width=\"0.7\" opacity=\"0.28\"/><polyline points=\"261.2,231.4 557.6,379.6\" stroke=\"#a6dfff\" stroke-width=\"0.7\" opacity=\"0.28\"/><polyline points=\"458.8,231.4 162.4,379.6\" stroke=\"#a6dfff\" stroke-width=\"0.7\" opacity=\"0.28\"/><polyline points=\"236.5,243.8 532.9,392.0\" stroke=\"#a6dfff\" stroke-width=\"0.7\" opacity=\"0.28\"/><polyline points=\"483.5,243.8 187.1,392.0\" stroke=\"#a6dfff\" stroke-width=\"0.7\" opacity=\"0.28\"/><polyline points=\"211.8,256.1 508.2,404.3\" stroke=\"#a6dfff\" stroke-width=\"0.7\" opacity=\"0.28\"/><polyline points=\"508.2,256.1 211.8,404.3\" stroke=\"#a6dfff\" stroke-width=\"0.7\" opacity=\"0.28\"/><polyline points=\"187.1,268.4 483.5,416.6\" stroke=\"#a6dfff\" stroke-width=\"0.7\" opacity=\"0.28\"/><polyline points=\"532.9,268.4 236.5,416.6\" stroke=\"#a6dfff\" stroke-width=\"0.7\" opacity=\"0.28\"/><polyline points=\"162.4,280.8 458.8,429.0\" stroke=\"#a6dfff\" stroke-width=\"0.7\" opacity=\"0.28\"/><polyline points=\"557.6,280.8 261.2,429.0\" stroke=\"#a6dfff\" stroke-width=\"0.7\" opacity=\"0.28\"/><polyline points=\"137.7,293.1 434.1,441.4\" stroke=\"#a6dfff\" stroke-width=\"0.7\" opacity=\"0.28\"/><polyline points=\"582.3,293.1 285.9,441.4\" stroke=\"#a6dfff\" stroke-width=\"0.7\" opacity=\"0.28\"/><polyline points=\"113.0,305.5 409.4,453.7\" stroke=\"#a6dfff\" stroke-width=\"0.7\" opacity=\"0.28\"/><polyline points=\"607.0,305.5 310.6,453.7\" stroke=\"#a6dfff\" stroke-width=\"0.7\" opacity=\"0.28\"/><polyline points=\"88.3,317.9 384.7,466.1\" stroke=\"#a6dfff\" stroke-width=\"0.7\" opacity=\"0.28\"/><polyline points=\"631.7,317.9 335.3,466.1\" stroke=\"#a6dfff\" stroke-width=\"0.7\" opacity=\"0.28\"/><polygon points=\"360.0,182.0 63.6,330.2 63.6,188.3 360.0,40.1\" fill=\"url(#v56left)\" stroke=\"#98c7ff\" stroke-width=\"1.6\"/><polygon points=\"360.0,182.0 656.4,330.2 656.4,188.3 360.0,40.1\" fill=\"url(#v56right)\" stroke=\"#beb6ff\" stroke-width=\"1.6\"/><polyline points=\"63.6,188.3 360.0,40.1 656.4,188.3\" stroke=\"#c7ebff\" stroke-width=\"3\" opacity=\"1\"/><polyline points=\"63.6,325.3 360.0,177.1 656.4,325.3\" stroke=\"#928cee\" stroke-width=\"2\" opacity=\"0.8\"/><polygon points=\"353.2,75.9 324.7,90.2 324.7,66.0 353.2,51.8\" fill=\"#8edcec\" stroke=\"#d8fdff\" stroke-width=\"1.2\"/><polygon points=\"353.2,73.5 324.7,87.7 324.7,85.1 353.2,70.9\" fill=\"#5484b6\"/><polygon points=\"353.2,66.7 324.7,81.0 324.7,78.4 353.2,64.1\" fill=\"#5484b6\"/><polygon points=\"353.2,60.0 324.7,74.2 324.7,71.6 353.2,57.3\" fill=\"#5484b6\"/><polygon points=\"321.6,91.7 293.1,106.0 293.1,81.8 321.6,67.5\" fill=\"#8edcec\" stroke=\"#d8fdff\" stroke-width=\"1.2\"/><polygon points=\"321.6,89.3 293.1,103.5 293.1,100.9 321.6,86.6\" fill=\"#5484b6\"/><polygon points=\"321.6,82.5 293.1,96.7 293.1,94.1 321.6,79.9\" fill=\"#5484b6\"/><polygon points=\"321.6,75.7 293.1,90.0 293.1,87.4 321.6,73.1\" fill=\"#5484b6\"/><polygon points=\"290.1,107.5 261.6,121.7 261.6,97.5 290.1,83.3\" fill=\"#8edcec\" stroke=\"#d8fdff\" stroke-width=\"1.2\"/><polygon points=\"290.1,105.0 261.6,119.3 261.6,116.7 290.1,102.4\" fill=\"#5484b6\"/><polygon points=\"290.1,98.3 261.6,112.5 261.6,109.9 290.1,95.6\" fill=\"#5484b6\"/><polygon points=\"290.1,91.5 261.6,105.7 261.6,103.1 290.1,88.9\" fill=\"#5484b6\"/><polygon points=\"258.5,123.3 230.0,137.5 230.0,113.3 258.5,99.1\" fill=\"#8edcec\" stroke=\"#d8fdff\" stroke-width=\"1.2\"/><polygon points=\"258.5,120.8 230.0,135.1 230.0,132.4 258.5,118.2\" fill=\"#5484b6\"/><polygon points=\"258.5,114.0 230.0,128.3 230.0,125.7 258.5,111.4\" fill=\"#5484b6\"/><polygon points=\"258.5,107.3 230.0,121.5 230.0,118.9 258.5,104.6\" fill=\"#5484b6\"/><polygon points=\"227.0,139.0 198.5,153.3 198.5,129.1 227.0,114.8\" fill=\"#8edcec\" stroke=\"#d8fdff\" stroke-width=\"1.2\"/><polygon points=\"227.0,136.6 198.5,150.8 198.5,148.2 227.0,133.9\" fill=\"#5484b6\"/><polygon points=\"227.0,129.8 198.5,144.1 198.5,141.4 227.0,127.2\" fill=\"#5484b6\"/><polygon points=\"227.0,123.0 198.5,137.3 198.5,134.7 227.0,120.4\" fill=\"#5484b6\"/><polygon points=\"195.5,154.8 167.0,169.0 167.0,144.9 195.5,130.6\" fill=\"#8edcec\" stroke=\"#d8fdff\" stroke-width=\"1.2\"/><polygon points=\"195.5,152.3 167.0,166.6 167.0,164.0 195.5,149.7\" fill=\"#5484b6\"/><polygon points=\"195.5,145.6 167.0,159.8 167.0,157.2 195.5,143.0\" fill=\"#5484b6\"/><polygon points=\"195.5,138.8 167.0,153.1 167.0,150.4 195.5,136.2\" fill=\"#5484b6\"/><polygon points=\"163.9,170.6 135.4,184.8 135.4,160.6 163.9,146.4\" fill=\"#8edcec\" stroke=\"#d8fdff\" stroke-width=\"1.2\"/><polygon points=\"163.9,168.1 135.4,182.4 135.4,179.7 163.9,165.5\" fill=\"#5484b6\"/><polygon points=\"163.9,161.3 135.4,175.6 135.4,173.0 163.9,158.7\" fill=\"#5484b6\"/><polygon points=\"163.9,154.6 135.4,168.8 135.4,166.2 163.9,152.0\" fill=\"#5484b6\"/><polygon points=\"132.4,186.3 103.9,200.6 103.9,176.4 132.4,162.2\" fill=\"#8edcec\" stroke=\"#d8fdff\" stroke-width=\"1.2\"/><polygon points=\"132.4,183.9 103.9,198.1 103.9,195.5 132.4,181.3\" fill=\"#5484b6\"/><polygon points=\"132.4,177.1 103.9,191.4 103.9,188.7 132.4,174.5\" fill=\"#5484b6\"/><polygon points=\"132.4,170.3 103.9,184.6 103.9,182.0 132.4,167.7\" fill=\"#5484b6\"/><polygon points=\"100.8,202.1 72.3,216.4 72.3,192.2 100.8,177.9\" fill=\"#8edcec\" stroke=\"#d8fdff\" stroke-width=\"1.2\"/><polygon points=\"100.8,199.6 72.3,213.9 72.3,211.3 100.8,197.0\" fill=\"#5484b6\"/><polygon points=\"100.8,192.9 72.3,207.1 72.3,204.5 100.8,190.3\" fill=\"#5484b6\"/><polygon points=\"100.8,186.1 72.3,200.4 72.3,197.7 100.8,183.5\" fill=\"#5484b6\"/><polygon points=\"372.2,74.9 376.6,77.2 376.6,59.9 372.2,57.7\" fill=\"#161e4e\" stroke=\"#a8bbff\" stroke-width=\"0.8\"/><polygon points=\"379.0,78.3 383.5,80.6 383.5,63.4 379.0,61.1\" fill=\"#161e4e\" stroke=\"#a8bbff\" stroke-width=\"0.8\"/><polygon points=\"385.8,81.8 390.3,84.0 390.3,66.8 385.8,64.5\" fill=\"#161e4e\" stroke=\"#a8bbff\" stroke-width=\"0.8\"/><polygon points=\"392.7,85.2 397.2,87.4 397.2,70.2 392.7,68.0\" fill=\"#161e4e\" stroke=\"#a8bbff\" stroke-width=\"0.8\"/><polygon points=\"399.5,88.6 404.0,90.8 404.0,73.6 399.5,71.4\" fill=\"#161e4e\" stroke=\"#a8bbff\" stroke-width=\"0.8\"/><polygon points=\"406.4,92.0 410.8,94.3 410.8,77.0 406.4,74.8\" fill=\"#161e4e\" stroke=\"#a8bbff\" stroke-width=\"0.8\"/><polygon points=\"413.2,95.4 417.7,97.7 417.7,80.5 413.2,78.2\" fill=\"#161e4e\" stroke=\"#a8bbff\" stroke-width=\"0.8\"/><polygon points=\"420.0,98.9 424.5,101.1 424.5,83.9 420.0,81.6\" fill=\"#161e4e\" stroke=\"#a8bbff\" stroke-width=\"0.8\"/><polygon points=\"426.9,102.3 431.4,104.5 431.4,87.3 426.9,85.1\" fill=\"#161e4e\" stroke=\"#a8bbff\" stroke-width=\"0.8\"/><polygon points=\"528.7,153.2 533.2,155.4 533.2,138.2 528.7,136.0\" fill=\"#303375\" stroke=\"#b7bfff\" stroke-width=\"0.8\"/><polygon points=\"535.6,156.6 540.0,158.9 540.0,141.6 535.6,139.4\" fill=\"#303375\" stroke=\"#b7bfff\" stroke-width=\"0.8\"/><polygon points=\"542.4,160.0 546.9,162.3 546.9,145.1 542.4,142.8\" fill=\"#303375\" stroke=\"#b7bfff\" stroke-width=\"0.8\"/><polygon points=\"549.2,163.5 553.7,165.7 553.7,148.5 549.2,146.2\" fill=\"#303375\" stroke=\"#b7bfff\" stroke-width=\"0.8\"/><polygon points=\"556.1,166.9 560.6,169.1 560.6,151.9 556.1,149.7\" fill=\"#303375\" stroke=\"#b7bfff\" stroke-width=\"0.8\"/><polygon points=\"562.9,170.3 567.4,172.5 567.4,155.3 562.9,153.1\" fill=\"#303375\" stroke=\"#b7bfff\" stroke-width=\"0.8\"/><polygon points=\"569.8,173.7 574.2,176.0 574.2,158.7 569.8,156.5\" fill=\"#303375\" stroke=\"#b7bfff\" stroke-width=\"0.8\"/><polygon points=\"576.6,177.1 581.1,179.4 581.1,162.2 576.6,159.9\" fill=\"#303375\" stroke=\"#b7bfff\" stroke-width=\"0.8\"/><polygon points=\"352.4,120.6 288.6,152.5 288.6,114.0 352.4,82.1\" fill=\"#76dfee\" stroke=\"#d6ffff\" stroke-width=\"1.5\"/><polygon points=\"349.0,119.4 293.5,147.1 293.5,116.4 349.0,88.6\" fill=\"#3166ae\"/><polygon points=\"328.1,124.1 328.1,106.4 315.2,121.5\" fill=\"#c3ffff\"/><polygon points=\"367.6,121.0 440.6,157.5 440.6,120.6 367.6,84.1\" fill=\"url(#v56paper)\" stroke=\"#fafaff\" stroke-width=\"1\"/><polygon points=\"373.7,100.3 412.8,119.8 412.8,117.3 373.7,97.8\" fill=\"#404885\"/><polygon points=\"373.7,107.3 430.7,135.8 430.7,133.3 373.7,104.8\" fill=\"#404885\"/><polygon points=\"373.7,114.3 421.6,138.2 421.6,135.7 373.7,111.8\" fill=\"#404885\"/><polygon points=\"364.0,161.0 404.3,181.1 404.3,144.6 364.0,124.5\" fill=\"url(#v56paper)\"/><polygon points=\"364.0,161.0 404.3,181.1 404.3,175.2 364.0,155.0\" fill=\"#f7bc85\"/><polygon points=\"368.2,133.7 400.1,149.6 400.1,147.3 368.2,131.3\" fill=\"#404484\"/><polygon points=\"368.2,139.3 395.5,153.0 395.5,150.6 368.2,137.0\" fill=\"#404484\"/><polygon points=\"368.2,145.0 398.9,160.4 398.9,158.0 368.2,142.6\" fill=\"#404484\"/><polygon points=\"368.2,150.7 388.7,160.9 388.7,158.5 368.2,148.3\" fill=\"#404484\"/><polygon points=\"408.1,183.0 448.4,203.1 448.4,166.6 408.1,146.5\" fill=\"url(#v56paper)\"/><polygon points=\"408.1,183.0 448.4,203.1 448.4,197.2 408.1,177.1\" fill=\"#c99afa\"/><polygon points=\"412.2,155.7 444.2,171.7 444.2,169.3 412.2,153.3\" fill=\"#404484\"/><polygon points=\"412.2,161.4 439.6,175.1 439.6,172.7 412.2,159.0\" fill=\"#404484\"/><polygon points=\"412.2,167.0 443.0,182.4 443.0,180.1 412.2,164.7\" fill=\"#404484\"/><polygon points=\"412.2,172.7 432.8,183.0 432.8,180.6 412.2,170.3\" fill=\"#404484\"/><polygon points=\"356.0,161.0 315.7,181.1 315.7,144.6 356.0,124.5\" fill=\"url(#v56paper)\"/><polygon points=\"356.0,161.0 315.7,181.1 315.7,175.2 356.0,155.0\" fill=\"#57e1c9\"/><polygon points=\"351.8,133.7 319.9,149.6 319.9,147.3 351.8,131.3\" fill=\"#404484\"/><polygon points=\"351.8,139.3 324.5,153.0 324.5,150.6 351.8,137.0\" fill=\"#404484\"/><polygon points=\"351.8,145.0 321.1,160.4 321.1,158.0 351.8,142.6\" fill=\"#404484\"/><polygon points=\"351.8,150.7 331.3,160.9 331.3,158.5 351.8,148.3\" fill=\"#404484\"/><polygon points=\"311.9,183.0 271.6,203.1 271.6,166.6 311.9,146.5\" fill=\"url(#v56paper)\"/><polygon points=\"311.9,183.0 271.6,203.1 271.6,197.2 311.9,177.1\" fill=\"#ff9aca\"/><polygon points=\"307.8,155.7 275.8,171.7 275.8,169.3 307.8,153.3\" fill=\"#404484\"/><polygon points=\"307.8,161.4 280.4,175.1 280.4,172.7 307.8,159.0\" fill=\"#404484\"/><polygon points=\"307.8,167.0 277.0,182.4 277.0,180.1 307.8,164.7\" fill=\"#404484\"/><polygon points=\"307.8,172.7 287.2,183.0 287.2,180.6 307.8,170.3\" fill=\"#404484\"/><polygon points=\"360.0,183.0 237.6,244.1 271.8,261.2 394.2,200.1\" fill=\"#161837\" stroke=\"#998dff\" stroke-width=\"1\"/><polygon points=\"360.0,180.7 335.6,192.9 358.0,204.1 382.5,191.9\" fill=\"#74cdf9\"/><polygon points=\"330.4,195.5 305.9,207.7 328.3,218.9 352.8,206.7\" fill=\"#f6be78\"/><polygon points=\"300.8,210.3 276.3,222.6 298.7,233.8 323.2,221.5\" fill=\"#d299ff\"/><polygon points=\"271.1,225.1 246.6,237.4 269.1,248.6 293.5,236.4\" fill=\"#7efae1\"/><polygon points=\"394.6,200.2 359.6,217.7 420.8,248.3 455.8,230.8\" fill=\"#161837\" stroke=\"#998dff\" stroke-width=\"1\"/><polygon points=\"394.6,198.0 387.6,201.5 410.0,212.7 417.0,209.2\" fill=\"#74cdf9\"/><polygon points=\"386.8,201.9 379.8,205.4 402.3,216.6 409.2,213.1\" fill=\"#f6be78\"/><polygon points=\"379.0,205.8 372.0,209.3 394.5,220.5 401.5,217.0\" fill=\"#d299ff\"/><polygon points=\"371.2,209.7 364.3,213.2 386.7,224.4 393.7,220.9\" fill=\"#7efae1\"/><polygon points=\"394.6,201.5 374.4,211.6 385.6,217.2 405.8,207.1\" fill=\"#a4a5ff\"/><polygon points=\"412.8,210.6 392.7,220.7 403.9,226.3 424.0,216.2\" fill=\"#8aefed\"/><polygon points=\"431.1,219.7 410.9,229.8 422.1,235.4 442.3,225.3\" fill=\"#efe6ff\"/><polygon points=\"192.4,266.8 171.1,277.4 171.1,217.2 192.4,206.5\" fill=\"#6ecce9\" stroke=\"#edecff\" stroke-width=\"1\"/><polygon points=\"187.9,234.6 175.3,240.9 175.3,238.9 187.9,232.6\" fill=\"#49559a\"/><polygon points=\"187.9,227.6 175.3,233.9 175.3,231.9 187.9,225.7\" fill=\"#49559a\"/><polygon points=\"187.9,220.6 175.3,226.9 175.3,225.0 187.9,218.7\" fill=\"#49559a\"/><polygon points=\"168.9,278.6 147.6,289.2 147.6,228.9 168.9,218.3\" fill=\"#c188f7\" stroke=\"#edecff\" stroke-width=\"1\"/><polygon points=\"164.3,246.4 151.8,252.6 151.8,250.7 164.3,244.4\" fill=\"#49559a\"/><polygon points=\"164.3,239.4 151.8,245.7 151.8,243.7 164.3,237.4\" fill=\"#49559a\"/><polygon points=\"164.3,232.4 151.8,238.7 151.8,236.7 164.3,230.5\" fill=\"#49559a\"/><polygon points=\"145.3,290.3 124.0,301.0 124.0,240.7 145.3,230.1\" fill=\"#ff9aa9\" stroke=\"#edecff\" stroke-width=\"1\"/><polygon points=\"140.7,258.1 128.2,264.4 128.2,262.5 140.7,256.2\" fill=\"#49559a\"/><polygon points=\"140.7,251.2 128.2,257.4 128.2,255.5 140.7,249.2\" fill=\"#49559a\"/><polygon points=\"140.7,244.2 128.2,250.5 128.2,248.5 140.7,242.2\" fill=\"#49559a\"/><polygon points=\"121.7,302.1 100.5,312.8 100.5,252.5 121.7,241.9\" fill=\"#afdaff\" stroke=\"#edecff\" stroke-width=\"1\"/><polygon points=\"117.2,269.9 104.6,276.2 104.6,274.2 117.2,268.0\" fill=\"#49559a\"/><polygon points=\"117.2,263.0 104.6,269.2 104.6,267.3 117.2,261.0\" fill=\"#49559a\"/><polygon points=\"117.2,256.0 104.6,262.3 104.6,260.3 117.2,254.0\" fill=\"#49559a\"/><polygon points=\"469.1,233.0 391.9,271.5 423.8,287.5 501.0,248.9\" fill=\"#11163f\" opacity=\"0.54\"/><polyline points=\"404.5,265.0 404.5,233.5\" stroke=\"#8591ce\" stroke-width=\"3.4\" opacity=\"1\"/><polyline points=\"483.1,245.5 483.1,213.9\" stroke=\"#8591ce\" stroke-width=\"3.4\" opacity=\"1\"/><polyline points=\"424.2,274.9 424.2,243.3\" stroke=\"#8591ce\" stroke-width=\"3.4\" opacity=\"1\"/><polygon points=\"488.8,216.2 423.8,248.7 423.8,245.6 488.8,213.1\" fill=\"#403772\" stroke=\"#839add\" stroke-width=\"0.72\"/><polygon points=\"398.0,235.8 423.8,248.7 423.8,245.6 398.0,232.6\" fill=\"#252959\" stroke=\"#839add\" stroke-width=\"0.72\"/><polygon points=\"463.0,200.2 398.0,232.6 423.8,245.6 488.8,213.1\" fill=\"#9b9de3\" stroke=\"#839add\" stroke-width=\"0.72\"/><polygon points=\"497.9,248.9 461.1,267.4 510.1,291.9 547.0,273.4\" fill=\"#11163f\" opacity=\"0.54\"/><polyline points=\"473.6,260.9 473.6,229.3\" stroke=\"#8591ce\" stroke-width=\"3.4\" opacity=\"1\"/><polyline points=\"529.1,270.0 529.1,238.4\" stroke=\"#8591ce\" stroke-width=\"3.4\" opacity=\"1\"/><polyline points=\"510.5,279.3 510.5,247.7\" stroke=\"#8591ce\" stroke-width=\"3.4\" opacity=\"1\"/><polygon points=\"534.8,240.7 510.1,253.1 510.1,249.9 534.8,237.6\" fill=\"#403772\" stroke=\"#839add\" stroke-width=\"0.72\"/><polygon points=\"467.2,231.6 510.1,253.1 510.1,249.9 467.2,228.5\" fill=\"#252959\" stroke=\"#839add\" stroke-width=\"0.72\"/><polygon points=\"491.9,216.1 467.2,228.5 510.1,249.9 534.8,237.6\" fill=\"#9b9de3\" stroke=\"#839add\" stroke-width=\"0.72\"/><polygon points=\"471.0,219.2 445.1,232.1 445.1,230.9 471.0,218.0\" fill=\"#403772\" stroke=\"#839add\" stroke-width=\"0.72\"/><polygon points=\"429.2,224.2 445.1,232.1 445.1,230.9 429.2,222.9\" fill=\"#252959\" stroke=\"#839add\" stroke-width=\"0.72\"/><polygon points=\"455.0,210.0 429.2,222.9 445.1,230.9 471.0,218.0\" fill=\"#9b9de3\" stroke=\"#839add\" stroke-width=\"0.72\"/><polygon points=\"455.0,209.0 471.0,217.0 471.0,200.2 455.0,192.2\" fill=\"#89ffe5\" stroke=\"#213167\" stroke-width=\"1.6\"/><polygon points=\"442.0,225.6 426.4,233.4 426.4,225.6 442.0,217.8\" fill=\"#8483c2\" stroke=\"#839add\" stroke-width=\"0.72\"/><polygon points=\"413.1,226.7 426.4,233.4 426.4,225.6 413.1,218.9\" fill=\"#d9d5ff\" stroke=\"#839add\" stroke-width=\"0.72\"/><polygon points=\"428.7,211.1 413.1,218.9 426.4,225.6 442.0,217.8\" fill=\"#fffaff\" stroke=\"#839add\" stroke-width=\"0.72\"/><g class=\"kr-cast\"><polygon points=\"354.1,120.7 288.4,153.6 288.4,114.6 354.1,81.8 420.4,218.9\" fill=\"url(#v56cast)\"/><polyline points=\"353.2,83.3 421.6,218.8 288.6,152.9\" stroke=\"#8df8f6\" stroke-width=\"0.8\" opacity=\"0.72\"/><ellipse cx=\"418\" cy=\"218\" rx=\"40\" ry=\"31\" fill=\"url(#v56light)\"/></g><polygon points=\"522.3,236.3 519.9,237.4 519.9,214.2 522.3,213.1\" fill=\"#0b173d\" stroke=\"#a2a7ff\" stroke-width=\"0.72\"/><polygon points=\"487.3,221.1 519.9,237.4 519.9,214.2 487.3,197.9\" fill=\"#161a45\" stroke=\"#a2a7ff\" stroke-width=\"0.72\"/><polygon points=\"489.6,196.7 487.3,197.9 519.9,214.2 522.3,213.1\" fill=\"#383d92\" stroke=\"#a2a7ff\" stroke-width=\"0.72\"/><polygon points=\"488.9,220.1 517.9,234.6 517.9,216.0 488.9,201.5\" fill=\"#6bd1ed\"/><polygon points=\"489.6,219.4 496.4,222.8 496.4,217.5 489.6,214.1\" fill=\"#6150b2\"/><polygon points=\"498.9,224.0 505.8,227.4 505.8,222.2 498.9,218.8\" fill=\"#fb7cba\"/><polygon points=\"508.3,228.7 515.1,232.1 515.1,226.9 508.3,223.5\" fill=\"#296bc4\"/><polygon points=\"268.0,294.7 174.6,341.5 220.5,364.4 314.0,317.7\" fill=\"#11163f\" opacity=\"0.54\"/><polyline points=\"187.1,335.0 187.1,303.4\" stroke=\"#8591ce\" stroke-width=\"3.4\" opacity=\"1\"/><polyline points=\"296.2,314.2 296.2,282.7\" stroke=\"#8591ce\" stroke-width=\"3.4\" opacity=\"1\"/><polyline points=\"220.9,351.9 220.9,320.3\" stroke=\"#8591ce\" stroke-width=\"3.4\" opacity=\"1\"/><polygon points=\"301.9,285.0 220.5,325.7 220.5,322.5 301.9,281.9\" fill=\"#9f6fa6\" stroke=\"#839add\" stroke-width=\"0.72\"/><polygon points=\"180.6,305.7 220.5,325.7 220.5,322.5 180.6,302.6\" fill=\"#584a81\" stroke=\"#839add\" stroke-width=\"0.72\"/><polygon points=\"262.0,261.9 180.6,302.6 220.5,322.5 301.9,281.9\" fill=\"#fbc997\" stroke=\"#839add\" stroke-width=\"0.72\"/><polygon points=\"259.7,263.8 248.0,269.7 278.8,285.1 290.5,279.2\" fill=\"#fff1d0\" stroke=\"#f3a686\" stroke-width=\"1\"/><polygon points=\"245.5,270.9 233.8,276.8 264.6,292.2 276.3,286.3\" fill=\"#fff1d0\" stroke=\"#f3a686\" stroke-width=\"1\"/><polygon points=\"231.3,278.0 219.6,283.9 250.4,299.3 262.1,293.4\" fill=\"#fff1d0\" stroke=\"#f3a686\" stroke-width=\"1\"/><polygon points=\"217.2,285.1 205.5,291.0 236.2,306.3 247.9,300.5\" fill=\"#fff1d0\" stroke=\"#f3a686\" stroke-width=\"1\"/><polygon points=\"203.0,292.2 191.3,298.0 222.1,313.4 233.8,307.6\" fill=\"#fff1d0\" stroke=\"#f3a686\" stroke-width=\"1\"/><polygon points=\"304.9,302.7 281.7,314.3 281.7,277.0 304.9,265.4\" fill=\"#403772\" stroke=\"#839add\" stroke-width=\"0.72\"/><polygon points=\"260.8,303.8 281.7,314.3 281.7,277.0 260.8,266.5\" fill=\"#252959\" stroke=\"#839add\" stroke-width=\"0.72\"/><polygon points=\"284.0,254.9 260.8,266.5 281.7,277.0 304.9,265.4\" fill=\"#9b9de3\" stroke=\"#839add\" stroke-width=\"0.72\"/><polygon points=\"300.3,264.6 281.0,274.3 281.0,266.5 300.3,256.8\" fill=\"#a8baff\" stroke=\"#839add\" stroke-width=\"0.72\"/><polygon points=\"264.2,265.9 281.0,274.3 281.0,266.5 264.2,258.1\" fill=\"#bbaaff\" stroke=\"#839add\" stroke-width=\"0.72\"/><polygon points=\"283.6,248.5 264.2,258.1 281.0,266.5 300.3,256.8\" fill=\"#efeeff\" stroke=\"#839add\" stroke-width=\"0.72\"/><defs><g id=\"v56chair\"><path d=\"M-18 -8V9M18 -8V9M0 1V18\" stroke=\"#9aabe0\" stroke-width=\"2.5\"/><path d=\"M-20 -10L0 -20L20 -10L0 0Z\" fill=\"#7377c5\" stroke=\"#b1c4ff\"/><path d=\"M0 0L20 -10V-28L0 -18Z\" fill=\"#232958\" stroke=\"#93adf5\"/><path d=\"M-20 -21L1 -32L8 -28L-13 -17Z\" stroke=\"#d3d2ff\" fill=\"#968cc1\"/></g></defs><polygon points=\"329.6,335.7 306.4,347.3 333.4,360.7 356.6,349.2\" fill=\"#11163f\" opacity=\"0.45\"/><use href=\"#v56chair\" transform=\"translate(333.4,326.1)\"/><polygon points=\"284.0,358.5 260.8,370.1 287.8,383.5 311.0,372.0\" fill=\"#11163f\" opacity=\"0.45\"/><use href=\"#v56chair\" transform=\"translate(287.8,348.9)\"/><polygon points=\"238.4,381.3 215.2,392.9 242.2,406.3 265.4,394.8\" fill=\"#11163f\" opacity=\"0.45\"/><use href=\"#v56chair\" transform=\"translate(242.2,371.7)\"/><polygon points=\"420.8,335.7 397.6,347.3 424.6,360.7 447.8,349.2\" fill=\"#11163f\" opacity=\"0.45\"/><use href=\"#v56chair\" transform=\"translate(424.6,326.1)\"/><polygon points=\"375.2,358.5 352.0,370.1 379.0,383.5 402.2,372.0\" fill=\"#11163f\" opacity=\"0.45\"/><use href=\"#v56chair\" transform=\"translate(379.0,348.9)\"/><polygon points=\"329.6,381.3 306.4,392.9 333.4,406.3 356.6,394.8\" fill=\"#11163f\" opacity=\"0.45\"/><use href=\"#v56chair\" transform=\"translate(333.4,371.7)\"/><polygon points=\"284.0,404.1 260.8,415.7 287.8,429.1 311.0,417.6\" fill=\"#11163f\" opacity=\"0.45\"/><use href=\"#v56chair\" transform=\"translate(287.8,394.5)\"/><polygon points=\"466.4,358.5 443.2,370.1 470.2,383.5 493.4,372.0\" fill=\"#11163f\" opacity=\"0.45\"/><use href=\"#v56chair\" transform=\"translate(470.2,348.9)\"/><polygon points=\"420.8,381.3 397.6,392.9 424.6,406.3 447.8,394.8\" fill=\"#11163f\" opacity=\"0.45\"/><use href=\"#v56chair\" transform=\"translate(424.6,371.7)\"/><polygon points=\"375.2,404.1 352.0,415.7 379.0,429.1 402.2,417.6\" fill=\"#11163f\" opacity=\"0.45\"/><use href=\"#v56chair\" transform=\"translate(379.0,394.5)\"/><polygon points=\"329.6,426.9 306.4,438.5 333.4,451.9 356.6,440.4\" fill=\"#11163f\" opacity=\"0.45\"/><use href=\"#v56chair\" transform=\"translate(333.4,417.3)\"/><circle cx=\"63.6\" cy=\"188.3\" r=\"3.5\" fill=\"#daffff\"/><circle cx=\"656.4\" cy=\"188.3\" r=\"3.5\" fill=\"#daffff\"/><circle cx=\"360.0\" cy=\"40.1\" r=\"3.5\" fill=\"#daffff\"/><g transform=\"translate(582.7,328.3)\"><ellipse rx=\"36\" ry=\"17\" fill=\"url(#v56light)\"/><ellipse rx=\"16\" ry=\"8\" stroke=\"#71fffc\" stroke-width=\"1.8\"/><ellipse rx=\"8\" ry=\"4\" fill=\"#7afcf8\"/><g class=\"kr-pin\"><path d=\"M0 -9 C-2 -14 -15 -24 -15 -33a15 15 0 1 1 30 0C15 -24 2 -14 0 -9Z\" fill=\"#84fff0\" stroke=\"#e3ffff\" stroke-width=\"1.2\"/><circle cy=\"-33\" r=\"6\" fill=\"#1f2a67\"/></g></g></g></svg></div></div></div>"+
  '<div class="kr-top"><div>'+button(glyph('pin')+'Walk to'+glyph('down'),'walk:menu','kr-menu')+'</div><div>'+
  ctl('book','objectives','Read objectives','<span>Objectives</span>')+ctl('grid','orbit','Exhibition overview','<span>Overview</span>')+ctl('photos','photos','Original photographs','<span>Photos</span>')+ctl('help','help','How to explore')+'</div></div>'+
  '<section class="kr-pop" hidden></section><div class="kr-aim"></div><div role="status" class="kr-info">Preparing the display…</div>'+
  '<div class="kr-stick" aria-hidden="true"><i></i></div><div class="kr-tools">'+ctl('home','home','Return to the entrance')+ctl('stand','stand','Crouch')+ctl('zoom','zoom','Zoom in')+'</div>'+
  '<div class="kr-hint" hidden></div><section aria-live="polite" aria-label="Display details" class="kr-sheet" hidden></section><div class="kr-inspect" hidden></div></div>');
  const host=q('.kr'),panel=q('.kr-pop'),card=q('.kr-sheet'),info=q('.kr-info'),menuBtn=q('.kr-menu');let canvas=q('.kr canvas');
- const loader=q('.kr-loading'),label=q('.kr-stage'),bar=q('.kr-progress i');
- const mark=(phase,text)=>{bar.style.transform='scaleX('+phase+')';label.textContent=text};
+ const loader=q('.kr-loading'),bar=q('.kr-progress i');
  let active=true,room=null,pop='',selected='',timer,fallback=false,parked=false,queued=null;
+ // The orientation hint belongs to this visit only. Keep the saved camera
+ // and the audio clock intact when visiting Photos or rotating midway.
+ const touch=screenVisit.phone(),portrait=screenVisit.portrait;
+ host.classList.toggle('kr-touch',touch);
+ const gate=document.createElement('div');
+ gate.className='kr-rotate';
+ gate.hidden=true;gate.setAttribute('role','status');
+ gate.innerHTML='<div class="kr-turn-art" aria-hidden="true"><svg viewBox="0 0 172 172" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">'+
+ '<circle cx="86" cy="86" r="82" stroke-width="1" stroke-dasharray="1 7" opacity=".34"/>'+
+ '<path d="M30 67A60 60 0 0 1 88 26m-8-9 10 9-10 10M142 105a60 60 0 0 1-58 41m8 9-10-9 10-10"/>'+
+ '<g class="kr-phone"><rect x="61" y="41" width="50" height="90" rx="10" fill="#171e50" stroke="#d6e5ff"/><path d="M80 49h12m-14 74h16"/><path d="M72 80l14-8 14 8v15l-14 8-14-8zM73 80l13 8 13-8m-13 8v14" stroke-width="2"/></g></svg></div>'+
+ '<div class="kr-overline">3D exhibition</div><strong>Rotate your device</strong><p>Turn your screen sideways to explore the room.</p><small>If the screen stays upright, switch off rotation lock.</small>';
+ let firstPaint=false,introduce=false,entering=true,turning=false,introTimer=0,removeTimer=0;
+ let opened=performance.now();
+ const note=q('.kr-stage',loader),stageDots=qa('.kr-steps i',loader);
+ function mark(phase,text){
+  if(!loader.isConnected)return;
+  bar.style.transform='scaleX('+phase+')';
+  note.textContent=text;
+  const stage=phase>=.86?3:phase>=.5?2:1;
+  for(let i=0;i<3;i++)stageDots[i].classList.toggle('lit',i<stage);
+  loader.dataset.phase=String(stage)
+ }
+ function reveal(){
+  if(!active||!firstPaint||!entering||turning||parked||document.hidden)return;
+  clearTimeout(introTimer);
+  const remain=opened+(reducedMotion.matches?0:1390)-performance.now();
+  if(remain>10){introTimer=setTimeout(reveal,remain);return}
+  entering=false;mark(1,'Welcome to the exhibition');
+  host.classList.add('kr-ready');loader.setAttribute('aria-hidden','true');host.inert=false;
+  removeTimer=setTimeout(()=>loader.remove(),860);
+  if(!pop&&!info.hidden&&info.textContent==='Preparing the display…'){
+   toast(touch?'Drag to look  ·  Tap the floor to walk':'Drag to look  ·  WASD to walk  ·  Select an object',6200)
+  }
+  if(introduce){introduce=false;speak('room')}
+  if(document.activeElement===body||document.activeElement===box)canvas.focus({preventScroll:true});
+  room?.redraw()
+ }
+ function aspect(){
+  if(!active||parked)return;
+  const next=touch&&portrait.matches;
+  if(next&&!gate.isConnected)body.append(gate);
+  gate.hidden=!next;
+  if(turning!==next){
+   turning=next;
+   room?.neutral();
+   if(turning){
+    clearRead();pauseVoice();q('video',inspect)?.pause()
+   }
+   else {
+    if(entering)opened=performance.now();
+    if(guide&&!guide.paused){guide.tick=now();resumeVoice()}
+    room?.redraw()
+   }
+   displays.tick()
+  }
+  host.inert=turning||entering;
+  reveal()
+ }
+ function paintReady(){
+  if(!firstPaint){
+   firstPaint=true;
+   mark(.95,'Finishing the display…');
+   reveal()
+  }
+ }
+ if(portrait.addEventListener)on(portrait,'change',aspect);
+ else if(portrait.addListener){portrait.addListener(aspect);disposers.push(()=>portrait.removeListener(aspect))}
+ on(window,'resize',aspect,{passive:true});
+ on(document,'visibilitychange',aspect);
+ disposers.push(()=>{clearTimeout(introTimer);clearTimeout(removeTimer);gate.remove()});
+ host.inert=true;mark(.12,'Preparing the exhibition…');
+
 // An activity can be opened by its physical prop or from the station's accessible controls.
  const kinds=['','roll','scam','mystery','true-false'],verbs=['','Roll the dice','Draw a ticket','Draw from the bag','Turn a card'];
  const pots=['Yellow-green','Pink','Green','Orange'],colors=[1,2,3,0];
@@ -580,7 +738,7 @@ function walkView(overview=false){
 
  // Handle the nested activity before Escape reaches the parent exhibition dialog.
  on(window,'keydown',e=>{
-  if(!active||!activity||!box.open||player.open||document.fullscreenElement||e.key!=='Escape')return;
+  if(!active||!activity||!box.open||player.open||(document.fullscreenElement&&document.fullscreenElement!==document.documentElement)||e.key!=='Escape')return;
   e.preventDefault();e.stopPropagation();
   if(!e.repeat)putBack()
  },true);
@@ -622,7 +780,7 @@ function walkView(overview=false){
   guide={n,elapsed:0,ready:false,paused:false,tick:now()};
   blank();room.neutral();canvas.focus({preventScroll:true});room.focus(String(n));
   step=()=>{
-   if(!guide||!guide.ready||guide.paused||pop)return;
+   if(turning||!guide||!guide.ready||guide.paused||pop)return;
    const t=now();guide.elapsed+=cl(t-guide.tick,0,.5);guide.tick=t;
    const meter=q('.kr-meter i');
    if(meter)meter.style.transform='scaleX('+cl(guide.elapsed/12)+')';
@@ -674,7 +832,7 @@ function walkView(overview=false){
   menuBtn.setAttribute('aria-expanded',String(menu));
   panel.innerHTML=x+tag(menu?'Individual Study Kit Display':'First-person controls')+(menu?
    button(iconSVG('play')+'Four-lesson walkthrough','walk:guide','kr-guide')+'<div class="kr-places">'+options()+'</div><div class="kr-row">'+[1,2,3,4].map(n=>button('Objectives '+n,'visit:board'+n)).join('')+'</div>':
-   '<h3>Explore the room</h3><p>Drag to look around. Tap the floor to walk or use the thumbstick. Open the book to read the objectives from anywhere. Tap KelloBot to say hello. Select the monitor to open Kit Arcade or the projection to watch the 10-minute exhibition montage. Walk closer to the projector to hear the music more clearly. Use the music note to mute it separately from KelloBot. Pinch or use the mouse wheel to zoom. Select a printed plan or handout to read it. Select a game poster to play. Tap the dice, a coloured container, the orange bag or a blue card to try a classroom question. Drag the card to tilt it.</p><p>Choose <b>Walk to</b> for a short walkthrough with KelloBot or pick any stop. Select the wall projection to change slides. Open <b>Photos</b> to compare your view with the exhibition, then choose <b>Return to room</b>.</p><p><b>W A S D</b> to move, arrow keys to move or turn, <b>Page Up / Down</b> to tilt, <b>C</b> to crouch, <b>Z</b> to zoom and <b>E</b> to select the centre.</p>');
+   '<h3>Explore the room</h3><p>Drag to look around. '+(touch?'Tap the floor to walk or use the thumbstick.':'Click the floor to walk or move with the WASD keys.')+' Open the book to read the objectives from anywhere. Select KelloBot to say hello. Select the monitor to open Kit Arcade or the projection to watch the 10-minute exhibition montage. Walk closer to the projector to hear the music more clearly. Use the music note to mute it separately from KelloBot. '+(touch?'Pinch to zoom.':'Scroll the mouse wheel to zoom.')+' Select a printed plan or handout to read it. Select a game poster to play. Select the dice, a coloured container, the orange bag or a blue card to try a classroom question. Drag the card to tilt it.</p><p>Choose <b>Walk to</b> for a short walkthrough with KelloBot or pick any stop. Select the wall projection to change slides. Open <b>Photos</b> to compare your view with the exhibition, then choose <b>Return to room</b>.</p>'+(touch?'':'<p><b>W A S D</b> to move, arrow keys to move or turn, <b>Page Up / Down</b> to tilt, <b>C</b> to crouch, <b>Z</b> to zoom and <b>E</b> to select the centre.</p>'));
   panel.scrollTop=0
  }
  const sounds=['room','dice','wheel','bag','truth'];
@@ -789,7 +947,7 @@ function walkView(overview=false){
     const d=distance/1.85;
     const attenuation=.082+.918/(1+d*d);
     const mix=cl(prefs.siteLevel/100)*Math.sqrt(cl(prefs.musicLevel/100));
-    const next=!ready||parked||document.hidden||!wanted()?0:inPlayer()?cl(prefs.siteLevel/100):mix*attenuation*(duck?.22:1)*slider;
+    const next=!ready||turning||entering||parked||document.hidden||!wanted()?0:inPlayer()?cl(prefs.siteLevel/100):mix*attenuation*(duck?.22:1)*slider;
     if(!force&&Math.abs(level-next)<.0003)return;
     const previous=level;level=next;
     if(fader){
@@ -913,12 +1071,15 @@ function walkView(overview=false){
    if(expanded==='projector')return;
    if(score.wanted()||shown.projector&&(!reducedMotion.matches||manual))play();else pause()
   }
+  let resumeProjection=false;
   function tick(){
    if(ended)return;
    score.tick();
-   const stop=!!(parked||player.open||activity?.film||document.hidden);
+   if(turning&&expanded==='projector'&&!video.paused)resumeProjection=true;
+   const stop=!!(turning||parked||player.open||activity?.film||document.hidden);
    if(stop===sleeping)return;
-   sleeping=stop;sync()
+   sleeping=stop;sync();
+   if(!stop&&resumeProjection){resumeProjection=false;if(expanded==='projector')play(true)}
   }
   for(const name in feeds){feeds[name].setAttribute('aria-hidden','true');feeds[name].inert=true}
   // Local files have an opaque origin, so a src allow-list would reject them.
@@ -992,18 +1153,11 @@ function walkView(overview=false){
 
  const api={displays,blank:()=>{endWalk();return blank()},hint,paper:key=>{
   const [kind,id]=key.split(':');hide();launch(id,1,kind==='game',canvas)
- },...sceneInfo(),step:siteSound.kitStep,mode,failure,stop:()=>{requested=null;endWalk();hide()},turn:()=>{requested=null;endWalk();if(!card.hidden)blank();if(!info.hidden)toast('')},busy:()=>displays.showing()||parked||player.open||!!pop||!!activity,paused:()=>displays.showing()||parked||player.open||!!pop&&host.classList.contains('kr-ready')||!!activity?.film,handsOn:hasCards,pick,
+ },...sceneInfo(),step:siteSound.kitStep,mode,failure,stop:()=>{requested=null;endWalk();hide()},turn:()=>{requested=null;endWalk();if(!card.hidden)blank();if(!info.hidden)toast('')},busy:()=>turning||entering||displays.showing()||parked||player.open||!!pop||!!activity,paused:()=>turning||(firstPaint&&entering)||displays.showing()||parked||player.open||!!pop&&host.classList.contains('kr-ready')||!!activity?.film,handsOn:hasCards,pick,
   reduced:()=>reducedMotion.matches,arrive,begin:k=>{hushStudio();spoken='';hide();if(k==='overview')toast('Exhibition overview',0);else if(k!=='floor')toast('Walking to '+locationName(k),0)},message:toast,
-  frame:()=>{
-   if(host.classList.contains('kr-ready'))return;
-   mark(1,'Welcome to the exhibition');
-   host.classList.add('kr-ready');loader.setAttribute('aria-hidden','true');
-   setTimeout(()=>loader.remove(),850);
-   if(!pop&&!info.hidden&&info.textContent==='Preparing the display…'){
-    toast(matchMedia('(pointer:coarse)').matches?'Drag to look  ·  Tap the floor to walk':'Drag to look  ·  WASD to walk  ·  Select an object',6200)
-   }
-  }
+  frame:paintReady
  };
+ aspect();
  disposers.push(()=>{
   active=false;clearTimeout(timer);
   if(!room)return;
@@ -1062,7 +1216,7 @@ function walkView(overview=false){
    if(room){
     room.freeze();room.suspend();parked=true;host.remove();
     savedWalk={host,handle,goBack,disposers,wake(overhead){
-     parked=false;room.resume();
+     parked=false;aspect();room.resume();
      if(overhead)room.focus('overview',true);
      else room.restore(roomMemory);
      room.present();canvas.focus({preventScroll:true})
@@ -1091,10 +1245,10 @@ function walkView(overview=false){
   room=window.KitRoom(window.THREE,host,api);canvas=host.querySelector('canvas');
   if(overview)room.focus('overview',true);
   else if(roomMemory)room.restore(roomMemory);
-  const voice=!queued&&!roomMemory;
+  introduce=!queued&&!roomMemory;
   if(queued){const next=queued;queued=null;handle(...next)}
   mark(.86,'Lighting the room…');room.present();
-  if(voice&&active)speak('room')
+
  }).catch(e=>{console.warn('Walkthrough unavailable',e.message);failure()})
 }
 

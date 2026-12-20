@@ -1277,7 +1277,7 @@ function openPlayer(record,game,source){
     const child=frame.contentDocument;
     if(child&&['classquest-game','colour-wheel'].includes(record.id))child.defaultView.addEventListener('keydown',event=>{
      if(event.key!=='Escape'||event.defaultPrevented||event.repeat||child.querySelector('dialog[open]')||
-        document.fullscreenElement||child.fullscreenElement||child.pointerLockElement||!player.open)return;
+        (document.fullscreenElement&&document.fullscreenElement!==document.documentElement)||child.fullscreenElement||child.pointerLockElement||!player.open)return;
      event.preventDefault();
      if(player.classList.contains('max'))restoreSize();else closePlayer()
     });
@@ -1324,7 +1324,7 @@ expand.onclick=async()=>{
 document.addEventListener('fullscreenchange',fullLabel);
 // Local files can have separate opaque origins. Accept only the displayed card frame.
 window.addEventListener('message',event=>{
- if(event.data?.type!=='ks-card-back'||!player.open||document.fullscreenElement)return;
+ if(event.data?.type!=='ks-card-back'||!player.open||document.fullscreenElement&&document.fullscreenElement!==document.documentElement)return;
  const frame=content.querySelector('iframe[data-cards]');
  if(!frame||frame.contentWindow!==event.source||(location.protocol!=='file:'&&event.origin!==location.origin))return;
  if(player.classList.contains('max'))restoreSize();else closePlayer()

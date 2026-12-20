@@ -566,9 +566,11 @@ const titles=['CYBERTOWN 3D','SPIN THE WHEEL','HALLWAY DASH','CREDIT DETECTIVE',
 const shots=games.map(s=>photo(preview(s),512,288));
 const kitPosters=[1.81,.914,.399,-.55,-1.802];
 kitPosters.forEach((u,i)=>{
+ // Poster artwork may finish after the room has been parked.
+ const description=api.game(games[i]).desc;
  let t=photo(preview(games[i]),448,330,(g,im)=>{
   text(g,titles[i],20,48,23,'#231d31',700,'left',413);g.drawImage(im,20,77,254,152);
-  wrapped(g,api.game(games[i]).desc,290,75,143,192,16,false);
+  wrapped(g,description,290,75,143,192,16,false);
   fill(g,'#aaa1a0',20,271,398,2);text(g,'LESSON '+[1,2,2,3,4][i]+'    /    DIGITAL LITERACY',21,304,15)
  });
  pane(u>0?-.008:u,.417,u>0?u:.008,.327,.24,t,u>0?-H:0,0,1.19)
@@ -1578,7 +1580,7 @@ function joystick(e){
  const r=rect.width*.31,s=1/Math.max(r,Math.hypot(x,y));joy=[x*s,y*s];nub.style.transform='translate('+x*s*r+'px,'+y*s*r+'px)'
 }
 function neutral(){pendingX=pendingY=turnRate=0;clearHint();touches.clear();pinch=null;forward=strafe=0;joy=[0,0];controller=null;nub.style.transform='';keys.clear();drag=null}
-listen(stick,'pointerdown',e=>{if(controller!==null)return;controller=e.pointerId;stick.setPointerCapture(controller);stop();joystick(e)});
+listen(stick,'pointerdown',e=>{if(controller!==null||!host?.classList.contains('kr-touch')||e.pointerType==='mouse')return;controller=e.pointerId;stick.setPointerCapture(controller);stop();joystick(e)});
 listen(stick,'pointermove',e=>{if(controller===e.pointerId)joystick(e)});
 listen(stick,'lostpointercapture',()=>{joy=[0,0];nub.style.transform='';controller=null});
 listen(window,'blur',neutral);listen(document,'visibilitychange',neutral);
@@ -1668,6 +1670,6 @@ function restore(v){
  blade.rotation.z=spin;
  tv(-2);projection(currentSlide());api.mode(crouch,zoom>1);dirty=true
 }
-return {focus,cmd,dispose,neutral,present,healthy,prepare,park,connect,suspend,resume,at:k=>!journey&&dist([eye.x,eye.z],points[k])<.035&&Math.abs(eye.y-points[k][2])<.08&&Math.abs(wrap(eye.yaw-pose(points[k]).yaw))<.19&&Math.abs(eye.tilt-pose(points[k]).tilt)<.13&&zoom===1,lift,settle,anchor,freeze:stop,snapshot,restore,project,choice:()=>reel,currentSlide}
+return {focus,cmd,dispose,neutral,present,redraw:()=>{dirty=true},healthy,prepare,park,connect,suspend,resume,at:k=>!journey&&dist([eye.x,eye.z],points[k])<.035&&Math.abs(eye.y-points[k][2])<.08&&Math.abs(wrap(eye.yaw-pose(points[k]).yaw))<.19&&Math.abs(eye.tilt-pose(points[k]).tilt)<.13&&zoom===1,lift,settle,anchor,freeze:stop,snapshot,restore,project,choice:()=>reel,currentSlide}
 };
 })();
