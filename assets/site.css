@@ -1583,3 +1583,30 @@ html[data-motion=less] :is(.kr-island,.kr-trace,.kr-build,.kr-pin,.kr-cast,.kr-p
  .kr-island,.kr-trace,.kr-build,.kr-pin,.kr-cast,.kr-phone,.kr-progress i:after{animation:none}
  .kr-loading,.kr-welcome{transition:none}
 }
+
+/* In a short landscape viewport, keep the active caption above the photo. */
+@media (max-height:540px) and (orientation:landscape) {
+ #study-studio .xs-album{grid-template-columns:minmax(0,1fr) clamp(168px,30vw,260px)}
+ #study-studio .xs-album .xs-area{padding:5px 8px 5px max(8px,env(safe-area-inset-left));min-height:0}
+ #study-studio .xs-album .xs-area .xs-title{margin:0 0 5px;padding:0}
+ #study-studio .xs-album .xs-area h2{display:block;font-size:clamp(15px,2.25vw,21px);margin:1px 0;line-height:1.18;letter-spacing:-.025em;text-wrap:balance}
+ #study-studio .xs-album .xs-controls{gap:6px;margin:5px 0 0}
+ #study-studio .xs-album .xs-controls :is(.xs-link,.xs-primary){font-size:13px;padding:7px 10px}
+ #study-studio .xs-album .xs-controls label{font-size:13px;gap:6px}
+ #study-studio .xs-album .xs-controls input{width:clamp(60px,9vw,105px);margin:0}
+ #study-studio .xs-album .xs-side{min-width:0;padding:12px max(12px,env(safe-area-inset-right)) 12px 12px}
+ #study-studio .xs-album .xs-list button{font-size:13px;gap:8px;padding:7px 9px}
+ #study-studio .xs-album .xs-list img{width:40px;height:30px}
+}
+@media (max-height:540px) and (min-height:365px) and (orientation:landscape) {
+ #study-studio .xs-album .xs-area .xs-tag{display:block;font-size:10px}
+}
+@media (max-height:540px) and (orientation:landscape) and (max-width:704px) {
+ #study-studio .xs-album .xs-controls{gap:4px}
+ #study-studio .xs-album .xs-controls :is(.xs-link,.xs-primary){font-size:12px;padding:6px}
+ #study-studio .xs-album .xs-controls .xs-tool{width:36px;min-height:38px}
+ #study-studio .xs-album .xs-controls label{font-size:12px;gap:4px}
+ #study-studio .xs-album .xs-side .xs-bot{width:54px;margin:0}
+ #study-studio .xs-album .xs-side h3{font-size:17px;overflow-wrap:anywhere}
+ #study-studio .xs-album .xs-side :is(.xs-library,.xs-list) button{padding:6px;font-size:12px;gap:5px;overflow-wrap:anywhere}
+}

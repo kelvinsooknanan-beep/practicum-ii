@@ -12,8 +12,14 @@ const tag=s=>'<div class="xs-tag">'+s+'</div>',chip=(s,a,sel)=>button(s,a,'xs-ch
 const doc=id=>docs.find(d=>d.id===id),pageURL=(id,n=1)=>doc(id).path+'/'+n+'.webp',docBtn=(id,p=1,name)=>button(iconSVG('big')+(name||esc(doc(id).title)),'doc:'+id+':'+p,'xs-link');
 const gameBtn=(id,title)=>button(iconSVG('play')+(title||esc(gameById(id).title)),'game:'+id,'xs-primary');
 const goto=(id,name)=>button(name+' ↗','go:'+id,'xs-link'),pic=(src,alt,cls='')=>'<img draggable="false" class="'+cls+'" alt="'+esc(alt)+'" src="'+esc(src)+'">';
-const art=id=>'assets/kit-gallery/'+id+(id==='digital-game-setup'?'.webp':'.jpg');
-const gallery=[['full-exhibition-display','Full exhibition display'],['teaching-materials','The four sets of materials'],['digital-game-setup','Classroom games and projector'],['exhibition-portrait','Kelvin at the display'],['projected-recording','Classroom recording'],['classquest-display','ClassQuest at the display'],['presenting-the-kit','Presenting the kit']];
+// The album opens with a wide view. Keep the page's editorial layout and
+// use the very same image, caption and alt text in the album and projector.
+const gallery=qa('#miscellaneous .kit-photo',document).map(figure=>({
+ order:Number(figure.dataset.albumOrder),
+ url:q('a',figure).getAttribute('href'),
+ name:q('figcaption',figure).textContent.trim(),
+ alt:q('img',figure).alt
+})).sort((a,b)=>a.order-b.order);
 const audioCache=new Map();
 const bank={};
 let source,spoken='',ticket=0,muted=false,started,loop=0,painted=-1,disposers=[],step=null,handle=null,goBack=null,slide=0,srcDeck=[],lessonNo=1,playerFocus,stageMuted=false;
@@ -274,7 +280,7 @@ function sources(refs,text){
    }
    add({name:d.title+' · '+(d.type==='PowerPoint'?'Slide ':'Page ')+num,url:pageURL(id,num),link:docBtn(id,num,'Open original')});
   }else if(g)add({name:g.title,url:visual(id),link:gameBtn(id)});
-  else if(/miscellaneous|exhibition|kit-gallery|kit-display/.test(id))gallery.forEach(([i,name])=>add({name,url:art(i),link:goto('miscellaneous','Open gallery')}));
+  else if(/miscellaneous|exhibition|kit-gallery|kit-display/.test(id))gallery.forEach(({name,url,alt})=>add({name,url,alt,link:goto('miscellaneous','Open gallery')}));
   else if(id==='construction-timeline')add({name:'Time taken to construct the materials',graph:true,link:button('Explore the timeline','open:making','xs-link')});
   else if(/^film-[1-4]/.test(id)){
    const v=catalog.videos.find(v=>!v.supporting&&v.lesson===+id.slice(-1));if(v)add({name:v.title,url:v.poster,link:goto(id,'Open film')})
@@ -329,7 +335,7 @@ function projection({deck,at=0}={}){
  if(!srcDeck.length)srcDeck=sources([['plan-2',1],['slides-2',13],['scam-tickets',1],'supervisor-feedback','construction-timeline','miscellaneous'],'objectives');
  slide=cl(slide,0,srcDeck.length-1);
  const d=srcDeck[slide];
- const plane=d.pair?'<div class="xs-pair">'+d.pair.map(r=>'<div>'+pic(r.url,r.name)+'<p>'+esc(r.name)+'</p>'+r.link+'</div>').join('')+'</div>':d.url?pic(d.url,d.name):d.graph?timeline():d.list?'<ol>'+d.list.map(s=>'<li>'+esc(s)+'</li>').join('')+'</ol>':d.paragraphs.map(s=>'<p>'+esc(s)+'</p>').join('');
+ const plane=d.pair?'<div class="xs-pair">'+d.pair.map(r=>'<div>'+pic(r.url,r.name)+'<p>'+esc(r.name)+'</p>'+r.link+'</div>').join('')+'</div>':d.url?pic(d.url,d.alt||d.name):d.graph?timeline():d.list?'<ol>'+d.list.map(s=>'<li>'+esc(s)+'</li>').join('')+'</ol>':d.paragraphs.map(s=>'<p>'+esc(s)+'</p>').join('');
  show(wrap('<div class="xs-holo">'+feature('KelloBot   /   Source '+(slide+1)+' of '+srcDeck.length,d.name)+'<div class="xs-projection"><div class="xs-plane" tabindex="0"><div class="xs-scroll">'+plane+'</div><i class="xs-fog"></i></div><div class="xs-ray"></div>'+actorBox()+'</div><div class="xs-controls">'+(srcDeck.length>1?tool('back','prev','Previous source')+button(iconSVG('back'),'next','xs-tool xs-right','Next source'):'')+'<label>Turn <input type="range" min="-28" max="28" value="0" id="proj-turn"></label><label>Zoom <input type="range" min="100" max="280" value="100" id="proj-zoom"></label>'+tool('redo','reset','Reset view')+(d.link||'')+button('Dismiss','dismiss','xs-link')+'</div></div>'));
  let zoom=1,angle=0,gesture=0,ending=false;
  const foil=q('.xs-plane'),stage=q('.xs-projection'),ray=q('.xs-ray'),robot=q('.xs-bot'),turn=q('#proj-turn'),scale=q('#proj-zoom'),scroll=q('.xs-scroll');
@@ -1211,7 +1217,7 @@ function walkView(overview=false){
   if(a==='visit'&&room){blank();room.focus(k);canvas.focus({preventScroll:true});return}
   if(a!=='walk')return;
   if(k==='photos'){
-   const photo=({1:1,2:1,3:1,4:1,laptop:2,tv:5,screen:4})[selected]||0;
+   const photo=({1:1,2:1,3:1,4:1,laptop:2,tv:2,screen:4})[selected]||0;
    roomMemory=room?.snapshot();
    if(room){
     room.freeze();room.suspend();parked=true;host.remove();
@@ -1255,8 +1261,8 @@ function walkView(overview=false){
 
 function roomView({photo=-1,unavailable=false,pick='',overview=false}={}){
  if(photo<0&&!unavailable)return walkView(overview);
- const i=Math.max(0,photo),[id,caption]=gallery[i],ex=exhibits.find(r=>r[0]===pick);
- const galleryLinks=gallery.map(([src,name],j)=>chip(pic(art(src),'')+name,'photo:'+j,j===i)).join('');
+ const i=Math.max(0,photo),{url,name:caption,alt}=gallery[i],ex=exhibits.find(r=>r[0]===pick);
+ const galleryLinks=gallery.map(({url,name},j)=>chip(pic(url,'')+esc(name),'photo:'+j,j===i)).join('');
  const shortcuts=exhibits.map(([key,title],j)=>chip('<small>0'+(j+1)+'</small>'+title,'pick:'+key,key===pick)).join('');
  let details='';
  if(ex){
@@ -1270,11 +1276,17 @@ function roomView({photo=-1,unavailable=false,pick='',overview=false}={}){
  const controls='<label>Zoom <input type="range" min="100" max="300" value="100" id="xs-zoom"></label>'+tool('redo','reset','Reset view');
  const ret=unavailable?button('Retry 3D','open:room','xs-link'):button('Overview','overview','xs-link')+button(roomMemory?'Return to room':'Walk inside','open:room','xs-primary');
  show('<div class="xs-room xs-album"><section class="xs-area">'+feature('Photograph '+(i+1)+' of '+gallery.length,caption)+
- '<div class="xs-cam">'+pic(art(id),caption,'xs-gallery')+'</div><div class="xs-controls">'+nav+controls+ret+'</div></section>'+
+ '<div class="xs-cam">'+pic(url,alt,'xs-gallery')+'</div><div class="xs-controls">'+nav+controls+ret+'</div></section>'+
  '<aside class="xs-side"><div class="xs-caption">'+actorBox()+tag('Individual Study Kit Display')+'<h3>'+(ex?ex[1]:'Exhibition photographs')+'</h3>'+
  (unavailable?'<p>3D is unavailable in this browser. You can still explore the photographs and lesson materials here.</p>':'')+details+'</div>'+
  '<div class="xs-list">'+galleryLinks+'</div><hr>'+'<div class="xs-tools-label">'+tag('Teaching materials')+'</div>'+'<div class="xs-library">'+shortcuts+'</div></aside></div>');
  const cam=q('.xs-cam'),image=q('.xs-gallery'),slider=q('#xs-zoom');
+ // Scroll only the thumbnail column. Leave teaching material details in view.
+ const side=q('.xs-album .xs-side'),activePhoto=q('.xs-list .is-on');
+ if(!ex&&!unavailable&&activePhoto&&side.scrollHeight>side.clientHeight){
+  const photoRect=activePhoto.getBoundingClientRect(),panelRect=side.getBoundingClientRect();
+  if(photoRect.bottom>panelRect.bottom-8)side.scrollTop=photoRect.top-panelRect.top-(side.clientHeight-photoRect.height)/2
+ }
  let x=0,y=0,mag=1,drag;
  function pan(){
   const w=cam.clientWidth,h=cam.clientHeight,fit=Math.min(w/(image.naturalWidth||w),h/(image.naturalHeight||h));
