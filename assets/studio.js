@@ -32,6 +32,7 @@ function hushStudio(){
 }
 async function speak(id,offset=0){
  hushStudio();spoken=id;
+ if(id==='arcade'){id='laptop';offset+=1.14}
  if(!id||muted||!kb.volume()||!box.open||document.hidden||player.open)return;
  const serial=ticket;
  try{
@@ -282,7 +283,7 @@ function releaseWalk(){
 const pendingAssets=new Map();
 function fetchRoomScript(name){
  if(pendingAssets.has(name))return pendingAssets.get(name);
- const path=name==='cards'?'assets/games/card-sets.js?v=48':'assets/room/'+name+'.js?v='+(name==='walk'?53:49);
+ const path=name==='cards'?'assets/games/card-sets.js?v=48':'assets/room/'+name+'.js?v='+(name==='walk'?54:49);
  const load=new Promise((resolve,reject)=>{
   const s=document.createElement('script');s.src=path;
   s.onload=()=>{s.remove();resolve()};s.onerror=()=>{s.remove();reject(new Error(name))};
@@ -343,7 +344,7 @@ function walkView(overview=false){
  home:'M4 11 12 4l8 7v10h-6v-6h-4v6H4z',help:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M9 9a3 3 0 1 1 5 2c-1 1-2 1-2 3m0 3h.01'};
  const glyph=id=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+shapes[id]+'"/></svg>';
  const ctl=(ico,cmd,lab,word='')=>button(glyph(ico)+word,'walk:'+cmd,'kr-tool',lab);
- const names={overview:'Exhibition overview',entry:'Kelvin’s display',1:'Roll and Decide',2:'Spin the Scam',3:'Mystery Bag',4:'True or False',screen:'Wall projection',banner:'Study banner',tv:'Gaming station',laptop:'Projector desk',friend:'Wave to KelloBot',threshold:'Entrance',room:'Classroom view',chandradat:'Chandradat’s kit',doorway:'Chalkboard & door'};
+ const names={overview:'Exhibition overview',entry:'Kelvin’s display',1:'Roll and Decide',2:'Spin the Scam',3:'Mystery Bag',4:'True or False',screen:'Exhibition montage',banner:'Study banner',tv:'Kit Arcade',laptop:'Projector desk',friend:'Wave to KelloBot',threshold:'Entrance',room:'Classroom view',chandradat:'Chandradat’s kit',doorway:'Chalkboard & door'};
  const zones=['entry','screen','1','2','3','4','banner','laptop','tv','room','chandradat','doorway'];
  function locationName(k){return /^board/.test(k)?'Lesson '+k.slice(5)+' objectives':names[k]||''}
  show('<div class="kr"><canvas tabindex="0" aria-label="First-person view of the Individual Study Kit Display. Drag to look, tap the floor to walk, or choose a stop from Walk to."></canvas>'+
@@ -598,9 +599,9 @@ function walkView(overview=false){
  }
  function beamPanel(){
   return '<div class="kr-beam" role="group" aria-label="Select a preview to project">'+
-   [0,1,2,3,4,-1].map(i=>button(i===0?'Title':i<0?'Auto':String(i),'beam:'+i,'',i===0?'Project title':i<0?'Cycle through slides':'Project Lesson '+i)
+   [-2,0,1,2,3,4,-1].map(i=>button(i===-2?iconSVG('play')+'Project montage · 10 min':i===0?'Title':i<0?'Auto':String(i),'beam:'+i,'',i===-2?'Play exhibition montage on the wall':i===0?'Project title':i<0?'Cycle through slides':'Project Lesson '+i)
    .replace('type="button"','type="button" aria-pressed="'+(room.choice()===i)+'"')).join('')+
-   '</div><p class="kr-under">Open the full presentation</p>'
+   '</div><div class="kr-actions">'+button('Watch with controls','display:projector','xs-primary')+'</div><p class="kr-under">Open the full presentation</p>'
  }
  let guide=null;
  function endWalk(){
@@ -648,7 +649,7 @@ function walkView(overview=false){
   host.classList.remove('kr-detail');return !!had
  }
  const hide=()=>{blank();selected='';toast('')};
- const cancel=()=>{if(activity){putBack();return}if(requested){requested=null;room.freeze();return}if(guide){endWalk();room?.freeze();hide();canvas.focus({preventScroll:true});return}if(blank()){canvas.focus({preventScroll:true})}else close()};
+ const cancel=()=>{if(displays.showing()){displays.collapse();return}if(activity){putBack();return}if(requested){requested=null;room.freeze();return}if(guide){endWalk();room?.freeze();hide();canvas.focus({preventScroll:true});return}if(blank()){canvas.focus({preventScroll:true})}else close()};
  goBack=cancel;q('.xs-back').hidden=true;
  const x=button(iconSVG('close'),'walk:dismiss','kr-x','Dismiss');
  const options=()=>zones.map((k,i)=>button('<b>'+([1,2,3,4].includes(+k)?'0'+k:glyph(i===0?'home':'pin'))+'</b>'+locationName(k),'visit:'+k,selected===k?'is-on':'')).join('');
@@ -673,7 +674,7 @@ function walkView(overview=false){
   menuBtn.setAttribute('aria-expanded',String(menu));
   panel.innerHTML=x+tag(menu?'Individual Study Kit Display':'First-person controls')+(menu?
    button(iconSVG('play')+'Four-lesson walkthrough','walk:guide','kr-guide')+'<div class="kr-places">'+options()+'</div><div class="kr-row">'+[1,2,3,4].map(n=>button('Objectives '+n,'visit:board'+n)).join('')+'</div>':
-   '<h3>Explore the room</h3><p>Drag to look around. Tap the floor to walk or use the thumbstick. Open the book to read the objectives from anywhere. Tap KelloBot to say hello. Pinch or use the mouse wheel to zoom. Select a printed plan or handout to read it. Select a game poster to play. Tap the dice, a coloured container, the orange bag or a blue card to try a classroom question. Drag the card to tilt it.</p><p>Choose <b>Walk to</b> for a short walkthrough with KelloBot or pick any stop. Select the wall projection to change slides. Open <b>Photos</b> to compare your view with the exhibition, then choose <b>Return to room</b>.</p><p><b>W A S D</b> to move, arrow keys to move or turn, <b>Page Up / Down</b> to tilt, <b>C</b> to crouch, <b>Z</b> to zoom and <b>E</b> to select the centre.</p>');
+   '<h3>Explore the room</h3><p>Drag to look around. Tap the floor to walk or use the thumbstick. Open the book to read the objectives from anywhere. Tap KelloBot to say hello. Select the monitor to open Kit Arcade or the projection to watch the 10-minute exhibition montage. Pinch or use the mouse wheel to zoom. Select a printed plan or handout to read it. Select a game poster to play. Tap the dice, a coloured container, the orange bag or a blue card to try a classroom question. Drag the card to tilt it.</p><p>Choose <b>Walk to</b> for a short walkthrough with KelloBot or pick any stop. Select the wall projection to change slides. Open <b>Photos</b> to compare your view with the exhibition, then choose <b>Return to room</b>.</p><p><b>W A S D</b> to move, arrow keys to move or turn, <b>Page Up / Down</b> to tilt, <b>C</b> to crouch, <b>Z</b> to zoom and <b>E</b> to select the centre.</p>');
   panel.scrollTop=0
  }
  const sounds=['room','dice','wheel','bag','truth'];
@@ -704,7 +705,8 @@ function walkView(overview=false){
     }else {extra=stationTools(n);items=button('Full game','game:'+ex[2])+docBtn(ex[3],1,'Materials')+docBtn('plan-'+n,1,'Plan')+docBtn(n===4?'review-4':'handout-'+n,1,n===4?'Review':'Handout')+button('Objectives','visit:board'+n)}
    }
   }else if(k==='tv'||k==='laptop'){
-   label='Game library';line='laptop';
+   label=k==='tv'?'Six games · Grade 7A':'Game library';line=k==='tv'?'arcade':'laptop';
+   if(k==='tv')extra='<div class="kr-actions">'+button(iconSVG('play')+'Open Kit Arcade','display:monitor','xs-primary')+'</div>';
    items=games.filter(g=>!cardIds[g.id]).map(g=>gameBtn(g.id)).join('')
   }else if(k==='screen'){
    label='Projector';extra=beamPanel();items=[1,2,3,4].map(n=>docBtn('slides-'+n,1,'Lesson '+n)).join('')+goto('exhibition-video','Montage')
@@ -727,9 +729,123 @@ function walkView(overview=false){
    const e=action(k);e.setAttribute('aria-pressed',state);e.setAttribute('aria-label',label);e.title=label
   }
  };
- const api={blank:()=>{endWalk();return blank()},hint,paper:key=>{
+ // The in-room displays and the interactive players share the same elements.
+ const displays=(()=>{
+  const stage=document.createElement('div');
+  stage.className='kr-displays';
+  stage.innerHTML='<div class="kr-live kr-cinema"><video muted loop playsinline preload="none" poster="assets/media/exhibition-montage.jpg" aria-label="Practicum II exhibition montage"></video></div>'+
+   '<div class="kr-live kr-arcade"><iframe title="Kit Arcade" tabindex="-1"></iframe></div>'+
+   button(iconSVG('back')+'Back to the room','display:back','kr-leave')+
+   '<div class="kr-playback" hidden>'+button(iconSVG('play')+'Play montage','display:retry')+'</div>';
+  host.prepend(stage);
+  const video=stage.querySelector('video'),frame=stage.querySelector('iframe'),back=stage.querySelector('.kr-leave'),retry=stage.querySelector('.kr-playback');
+  const feeds={projector:video.parentElement,monitor:frame.parentElement};
+  const keys=['town','hall','wheel','credit','knock','quest'],ids=['cybertown','hallway-dash','colour-wheel','credit-detective','knock-knock-game','classquest-game'];
+  const shown={projector:false,monitor:false},transforms={};
+  let expanded='',current=-1,playing=false,blocked=false,manual=false,sleeping=false,ended=false,lastMode='',returnTo;
+  const send=(restore=false)=>{
+   const run=!sleeping&&!document.hidden&&!player.open&&(expanded?expanded==='monitor':shown.monitor);
+   const state={kitEvent:'display',run,open:expanded==='monitor',still:reducedMotion.matches&&!expanded};
+   const key=JSON.stringify(state);if(!restore&&lastMode===key)return;
+   lastMode=key;
+   if(restore&&current>=0)state.index=current;
+   frame.contentWindow?.postMessage(state,'*')
+  };
+  function play(force=false){
+   if(!video.hasAttribute('src'))video.src=supplement.montage.video;
+   if(force)blocked=false;
+   if(blocked||playing&&!video.paused)return;
+   playing=true;
+   video.play().catch(e=>{
+    if(ended||!playing||e.name==='AbortError')return;
+    playing=false;blocked=true;
+    if(expanded==='projector')retry.hidden=false
+   })
+  }
+  function pause(){playing=false;if(!video.paused)video.pause()}
+  function sync(){
+   if(ended)return;
+   send();
+   if(sleeping||player.open||document.hidden||expanded==='monitor'){pause();return}
+   if(expanded==='projector')return;
+   if(shown.projector&&(!reducedMotion.matches||manual))play();else pause()
+  }
+  function rest(flag){
+   if(flag===sleeping)return;
+   sleeping=flag;sync()
+  }
+  for(const name in feeds){feeds[name].setAttribute('aria-hidden','true');feeds[name].inert=true}
+  video.muted=true;video.defaultMuted=true;
+  const filmSrc=supplement.montage.video;
+  // Local files have an opaque origin, so a src allow-list would reject them.
+  if(location.protocol==='file:')frame.allowFullscreen=true;
+  else frame.allow='gamepad; fullscreen';
+  frame.src='assets/room/arcade.html?v=54';
+  on(window,'message',e=>{
+   if(!active||ended||!frame.contentWindow||e.source!==frame.contentWindow||!e.data)return;
+   const {kitEvent,key,index}=e.data;
+   if(kitEvent==='ready'){send(true);return}
+   if(kitEvent==='selection'){if(Number.isInteger(index)&&index>=0&&index<6)current=index;return}
+   if(expanded!=='monitor'||player.open)return;
+   if(kitEvent==='back'){collapse();return}
+   if(kitEvent==='play'&&keys.includes(key)){launch(ids[keys.indexOf(key)],1,true,frame);sync()}
+  });
+  on(document,'visibilitychange',()=>{if(!document.hidden)blocked=false;sync()});
+  on(player,'close',sync);
+  on(video,'playing',()=>{playing=true;retry.hidden=true;blocked=false});
+  on(video,'pause',()=>{if(video.paused)playing=false});
+  on(video,'error',()=>{
+   if(!active||ended||!video.hasAttribute('src'))return;
+   playing=false;blocked=true;
+   if(expanded==='projector'){retry.hidden=false;retry.querySelector('button').textContent='Retry montage'}
+  });
+  on(host,'pointerdown',()=>{
+   if(!expanded&&(blocked||video.paused)&&shown.projector&&(!reducedMotion.matches||manual))play(true)
+  },{passive:true});
+  function place(name,matrix){
+   if(ended)return;
+   const node=feeds[name],next=!!matrix;
+   if(matrix&&transforms[name]!==matrix){transforms[name]=matrix;node.style.transform=matrix}
+   if(next!==shown[name]){
+    shown[name]=next;
+    node.classList.toggle('in-frame',next);sync()
+   }
+  }
+  function expand(name){
+   if(!room||expanded||!feeds[name])return;
+   returnTo=document.activeElement;
+   room.neutral();hushStudio();spoken='';expanded=name;
+   host.classList.add('kr-viewing');stage.classList.add('expanded');
+   const feed=feeds[name];feed.classList.add('selected');feed.inert=false;feed.removeAttribute('aria-hidden');
+   if(name==='projector'){
+    room.project(-2);video.controls=true;video.volume=cl(siteSound.levels().siteLevel/100);
+    play(true);retry.hidden=!blocked
+   }else{frame.tabIndex=0}
+   sync();back.focus({preventScroll:true})
+  }
+  function collapse(){
+   if(!expanded)return;
+   const feed=feeds[expanded];
+   if(expanded==='projector'){video.muted=true;video.controls=false;manual=true}
+   feed.inert=true;feed.setAttribute('aria-hidden','true');frame.tabIndex=-1;
+   feed.classList.remove('selected');expanded='';retry.hidden=true;
+   host.classList.remove('kr-viewing');stage.classList.remove('expanded');
+   sync();room?.present();
+   if(returnTo?.isConnected)returnTo.focus({preventScroll:true});else canvas.focus({preventScroll:true})
+  }
+  function retryPlay(){
+   if(video.error){video.src=filmSrc;video.load()}
+   playing=false;play(true)
+  }
+  function start(){manual=true;play(true)}
+  disposers.push(()=>{ended=true;pause();frame.remove();video.removeAttribute('src');video.load()});
+  return {place,rest,expand,collapse,start,retryPlay,showing:()=>!!expanded}
+ })();
+
+
+ const api={displays,blank:()=>{endWalk();return blank()},hint,paper:key=>{
   const [kind,id]=key.split(':');hide();launch(id,1,kind==='game',canvas)
- },...sceneInfo(),step:siteSound.kitStep,mode,failure,stop:()=>{requested=null;endWalk();hide()},turn:()=>{requested=null;endWalk();if(!card.hidden)blank();if(!info.hidden)toast('')},busy:()=>parked||player.open||!!pop||!!activity,paused:()=>parked||player.open||!!pop&&host.classList.contains('kr-ready')||!!activity?.film,handsOn:hasCards,pick,
+ },...sceneInfo(),step:siteSound.kitStep,mode,failure,stop:()=>{requested=null;endWalk();hide()},turn:()=>{requested=null;endWalk();if(!card.hidden)blank();if(!info.hidden)toast('')},busy:()=>displays.showing()||parked||player.open||!!pop||!!activity,paused:()=>displays.showing()||parked||player.open||!!pop&&host.classList.contains('kr-ready')||!!activity?.film,handsOn:hasCards,pick,
   reduced:()=>reducedMotion.matches,arrive,begin:k=>{hushStudio();spoken='';hide();if(k==='overview')toast('Exhibition overview',0);else if(k!=='floor')toast('Walking to '+locationName(k),0)},message:toast,
   frame:()=>{
    if(host.classList.contains('kr-ready'))return;
@@ -778,8 +894,15 @@ function walkView(overview=false){
    }
    advance(k==='prev'?-1:1);return
   }
+  if(a==='display'&&room){
+   if(k==='back')displays.collapse();
+   else if(k==='retry')displays.retryPlay();
+   else displays.expand(k);
+   qa('.kr-beam button').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.do==='beam:'+room.choice())));
+   return
+  }
   if(a==='beam'&&room){
-   room.project(Number(k));
+   room.project(Number(k));if(k==='-2')displays.start();
    qa('.kr-beam button').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.do==='beam:'+k)));
    return
   }
