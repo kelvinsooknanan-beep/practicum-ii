@@ -47,7 +47,7 @@ function loadSound(id){
 }
 function hushStudio(){
  ticket++;
- if(source){source.onended=null;try{source.stop()}catch{}source.disconnect();source=null}
+ if(source){source.onended=null;try{source.stop()}catch{}source.disconnect();source.voiceGain?.disconnect();source=null}
  if(window.kelloSpeaking){window.kelloSpeaking=false;siteSound.refresh()}
 }
 async function speak(id,offset=0){
@@ -63,7 +63,7 @@ async function speak(id,offset=0){
   const buf=await audioCache.get(id);
   if(serial!==ticket||document.hidden||player.open||!box.open||ctx.state!=='running')return;
   const gain=ctx.createGain();gain.gain.value=kb.volume();gain.connect(ctx.destination);
-  source=ctx.createBufferSource();source.buffer=buf;source.connect(gain);
+  source=ctx.createBufferSource();source.buffer=buf;source.voiceGain=gain;source.connect(gain);
   source.onended=()=>{if(ticket===serial){source=null;window.kelloSpeaking=false;siteSound.refresh()}gain.disconnect()};
   source.startedAt=ctx.currentTime-offset;source.start(0,Math.min(offset,buf.duration));window.kelloSpeaking=true;siteSound.refresh()
  }catch{if(ticket===serial){audioCache.delete(id);q('.xs-voice').title='Audio unavailable · captions on'}}
@@ -403,7 +403,7 @@ function releaseWalk(){
 const pendingAssets=new Map();
 function fetchRoomScript(name){
  if(pendingAssets.has(name))return pendingAssets.get(name);
- const path=name==='cards'?'assets/games/card-sets.js?v=48':'assets/room/'+name+'.js?v='+(name==='walk'?58:49);
+ const path=name==='cards'?'assets/games/card-sets.js?v=48':'assets/room/'+name+'.js?v='+(name==='walk'?59:49);
  const load=new Promise((resolve,reject)=>{
   const s=document.createElement('script');s.src=path;
   s.onload=()=>{s.remove();resolve()};s.onerror=()=>{s.remove();reject(new Error(name))};
@@ -1214,7 +1214,12 @@ function walkView(overview=false,launchMode=''){
  const title=(label,text)=>'<div class="ke-head">'+tag(label)+'<h2>'+esc(text)+'</h2></div>';
  const el=s=>layer.querySelector(s),tools=(n,k)=>btn('ask','Ask KelloBot','ask')+(n?btn('route','Material journey','route'):k==='tv'?btn('pad','Take a seat','pad'):k==='screen'?btn('shadow','Light & shadow','shadow'):'');
  q('.kr-top>div',host).insertAdjacentHTML('beforeend','<div class="ke-tools">'+btn('more','<span>Explore</span>','more','ke-hot','Explore experiences')+btn('ask','<span>Ask KB</span>','ask','','Ask KelloBot')+'</div>');
- let portal=null;
+ let portal=null,framing=null;
+ function restoreFraming(){
+  if(!framing)return;
+  const {pose,overhead,stand,zoom,scale,crouch}=framing;
+  V.resume({...room.snapshot(),pose,overhead,stand,zoom,scale,crouch})
+ }
  let state='',context='',lastQuestion='',lastIntent='',chatGesture=0,number=1,photo=1,stepNo=0,game=0,job=0,paused=false,waiting=false,latch='',saved=null,sceneNo=0,series=[],elapsed=0,clock=0,cue='',lineAt=0,shotReady=false,countdown=0,snapURL='',camKind='',camDelay=0,auto=false,ambience=null,airTime=-1;
  const menu=[
  ['photo','Step into a photo','Compare seven real views with the room'],
@@ -1236,6 +1241,8 @@ function walkView(overview=false,launchMode=''){
   hushStudio();spoken='';V.stop();V.tidy();V.stage(null);V.view();
   if(state==='photo'){V.release();if(portal)V.resume(portal);portal=null}
   if(state==='pad'){V.setPad(false);displays.desk(false)}
+  if(state==='camera'){V.hideActor(false);restoreFraming();framing=null}
+  layer.classList.remove('ke-moving')
   if(saved!=null){room.project(saved);saved=null}
   state='';cue='';paused=waiting=false;series=[];layer.hidden=true;layer.replaceChildren();
   host.classList.remove('ke-active');delete layer.dataset.mode;room.redraw()
@@ -1262,7 +1269,7 @@ function walkView(overview=false,launchMode=''){
   else if(k==='ask')chat();
   else if(k==='route'){stepNo=0;journeyPage()}
   else if(k==='pad'){game=displays.index;latch='';V.stage({pos:[-2.48,3.23],action:'Wave'});travel('seat','Taking a seat')}
-  else if(k==='camera'){auto=!!option;pose(option||'Wave')}
+  else if(k==='camera'){framing=room.snapshot();auto=!!option;pose(option||'Wave')}
   else if(k==='film'||k==='day'||k==='shadow')cinematic(k)
  }
  function travel(k,label){
@@ -1325,11 +1332,16 @@ function walkView(overview=false,launchMode=''){
   const blocks=[why[n],buildText[n],row(ref)[0]?.[4]||tasks[n],row(ref)[n===3?2:0]?.[4],evidence,'At the Individual Study Kit Display, Kelvin arranged the materials for all four lessons along two walls. The '+['','picture board and dice','four containers and wheel','orange Mystery Bag box','blue True or False cards'][n]+' can be explored here in the room.'];
   if(i===3)blocks[3]=[null,'After teams answered together, Kelvin could hear the group’s choice. He still needed to find out who could explain it. From the next lesson he directed more follow-up questions to individual pupils.', 'Pupils were asked to identify a warning sign and give a safe response. Kelvin could follow up on the particular clue a pupil had noticed in the ticket.',row(ref)[2]?.[4]||blocks[3],'A pupil who disagreed with a statement had to say what would make it correct. Kelvin used the explanation to check how pupils understood an online right or responsibility.'][n];
   const file=n===2?pageURL('slides-2',5):pageURL(ex[3]);
-  const image=i===5?gallery[1].url:i===4?'assets/media/exhibition-montage.jpg':window.KitPrints?.[file]||file;
+  const image=V.pageImage(i===5?gallery[1].url:file);
+  image.alt=i===5?gallery[1].alt:ex[1];image.draggable=false;
   const nav=btn('prev','','prev','','Previous stage')+btn('next',i===5?'Visit the material':'Next','next','ke-hot');
   const link=i===0?docBtn('plan-'+n,1,'Lesson plan'):i===1?docBtn(ex[3],1,'Open materials'):i===5?btn('photo','Compare photo','photo'):goto(i===4?'evaluation-'+n:ref,i===4?'Chapter 5':'Chapter 4');
-  layer.innerHTML='<section class="ke-box ke-path">'+exit+title('Material journeys',ex[1])+'<div class="ke-list">'+[1,2,3,4].map(j=>btn('lesson'+j,'Lesson '+j,'',n===j?'ke-hot':'')).join('')+'</div><div class="ke-steps">'+stages.map((name,j)=>btn('stage'+j,'<b>0'+(j+1)+'</b>'+name,'',j===i?'ke-on':'')).join('')+'</div><div class="ke-story">'+pic(image,ex[1])+'<div>'+tag(['Design question','Chapter 3','Chapter 4 · Kelvin’s reflection','Classroom discussion','Chapter 5 · Kelvin’s evaluation','Exhibition day'][i])+'<p>'+esc(blocks[i])+'</p><div class="ke-list">'+link+(i===1?goto('printed-materials','Chapter 3'):'')+(i===2?gameBtn(ex[2],'Try it'):'')+'</div></div></div><div class="ke-list ke-end">'+nav+'</div></section>';
-  el('.ke-steps').scrollLeft=Math.max(0,el('.ke-on').offsetLeft-el('.ke-steps').offsetLeft-80);
+  layer.innerHTML='<section class="ke-box ke-path">'+exit+title('Material journeys',ex[1])+'<div class="ke-list">'+[1,2,3,4].map(j=>btn('lesson'+j,'Lesson '+j,'',n===j?'ke-hot':'')).join('')+'</div><div class="ke-steps">'+stages.map((name,j)=>btn('stage'+j,'<b>0'+(j+1)+'</b>'+name,'',j===i?'ke-on':'')).join('')+'</div><div class="ke-story"><div>'+tag(['Design question','Chapter 3','Chapter 4 · Kelvin’s reflection','Classroom discussion','Chapter 5 · Kelvin’s evaluation','Exhibition day'][i])+'<p>'+esc(blocks[i])+'</p></div></div><div class="ke-list ke-end"><div class="ke-list ke-references">'+link+(i===1?goto('printed-materials','Chapter 3'):'')+(i===2?gameBtn(ex[2],'Try it'):'')+'</div><div class="ke-list">'+nav+'</div></div></section>';
+  const navBar=el('.ke-steps'),active=el('.ke-on');
+  navBar.scrollLeft=Math.max(0,active.offsetLeft+(active.offsetWidth-navBar.clientWidth)/2);
+  el('.ke-story').prepend(image);
+  el('.ke-story').tabIndex=0;
+  for(const item of layer.querySelectorAll('[data-ke^=lesson],[data-ke^=stage]'))item.setAttribute('aria-pressed',item.matches('.ke-hot,.ke-on'));
   el('[data-ke=prev]').disabled=!i;
  }
  const answerKeys={"vAskwhy1": true, "vAskwhy2": true, "vAskwhy3": true, "vAskwhy4": true, "vAskhow1": true, "vAskhow2": true, "vAskhow3": true, "vAskhow4": true, "vAskplay1": true, "vAskplay2": true, "vAskplay3": true, "vAskplay4": true, "vAskgoals1": true, "vAskgoals2": true, "vAskgoals3": true, "vAskgoals4": true, "vAskscreen": true, "vAsktv": true, "vAsklaptop": true, "vAskfan": true, "vAskchandradat": true, "vAskbanner": true};
@@ -1363,6 +1375,7 @@ function walkView(overview=false,launchMode=''){
  }
  function chat(){
   lastIntent=lastQuestion='';
+  if(!muted&&kb.volume()&&!navigator.connection?.saveData)loadSound('vAsk').catch(()=>{});
   const n=seed(context);context=n?String(n):resolve(context)||'banner';
   layer.innerHTML='<section class="ke-chat">'+exit+title('KelloBot · In the room','')+'<div class="ke-log" aria-live="polite"></div><form><input autocomplete="off" type="text" aria-label="Question for KelloBot" placeholder="Ask about what you see…" maxlength="350" required>'+btn('send','','send','ke-hot','Send question')+'</form></section>';
   el('form').onsubmit=e=>{e.preventDefault();ask()};
@@ -1377,20 +1390,22 @@ function walkView(overview=false,launchMode=''){
   let t=clean(value);
   const prior=lastIntent;
   if(/objective|aim|goals?/.test(t))lastIntent='objective';
-  else if(/evaluat|evidence|asses|result|learned/.test(t))lastIntent='evaluation';
+  else if(/evaluat|evidence|assess|result|learned/.test(t))lastIntent='evaluation';
   else if(/made|make|built|construct|creat|prepar/.test(t))lastIntent='made';
-  else if(/how|play|demo|try/.test(t))lastIntent='play';
+  else if(/\b(?:how|play|demo|try)\b/.test(t))lastIntent='play';
   else lastIntent='';
   const another=t.match(/^(?:and |what about |how about |now |and what about )?(?:lesson )?(one|two|three|four|[1-4])$/);
   if(another&&prior){lastIntent=prior;t='lesson '+another[1]+' '+prior}
-  if(/(?:take|snap|shoot|capture|selfie|pose|photobomb)/.test(t)&&/photo|picture|selfie|camera|pose/.test(t))return start('camera',/bomb/.test(t)?'Bomb':'Wave');
+  const request=t.replace(/^(?:(?:hey )?(?:kello ?bot|kb) |please |(?:can|could|will|would) (?:you|we|i) |let s |let me |i (?:want|would like) to )+/,'');
+  if(/^(?:(?:take|snap|shoot|capture|get|make)\b.{0,40}\b(?:photo|picture|selfie|pic|photograph)s?\b|(?:open|use|launch|start) (?:the |your )?(?:souvenir )?camera\b|(?:photobomb|pose|selfie)(?:$| (?:please|with|for|me|now)\b))/.test(request)&&!/\bpicture board\b/.test(t))
+   return start('camera',/bomb/.test(t)?'Bomb':'Wave');
   context=resolve(t)||context;
-  if(seed(context)&&/^(?:please |can you )?(?:demonstrate|show me how|let me try|try it|show me this|show me that)/.test(t)){
+  if(seed(context)&&/^(?:demonstrate|show me how|try|show me this|show me that)\b/.test(request)){
    number=seed(context);return action('demo')
   }
-  if(/(?:start|pick up|play|open|sit at).*(?:controller|monitor|kit arcade)/.test(t))return start('pad');
-  if(/(?:play|watch|start|show).*(?:montage|projector video)/.test(t))return action('project');
-  if(/(?:start|watch|play).*(?:exhibition film|guided film|short film)/.test(t))return start('film');
+  if(/^(?:start|pick up|play|open|sit at|use)\b.*\b(?:controller|monitor|kit arcade)\b/.test(request))return start('pad');
+  if(/^(?:play|watch|start|show)\b.*\b(?:montage|projector video)\b/.test(request))return action('project');
+  if(/^(?:start|watch|play)\b.*\b(?:exhibition film|guided film|short film)\b/.test(request))return start('film');
   respond(t,true)
  }
  function respond(t,talk){
@@ -1407,8 +1422,11 @@ function walkView(overview=false,launchMode=''){
   else if(/^thanks$|^thank you$/.test(t))text='You’re welcome!';
   else if(n&&/objective|aim|goals?/.test(t)){text=study.plans[n].objectives.join(' ');ref=''}
   else if(n&&/made|make|built|construct|creat|prepar/.test(t)){text=buildText[n];ref='printed-materials'}
-  else if(n&&/how|play|demo|show|try/.test(t)){text=tasks[n];ref='reflection-'+n+'-2'}
-  else if(n&&/evaluat|evidence|asses|result|learned/.test(t)){ref='evaluation-'+n;text=row(ref)[0][4]}
+  else if(n&&/evaluat|evidence|assess|result|learned/.test(t)){ref='evaluation-'+n;text=row(ref)[0][4]}
+  else if(n&&/\b(?:how|play|demo|show|try)\b/.test(t)&&!/\b(?:why|purpose)\b/.test(t)){text=tasks[n];ref='reflection-'+n+'-2'}
+  else if(context==='tv'&&/\b(?:games|list|which|names)\b/.test(t)){
+   text='The monitor offers CyberTown 3D, Hallway Dash, Colour Wheel, Credit Detective, Knock Knock and ClassQuest. Choose Take a seat to play.'
+  }
   else if(t&&!/^(?:hi|hello|thanks)$/.test(t)&&!(/why|what (is|was|s) (that|this|it)|purpose|use (it|this)|tell me about/.test(t)&&!/(?:student|pupil|participat|chang|individual|difficult|challenge)/.test(t))){
    const terms=[...new Set(t.match(/[a-z]{4,}/g)||[])].filter(a=>!['with','that','this','kelvin','what','lesson','your','about','were','where','show','could','would','from','when','they','here','does','these','have','there','which'].includes(a));
    let best=0;
@@ -1473,23 +1491,32 @@ function walkView(overview=false,launchMode=''){
   else room.focus(k);
   if(waiting&&!V.walking){toast('Reframing the display…',900);room.focus('entry',true)}
  }
+ let pendingAudio=0,deadline=0;
+ function playLine(offset=0){
+  const promise=speak(cue,offset),stamp=ticket;
+  pendingAudio=stamp;deadline=now()+8;
+  promise.finally(()=>{if(pendingAudio===stamp)pendingAudio=0})
+ }
  function beginLine(){
   const scene=series[sceneNo];cue=scene[1];elapsed=0;clock=now();lineAt=clock;shotReady=false;
-  el('.ke-lines').textContent=lines[cue];layer.classList.remove('ke-moving');speak(cue);
+  el('.ke-lines').textContent=lines[cue];layer.classList.remove('ke-moving');if(!paused)playLine();
   if(scene[5])V.demo(scene[5],1)
  }
  function pause(value){
   if(!series.length||value===paused)return;
   paused=value;
   if(paused){if(source)elapsed=Math.max(0,source.context.currentTime-source.startedAt);hushStudio();silence()}
-  else{clock=now();if(cue&&elapsed<lengths[cue])speak(cue,elapsed)}
+  else{clock=now();if(cue&&elapsed<lengths[cue])playLine(elapsed)}
   displays.tick();const b=el('[data-ke=pause]');b.innerHTML=icon(value?'play':'pause');b.title=value?'Resume':'Pause';b.setAttribute('aria-label',b.title)
  }
  function cinemaTick(){
   if(waiting||paused||!cue)return;
   const t=now(),scene=series[sceneNo],n=scene[5],dur=lengths[cue]+(state==='shadow'?2.6:1.15);
   if(source&&spoken===cue){elapsed=Math.max(0,source.context.currentTime-source.startedAt);shotReady=true}
-  else if(shotReady||muted||!kb.volume()||t-lineAt>1.5)elapsed+=Math.min(1.5,t-clock);
+  else if(!muted&&kb.volume()&&pendingAudio===ticket&&pendingAudio){
+   if(t<deadline){clock=t;return}
+   pendingAudio=0;hushStudio()
+  }else elapsed+=Math.min(1.5,t-clock);
   clock=t;
   if(state==='shadow'&&!V.crossReady()&&elapsed>dur*.56&&now()-lineAt<20)elapsed=dur*.56;
   const u=cl(elapsed/dur);
@@ -1502,23 +1529,24 @@ function walkView(overview=false,launchMode=''){
  function visibility(off){if(off){silence();pause(true)}}
  function voice(){
   if(!state)return false;
-  if(series.length){if(muted||paused||!cue)hushStudio();else if(elapsed<lengths[cue])speak(cue,elapsed);return true}
+  if(series.length){if(muted||paused||!cue)hushStudio();else if(elapsed<lengths[cue])playLine(elapsed);return true}
   return false
  }
  function pose(kind){
-  clearTimeout(camDelay);countdown=0;camKind=kind;
-  if(kind==='Room'){V.stop();V.stage(null);V.view();cameraControls();return}
+  ++job;clearTimeout(camDelay);countdown=0;camKind=kind;
+  hushStudio();spoken='';V.hideActor(kind==='Room');
+  if(kind==='Room'){V.stop();V.stage(null);V.view();restoreFraming();cameraControls();return}
   if(kind==='Bomb')V.stage({pos:[-1.39,1.23],action:'Peek',smile:true,speed:1.54});
   else V.stage({pos:[-2.05,2.1],action:kind,smile:true,speed:1.15});
   if(!room.at('portrait'))travel('portrait','Framing the display');else cameraControls()
  }
  function cameraControls(){
   if(snapURL){URL.revokeObjectURL(snapURL);snapURL=''}
-  layer.innerHTML=exit+'<div class="ke-finder"></div><div class="ke-dock ke-camera">'+['Room','Wave','Cheer','Bomb'].map((k,i)=>btn('pose'+k,['As framed','Wave','Cheer','Photobomb'][i],'',k===camKind?'ke-on':'')).join('')+btn('snap','Capture','camera','ke-hot')+'</div><strong aria-live="polite" class="ke-count"></strong>';
+  layer.innerHTML=exit+'<div class="ke-finder"></div><div class="ke-dock ke-camera">'+['Room','Wave','Cheer','Bomb'].map((k,i)=>btn('pose'+k,['My view','Wave','Cheer','Photobomb'][i],'',k===camKind?'ke-on':'')).join('')+btn('snap','Capture','camera','ke-hot')+'</div><strong aria-live="polite" class="ke-count"></strong>';
   if(auto){auto=false;timerPhoto()}
  }
  function timerPhoto(){
-  if(countdown)return;
+  if(countdown||el('[data-ke=snap]')?.disabled)return;
   const k=camKind,t=now();countdown=1;
   if(k!=='Room')speak('vPose');
   let burst=false;
@@ -1535,7 +1563,8 @@ function walkView(overview=false,launchMode=''){
   }step()
  }
  function snap(){
-  const id=++job;
+  const id=++job,shutter=el('[data-ke=snap]');
+  shutter.disabled=true;
   try{
    const shot=V.capture(q('.kr-cinema video',host),displays.index);
    const g=shot.getContext('2d'),w=shot.width,h=shot.height,font=Math.max(12,Math.round(Math.min(w/38,h/21)));
@@ -1543,15 +1572,15 @@ function walkView(overview=false,launchMode=''){
    g.fillStyle='#fff';g.font='bold '+font+'px system-ui';g.fillText('Individual Study Kit Display',font,h-font*1.5);
    g.fillStyle='#8af2e4';g.font='600 '+font*.54+'px system-ui';g.fillText('KELVIN SOOKNANAN    /    PRACTICUM II    /    CPCE',font,h-font*.62);
    shot.toBlob(b=>{
-    if(job!==id)return;if(!b){el('.ke-count').textContent='Try again';return}
+    if(job!==id)return;if(!b){shutter.disabled=false;el('.ke-count').textContent='Try again';return}
     snapURL=URL.createObjectURL(b);
     layer.innerHTML='<div class="ke-result">'+exit+pic(snapURL,'Your exhibition photograph')+'<div class="ke-list">'+btn('retake','Retake','camera')+'<a class="ke-btn ke-hot" href="'+snapURL+'" download="CPCE-Exhibition-'+Date.now()+'.jpg">Save photo</a></div></div>'
    },'image/jpeg',.95)
-  }catch(e){el('.ke-count').textContent='Photo unavailable';console.warn(e)}
+  }catch(e){shutter.disabled=false;el('.ke-count').textContent='Photo unavailable';console.warn(e)}
  }
  const PAD_ART="<svg viewBox=\"0 0 760 242\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\">\n<defs>\n<linearGradient id=\"pearl\" x2=\"0\" y2=\"1\"><stop stop-color=\"#ffded4\"/><stop offset=\".08\" stop-color=\"#efb6b1\"/><stop offset=\".54\" stop-color=\"#d78984\"/><stop offset=\"1\" stop-color=\"#783e4c\"/></linearGradient>\n<linearGradient id=\"flesh\" x1=\".3\" x2=\".6\" y2=\"1\"><stop stop-color=\"#f8c49a\"/><stop offset=\".26\" stop-color=\"#d79368\"/><stop offset=\".65\" stop-color=\"#ad6949\"/><stop offset=\"1\" stop-color=\"#643423\"/></linearGradient>\n<radialGradient id=\"plastic\" cx=\".4\" cy=\".3\" r=\".68\"><stop stop-color=\"#464352\"/><stop offset=\".77\" stop-color=\"#232333\"/><stop offset=\".94\" stop-color=\"#101019\"/><stop offset=\"1\" stop-color=\"#514154\"/></radialGradient>\n<g id=\"grip\">\n<path fill=\"url(#flesh)\" d=\"M44 242l91-66Q158 78 214 47l18-29q6-10 21-4l42 24-37 72 15 91-72 41z\"/>\n<path fill=\"#20212a\" d=\"M204 49l16-24q6-5 47-6l45 30z\"/>\n<path fill=\"#1d213f\" d=\"M10 242l120-84 69 84z\"/><path fill=\"#edf0ee\" d=\"M116 168l13-7 66 81h-12z\"/>\n</g>\n<g id=\"stick\"><circle r=\"34\" fill=\"#ac6261\"/><circle r=\"29\" fill=\"#261b24\"/><circle r=\"24\" fill=\"url(#plastic)\"/><circle r=\"18\" fill=\"#27222e\" stroke=\"#524752\" stroke-width=\"2\"/><circle r=\"14\" fill=\"url(#plastic)\"/></g>\n<g id=\"thumb\"><path d=\"M148 186q14-44 44-59l79-33c25-8 43 17 24 33l-54 34c-12 11-18 38-48 52\" fill=\"#3a1b2445\" transform=\"translate(5 9)\"/><path d=\"M140 175q13-42 49-59l75-27c28-11 42 17 24 30l-46 29c-22 14-18 44-49 66\" fill=\"url(#flesh)\"/><path d=\"M264 93q24-9 26 9l-11 8q-15 3-22-13z\" fill=\"#e9b9a0\"/><path stroke=\"#925038\" stroke-width=\"2\" d=\"M238 114q7 4 7 13M233 117l4 7\" opacity=\".55\"/></g>\n</defs>\n<use href=\"#grip\"/><use href=\"#grip\" transform=\"translate(760) scale(-1 1)\"/>\n<path fill=\"#663b46\" d=\"M193 71Q211 25 264 32l47 8h138l47-8q53-7 71 39l27 115c4 34-18 58-48 36l-67-55H281l-67 55c-30 22-52-2-48-36z\"/>\n<path fill=\"url(#pearl)\" stroke=\"#ffd4c8\" stroke-width=\"2\" d=\"M195 69Q211 20 264 27l47 7h138l47-7q53-7 69 42l27 109c4 34-18 58-48 36l-66-57H282l-66 57c-30 22-52-2-48-36z\"/>\n<path fill=\"#1a1726\" stroke=\"#ac656b\" stroke-width=\"4\" d=\"M298 38h164l-10 54c-1 7-9 9-16 9H324c-7 0-15-2-16-9z\"/>\n<path d=\"M324 100h112\" stroke=\"#67f2f9\" stroke-width=\"4\"/>\n<circle cx=\"380\" cy=\"126\" r=\"12\" fill=\"url(#plastic)\"/><path d=\"M375 120v12m0-6 9-6m-9 6 9 6\" stroke=\"white\" stroke-width=\"2\"/>\n<g fill=\"url(#plastic)\" stroke=\"#ebada9\"><path d=\"M236 47h19v19h19v19h-19v19h-19V85h-19V66h19Z\"/>\n<circle cx=\"514\" cy=\"52\" r=\"12\"/><circle cx=\"514\" cy=\"99\" r=\"12\"/><circle cx=\"491\" cy=\"75\" r=\"12\"/><circle cx=\"537\" cy=\"75\" r=\"12\"/></g>\n<g stroke-width=\"2.5\"><path d=\"M514 47l-6 9h12z\" stroke=\"#76eed1\"/><circle cx=\"537\" cy=\"75\" r=\"5\" stroke=\"#fa8192\"/><path d=\"M486 70h10v10h-10z\" stroke=\"#eb99eb\"/><path d=\"M509 94l10 10m-10 0 10-10\" stroke=\"#8dcfff\"/></g>\n<use href=\"#stick\" x=\"311\" y=\"131\"/><use href=\"#stick\" x=\"449\" y=\"131\"/>\n<use href=\"#thumb\"/><use href=\"#thumb\" transform=\"translate(760) scale(-1 1)\"/>\n</svg>\n"; const labels=['CyberTown 3D','Hallway Dash','Colour Wheel','Credit Detective','Knock Knock','ClassQuest'];
  function controller(){
-  V.setPad(true);V.view(1.35,0,-.058);displays.desk(true);displays.choose(game);
+  game=displays.index;V.setPad(true);V.view(1.35,0,-.058);displays.desk(true);
   layer.innerHTML=exit+'<div class="ke-held">'+PAD_ART+'<button type="button" data-pad="prev" aria-label="Previous game"></button><button type="button" data-pad="next" aria-label="Next game"></button><button type="button" data-pad="play" aria-label="Start game"></button></div><div class="ke-dock ke-pad">'+prev+btn('play','','play','ke-hot')+next+'</div>';
   chooseGame(0);speak('vRide')
  }
@@ -1659,7 +1688,7 @@ function walkView(overview=false,launchMode=''){
   if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)leaveMode();return}
   if(e.target.tagName==='INPUT'||e.repeat)return;
   let cmd=({ArrowRight:'next',ArrowLeft:'prev'})[e.key];
-  if(series.length&&e.code==='Space')cmd='pause';
+  if(series.length&&e.code==='Space'&&!e.target.closest('button,a'))cmd='pause';
   if(e.key==='Enter'&&state==='pad'&&!e.target.closest('button'))cmd='play';
   if(cmd){e.preventDefault();e.stopImmediatePropagation();action(cmd)}
  },true);

@@ -99,10 +99,12 @@ function surf(w,h,draw,repeat){
  if(repeat){t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(...repeat)}
  return t
 }
+const displayPages=new Map();
 function photo(src,w=512,h=320,paint){
  const id=src+':'+w;if(images.has(id)&&!paint)return images.get(id);
  const t=surf(w,h,(g)=>{g.fillStyle='#ece8da';g.fillRect(0,0,w,h)});
  const im=new Image();t.userData.waiting=true;
+ if(!displayPages.has(src)&&['assets/print/picture-board/1.webp','assets/print/mystery-cards/1.webp','assets/print/slides-2/5.webp','assets/print/true-false-cards/1.webp'].includes(src))displayPages.set(src,im);
  if(location.protocol!=='file:'&&src.startsWith('assets/'))im.onerror=()=>{
   im.onerror=null;
   if(live)setTimeout(()=>{if(live)im.src=src+(src.includes('?')?'&':'?')+'retry=54'},850)
@@ -1470,6 +1472,14 @@ function frameImage(video,index){
  return photo
 }
 const sceneTools={
+ pageImage(src){
+  const loaded=displayPages.get(src);
+  if(loaded&&(!loaded.complete||loaded.naturalWidth))return loaded;
+  const image=new Image();image.decoding='async';
+  image.src=window.KitPrints?.[src]||src;
+  displayPages.set(src,image);
+  return image
+ },
  match(i){
   const m=registrations[i-1];if(!m)return;
   journey=null;neutral();angleId=i;hiddenActor=true;
@@ -1492,7 +1502,17 @@ const sceneTools={
  },
  get camera(){return {...eye}},get walking(){return !!journey},
  get fan(){return fan},toggleFan(){fan=!fan;dirty=true;return fan},
- setPad(v){padParts[0].visible=!v;dirty=true},
+ hideActor(value){hiddenActor=!!value;dirty=true},
+ setPad(v){
+  const seated=!padParts[0].visible;
+  padParts[0].visible=!v;
+  if(!v&&seated){
+   stand=1.551;crouch=overhead=false;zoom=1;api.mode(false,false);
+   blendLens=api.reduced()?0:cam.fov;blendStart=performance.now();
+   if(api.reduced())eye.y=stand
+  }
+  dirty=true
+ },
  view(scale=1,pan=0,tilt=0){lens=scale;driftX=pan;driftY=tilt;dirty=true},
  centre(){const k=hit(0,0);return typeof k==='string'?k:''},
  stop(){blendLens=0;neutral();if(journey){stand=Math.min(eye.y,1.55);journey=null}dirty=true},

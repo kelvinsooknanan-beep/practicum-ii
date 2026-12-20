@@ -1776,3 +1776,40 @@ html[data-motion=less] :is(.kr-island,.kr-trace,.kr-build,.kr-pin,.kr-cast,.kr-p
  .ke-pad:has(.ke-hot){left:auto;right:2.3%;transform:none}
 }
 
+
+/* Keep both the stage selector and the source links within thumb reach. */
+#study-studio .ke-path{display:flex;flex-direction:column;overflow:hidden}
+.ke-path>:not(.ke-story){flex:none}
+.ke-path .ke-story{min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#627099 transparent;padding-right:5px}
+#study-studio .ke-path .ke-story p{margin-bottom:0}
+.ke-path .ke-end{justify-content:space-between;flex-wrap:nowrap}
+.ke-path .ke-steps{touch-action:pan-x}
+@container (max-height:480px) and (min-width:525px){
+ #study-studio .ke-path{padding:10px 14px;max-height:96%;width:min(830px,97%);display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto minmax(0,1fr) auto;column-gap:12px}
+ #study-studio .ke-path .ke-head{margin:0;align-self:center}
+ #study-studio .ke-path .ke-head h2{font-size:17px;margin-top:1px}
+ #study-studio .ke-path .ke-head .xs-tag{font-size:9px}
+ #study-studio .ke-path>.ke-list:not(.ke-end){justify-content:flex-end;padding-right:42px;gap:5px}
+ #study-studio .ke-path .ke-x{top:9px;right:11px;min-height:35px;min-width:35px;padding:6px}
+ #study-studio .ke-path .ke-btn,#study-studio .ke-path .xs-link,#study-studio .ke-path .xs-primary{font-size:12px;min-height:35px;padding:5px 9px}
+ .ke-path :is(.ke-steps,.ke-story,.ke-end){grid-column:1/-1}
+ .ke-path .ke-steps{margin:8px 0}
+ .ke-path .ke-story{gap:14px;margin:0;padding:2px 6px 2px 0}
+ #study-studio .ke-path .ke-story p{font-size:14px;line-height:1.44;margin:4px 0 0}
+ .ke-path .ke-end{border-top:1px solid #a1c4ff33;margin-top:7px;padding-top:7px}
+}
+@container (max-width:700px) and (min-width:525px){
+ #study-studio .ke-path .ke-steps b{display:none}
+ #study-studio .ke-path .ke-btn{padding-inline:6px}
+ .ke-path .ke-list{gap:4px}
+ #study-studio .ke-path .ke-steps .ke-btn{font-size:11px;padding-inline:4px;flex-basis:auto}
+}
+@container (max-height:390px){
+ .ke-frame em,.ke-frame em+em{font-size:10px;top:7px;padding:4px 6px}
+ .ke-frame em{left:7px}
+ .ke-frame em+em{right:7px;left:auto}
+}
+@container (max-width:524px){
+ #study-studio .ke-path{overflow:auto}
+ .ke-path .ke-end{flex-wrap:wrap}
+}
