@@ -786,7 +786,7 @@ const siteSound=(()=>{
  }
  // A quiet heel and sole sound. Reuse the website's effects mixer and mute state.
  let kitNoise;
- function kitStep(left,low){
+ function kitStep(left,low,mat=false){
   if(!ctx||!fxBus||ctx.state!=='running'||!fxEnabled()||silent())return;
   if(!kitNoise){
    kitNoise=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*.175),ctx.sampleRate);
@@ -800,13 +800,15 @@ const siteSound=(()=>{
    }
   }
   const src=ctx.createBufferSource(),g=ctx.createGain();
-  src.buffer=kitNoise;src.playbackRate.value=(left?.955:1.035)+Math.random()*.04;
-  g.gain.value=low?.052:.091;src.connect(g);g.connect(fxBus);
+  src.buffer=kitNoise;src.playbackRate.value=((left?.955:1.035)+Math.random()*.04)*(mat?.79:1);
+  g.gain.value=(low?.052:.091)*(mat?.68:1);src.connect(g);
+  if(mat){const filter=ctx.createBiquadFilter();filter.frequency.value=495;g.connect(filter);filter.connect(fxBus)}
+  else g.connect(fxBus);
   src.onended=()=>{src.disconnect();g.disconnect()};src.start()
  }
 
 
- return {bind,cue,kitStep,refresh,updateSoon,game,output:()=>ctx,levels:()=>({...prefs})};
+ return {bind,cue,kitStep,space:()=>ctx&&fxBus?{ctx,out:fxBus,quiet:()=>!fxEnabled()||silent()}:null,refresh,updateSoon,game,output:()=>ctx,levels:()=>({...prefs})};
 })();
 
 function initVisuals(){

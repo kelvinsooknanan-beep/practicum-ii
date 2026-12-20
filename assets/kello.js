@@ -3546,7 +3546,7 @@ document.addEventListener('visibilitychange',()=>{
  }
 });
 window.studioGuide={
- canvas,rig,context:chatOutput,go,openChat,voice:()=>pref.voice,
+ canvas,rig,context:chatOutput,contact,voiceAudio,go,openChat,voice:()=>pref.voice,
  volume:()=>globalMute()?0:clamp(pref.volume/100*Number(el('site-level').value)/80),
  busy:()=>!!(tour||manual||!panel.hidden||player.open||settings.open||photoViewer.open||media()),
  respond(action){
