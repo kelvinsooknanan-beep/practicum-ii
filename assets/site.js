@@ -219,7 +219,7 @@ const siteSound=(()=>{
  function held(){
    if(readingMode)return 'Reading mode';
    if(player.open&&!documentRecord)return 'Game open';
-   if(document.querySelector('.external-recording[open]')||Array.from(document.querySelectorAll('video')).some(v=>!v.paused&&!v.ended))return 'Video open';
+   if(document.querySelector('.external-recording[open]')||Array.from(document.querySelectorAll('video')).some(v=>!v.hasAttribute('data-projector')&&!v.paused&&!v.ended))return 'Video open';
    return '';
  }
  function silent(){return prefs.muted||!prefs.siteLevel||asleep()||!!held()}
@@ -400,7 +400,9 @@ const siteSound=(()=>{
        if(!opening)haltFx(52);
      }
      setMusicScene(gameOpen?'game':narrating?'speech':'normal');
-     if(unavailable||!musicEnabled()||reason&&!gameOpen)retireMusic(110);
+     // Leave the room's footsteps and controls on the effects bus. The projector
+     // supplies the music even when the viewer turns away from the wall.
+     if(unavailable||!musicEnabled()||reason&&!gameOpen||document.querySelector('#study-studio[open] .kr'))retireMusic(140);
      else if(!gameOpen&&ctx.state==='running')runMusic();
    }
    status();syncStartup();

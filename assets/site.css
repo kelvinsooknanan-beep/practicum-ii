@@ -1474,3 +1474,18 @@ html.viewing-room body > :not(dialog) *{animation-play-state:paused!important}
  #study-studio .kr-displays.expanded .kr-leave{top:4px;min-height:40px}
 }
 
+
+/* The projector and KelloBot can be muted independently. */
+#study-studio .xs-head .kr-music[aria-pressed=true]{color:#94f8e9;background:#2971763d;border-color:#69dccc55}
+#study-studio .kr-music svg{fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;width:21px;height:21px}
+#study-studio .kr-music[aria-pressed=true] .kr-slash{display:none}
+#study-studio .kr-music.needs-sound{color:#ffe69f;border-color:#ffda76}
+@media(min-width:370px) and (max-width:430px){
+ #study-studio[data-view=room] .xs-visit{font-size:13px;gap:7px;letter-spacing:-.02em}
+ #study-studio[data-view=room] .xs-visit svg{width:21px}
+}
+@media(max-width:369px){
+ #study-studio[data-view=room] .xs-head{gap:5px;padding-inline:8px}
+ #study-studio[data-view=room] .xs-head .xs-visit{font-size:13px}
+ #study-studio[data-view=room] .xs-head .xs-visit svg{display:none}
+}

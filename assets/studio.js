@@ -274,7 +274,7 @@ const exhibits=[
  ['laptop','Game library'],['boards','Specific objectives'],['screen','Material design']
 ];
 // Load the walkthrough on demand so ordinary chapter navigation never downloads a 3D engine.
-let roomMemory,voiceOverride=null,savedWalk=null;
+let roomMemory,voiceOverride=null,savedWalk=null,montageQuiet=false;
 function releaseWalk(){
  const old=savedWalk;savedWalk=null;
  if(old)for(const off of old.disposers.splice(0))off()
@@ -283,7 +283,7 @@ function releaseWalk(){
 const pendingAssets=new Map();
 function fetchRoomScript(name){
  if(pendingAssets.has(name))return pendingAssets.get(name);
- const path=name==='cards'?'assets/games/card-sets.js?v=48':'assets/room/'+name+'.js?v='+(name==='walk'?54:49);
+ const path=name==='cards'?'assets/games/card-sets.js?v=48':'assets/room/'+name+'.js?v='+(name==='walk'?55:49);
  const load=new Promise((resolve,reject)=>{
   const s=document.createElement('script');s.src=path;
   s.onload=()=>{s.remove();resolve()};s.onerror=()=>{s.remove();reject(new Error(name))};
@@ -467,7 +467,7 @@ function walkView(overview=false){
  function playFilm(n){
   const f=n<3?catalog.videos.find(v=>v.lesson===n&&!v.supporting):supplement.classroom[n-3];
   if(!f||activity)return;
-  activity={n,film:true};openLayer();inspect.className='kr-inspect kr-footage in';
+  activity={n,film:true};displays.tick();openLayer();inspect.className='kr-inspect kr-footage in';
   inspect.innerHTML='<div class="kr-film">'+button(iconSVG('back')+'Return to display','sample:return','kr-return')+
    '<video controls playsinline preload="metadata" poster="'+esc(f.poster)+'" src="'+esc(f.video)+'">'+(f.captions&&location.protocol!=='file:'?'<track kind="captions" srclang="en" label="English" src="'+esc(f.captions)+'">':'')+'</video><p>'+esc(f.title)+'</p></div>';
   const movie=q('video',inspect);movie.volume=cl(siteSound.levels().siteLevel/100);movie.muted=siteSound.levels().muted;
@@ -674,7 +674,7 @@ function walkView(overview=false){
   menuBtn.setAttribute('aria-expanded',String(menu));
   panel.innerHTML=x+tag(menu?'Individual Study Kit Display':'First-person controls')+(menu?
    button(iconSVG('play')+'Four-lesson walkthrough','walk:guide','kr-guide')+'<div class="kr-places">'+options()+'</div><div class="kr-row">'+[1,2,3,4].map(n=>button('Objectives '+n,'visit:board'+n)).join('')+'</div>':
-   '<h3>Explore the room</h3><p>Drag to look around. Tap the floor to walk or use the thumbstick. Open the book to read the objectives from anywhere. Tap KelloBot to say hello. Select the monitor to open Kit Arcade or the projection to watch the 10-minute exhibition montage. Pinch or use the mouse wheel to zoom. Select a printed plan or handout to read it. Select a game poster to play. Tap the dice, a coloured container, the orange bag or a blue card to try a classroom question. Drag the card to tilt it.</p><p>Choose <b>Walk to</b> for a short walkthrough with KelloBot or pick any stop. Select the wall projection to change slides. Open <b>Photos</b> to compare your view with the exhibition, then choose <b>Return to room</b>.</p><p><b>W A S D</b> to move, arrow keys to move or turn, <b>Page Up / Down</b> to tilt, <b>C</b> to crouch, <b>Z</b> to zoom and <b>E</b> to select the centre.</p>');
+   '<h3>Explore the room</h3><p>Drag to look around. Tap the floor to walk or use the thumbstick. Open the book to read the objectives from anywhere. Tap KelloBot to say hello. Select the monitor to open Kit Arcade or the projection to watch the 10-minute exhibition montage. Walk closer to the projector to hear the music more clearly. Use the music note to mute it separately from KelloBot. Pinch or use the mouse wheel to zoom. Select a printed plan or handout to read it. Select a game poster to play. Tap the dice, a coloured container, the orange bag or a blue card to try a classroom question. Drag the card to tilt it.</p><p>Choose <b>Walk to</b> for a short walkthrough with KelloBot or pick any stop. Select the wall projection to change slides. Open <b>Photos</b> to compare your view with the exhibition, then choose <b>Return to room</b>.</p><p><b>W A S D</b> to move, arrow keys to move or turn, <b>Page Up / Down</b> to tilt, <b>C</b> to crouch, <b>Z</b> to zoom and <b>E</b> to select the centre.</p>');
   panel.scrollTop=0
  }
  const sounds=['room','dice','wheel','bag','truth'];
@@ -733,7 +733,7 @@ function walkView(overview=false){
  const displays=(()=>{
   const stage=document.createElement('div');
   stage.className='kr-displays';
-  stage.innerHTML='<div class="kr-live kr-cinema"><video muted loop playsinline preload="none" poster="assets/media/exhibition-montage.jpg" aria-label="Practicum II exhibition montage"></video></div>'+
+  stage.innerHTML='<div class="kr-live kr-cinema"><video data-projector muted loop playsinline preload="none" poster="assets/media/exhibition-montage.jpg" aria-label="Practicum II exhibition montage"></video></div>'+
    '<div class="kr-live kr-arcade"><iframe title="Kit Arcade" tabindex="-1"></iframe></div>'+
    button(iconSVG('back')+'Back to the room','display:back','kr-leave')+
    '<div class="kr-playback" hidden>'+button(iconSVG('play')+'Play montage','display:retry')+'</div>';
@@ -751,32 +751,176 @@ function walkView(overview=false){
    if(restore&&current>=0)state.index=current;
    frame.contentWindow?.postMessage(state,'*')
   };
+  const filmSrc=supplement.montage.video;
+  let playToken=0;
+  // One media clock for the picture and the sound. A Web Audio gain works on
+  // phones that reserve the media element's volume control for hardware keys.
+  const score=(()=>{
+   const toggle=document.createElement('button');
+   toggle.type='button';toggle.className='xs-tool kr-music';
+   toggle.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17.5V6l11-2v11.5M9 10l11-2"/><ellipse cx="6" cy="17.5" rx="3" ry="2.5"/><ellipse cx="17" cy="15.5" rx="3" ry="2.5"/><path class="kr-slash" d="M3 3l18 18"/></svg>';
+   q('.xs-voice').before(toggle);
+   let ctx,node,fader,level=-1,distance=4.44,duck=false,slider=1,mutedByPolicy=false;
+   let prefs=siteSound.levels(),anim=0,stamp=0,ready=false,wasHidden=false,restoreMovie=false;
+   const allowed=()=>!prefs.muted&&!!prefs.siteLevel&&prefs.music!=='off'&&!!prefs.musicLevel;
+   const wanted=()=>allowed()&&!montageQuiet&&!mutedByPolicy;
+   const inPlayer=()=>expanded==='projector';
+   function show(){
+    const title=!allowed()?'Music is off in site settings':mutedByPolicy?'Start projector sound':montageQuiet?'Unmute projector music':'Mute projector music';
+    toggle.title=title;toggle.setAttribute('aria-label',title);
+    toggle.setAttribute('aria-pressed',String(wanted()));toggle.disabled=!allowed();
+    toggle.classList.toggle('needs-sound',mutedByPolicy&&allowed()&&!montageQuiet)
+   }
+   function setVolume(n){
+    try{video.volume=cl(n)}catch{}
+   }
+   function ramp(t){
+    anim=0;
+    if(ended||fader||inPlayer())return;
+    const v=video.volume,delta=level-v;
+    const next=v+delta*(1-Math.exp(-Math.min(100,t-stamp)/94));stamp=t;
+    if(Math.abs(delta)<.002){setVolume(level);return}
+    setVolume(next);
+    if(Math.abs(video.volume-next)<.002)anim=requestAnimationFrame(ramp)
+   }
+   function adjust(force=false){
+    // Room units are metres. The direct sound falls off with distance and
+    // the small reflected component keeps the music audible at the back.
+    const d=distance/1.85;
+    const attenuation=.082+.918/(1+d*d);
+    const mix=cl(prefs.siteLevel/100)*Math.sqrt(cl(prefs.musicLevel/100));
+    const next=!ready||parked||document.hidden||!wanted()?0:inPlayer()?cl(prefs.siteLevel/100):mix*attenuation*(duck?.22:1)*slider;
+    if(!force&&Math.abs(level-next)<.0003)return;
+    const previous=level;level=next;
+    if(fader){
+     const at=ctx.currentTime;
+     fader.gain.setTargetAtTime(level,at,level<previous?.065:.115)
+    }else if(!anim&&!inPlayer()){
+     stamp=performance.now();anim=requestAnimationFrame(ramp)
+    }
+   }
+   function output(){
+    // A local file has an opaque origin. Keep its native audio path intact.
+    if(location.protocol==='file:'||fader)return;
+    try{
+     const c=kb.context();
+     if(!c||c.state==='closed')return;
+     const g=c.createGain();g.gain.value=0;
+     const src=c.createMediaElementSource(video);
+     src.connect(g);g.connect(c.destination);node=src;fader=g;ctx=c;
+     if(!inPlayer())setVolume(1);
+     adjust(true)
+    }catch{ /* HTML media fallback */ }
+   }
+   function update(){
+    if(ended)return;
+    prefs=siteSound.levels();
+    if(wanted())output();
+    video.muted=!wanted();
+    show();adjust(true)
+   }
+   function retry(){
+    if(ended||!allowed()||montageQuiet)return;
+    if(ctx&&ctx.state!=='running')ctx.resume().catch(()=>{});
+    if(!mutedByPolicy&&!blocked)return;
+    mutedByPolicy=false;update();
+    if(video.error)retryPlay();else if(!sleeping&&!player.open&&!document.hidden)play(true)
+   }
+   function denied(){
+    if(!wanted())return false;
+    mutedByPolicy=true;video.muted=true;show();adjust(true);return true
+   }
+   function position(x,y,z){
+    distance=Math.hypot(x+.998,y-.91,z-2.857);
+    if(!ready)ready=true;
+    adjust()
+   }
+   function tick(){
+    const talking=!!window.kelloSpeaking;
+    if(duck!==talking){duck=talking;adjust(true)}
+   }
+   function cinema(open){
+    if(open){
+     cancelAnimationFrame(anim);anim=0;
+     setVolume(slider);adjust(true)
+    }else{
+     if(allowed()&&!mutedByPolicy)montageQuiet=video.muted||video.volume===0;
+     slider=video.volume||1;
+     if(fader)setVolume(1);else setVolume(0);
+     update()
+    }
+   }
+   on(toggle,'click',()=>{
+    const start=!wanted()||blocked;
+    montageQuiet=!start;
+    if(start){retry();if(inPlayer()&&!video.volume)setVolume(1)}
+    update();
+    if(start&&video.paused&&!sleeping&&!player.open&&!document.hidden)play(true);
+    else if(!inPlayer())sync()
+   });
+   on(video,'volumechange',()=>{
+    if(!inPlayer()||ended||!allowed()||mutedByPolicy)return;
+    const off=video.muted||video.volume===0;
+    if(montageQuiet!==off){montageQuiet=off;show();adjust(true)}
+   });
+   on(document,'ks-sound-change',()=>{update();sync()});
+   on(box,'pointerdown',e=>{if(!toggle.contains(e.target))retry()},{passive:true});
+   on(box,'keydown',e=>{if(!e.repeat&&!toggle.contains(e.target))retry()});
+   function park(flag){
+    toggle.hidden=flag;
+    if(flag)pause();
+    else{update();siteSound.refresh();sync()}
+   }
+   function hidden(){
+    if(document.hidden){
+     wasHidden=true;restoreMovie=inPlayer()&&!video.paused;pause()
+    }else if(wasHidden){
+     wasHidden=false;
+     if(ctx&&ctx.state!=='running')ctx.resume().catch(()=>{});
+     if(restoreMovie&&inPlayer())play(true);
+     restoreMovie=false
+    }
+    adjust(true)
+   }
+   function destroy(){
+    toggle.remove();cancelAnimationFrame(anim);node?.disconnect();fader?.disconnect()
+   }
+   if(location.protocol==='file:')setVolume(0);
+   video.defaultMuted=false;update();
+   if(!fader)setVolume(0);
+   return {position,tick,cinema,park,destroy,hidden,denied,wanted}
+  })();
+
   function play(force=false){
-   if(!video.hasAttribute('src'))video.src=supplement.montage.video;
+   if(ended||parked||document.hidden||player.open||activity?.film)return;
+   if(!video.hasAttribute('src'))video.src=filmSrc;
    if(force)blocked=false;
    if(blocked||playing&&!video.paused)return;
-   playing=true;
+   playing=true;const token=++playToken;
    video.play().catch(e=>{
-    if(ended||!playing||e.name==='AbortError')return;
-    playing=false;blocked=true;
+    if(ended||!playing||token!==playToken)return;
+    playing=false;
+    if(e.name==='NotAllowedError'&&score.denied()){play(true);return}
+    blocked=true;
     if(expanded==='projector')retry.hidden=false
    })
   }
-  function pause(){playing=false;if(!video.paused)video.pause()}
+  function pause(){++playToken;playing=false;if(!video.paused)video.pause()}
   function sync(){
    if(ended)return;
    send();
-   if(sleeping||player.open||document.hidden||expanded==='monitor'){pause();return}
+   if(sleeping||parked||player.open||activity?.film||document.hidden){pause();return}
    if(expanded==='projector')return;
-   if(shown.projector&&(!reducedMotion.matches||manual))play();else pause()
+   if(score.wanted()||shown.projector&&(!reducedMotion.matches||manual))play();else pause()
   }
-  function rest(flag){
-   if(flag===sleeping)return;
-   sleeping=flag;sync()
+  function tick(){
+   if(ended)return;
+   score.tick();
+   const stop=!!(parked||player.open||activity?.film||document.hidden);
+   if(stop===sleeping)return;
+   sleeping=stop;sync()
   }
   for(const name in feeds){feeds[name].setAttribute('aria-hidden','true');feeds[name].inert=true}
-  video.muted=true;video.defaultMuted=true;
-  const filmSrc=supplement.montage.video;
   // Local files have an opaque origin, so a src allow-list would reject them.
   if(location.protocol==='file:')frame.allowFullscreen=true;
   else frame.allow='gamepad; fullscreen';
@@ -790,7 +934,9 @@ function walkView(overview=false){
    if(kitEvent==='back'){collapse();return}
    if(kitEvent==='play'&&keys.includes(key)){launch(ids[keys.indexOf(key)],1,true,frame);sync()}
   });
-  on(document,'visibilitychange',()=>{if(!document.hidden)blocked=false;sync()});
+  on(document,'visibilitychange',()=>{score.hidden();tick();sync()});
+  on(window,'pagehide',pause);
+  on(window,'pageshow',()=>{tick();sync()});
   on(player,'close',sync);
   on(video,'playing',()=>{playing=true;retry.hidden=true;blocked=false});
   on(video,'pause',()=>{if(video.paused)playing=false});
@@ -799,9 +945,9 @@ function walkView(overview=false){
    playing=false;blocked=true;
    if(expanded==='projector'){retry.hidden=false;retry.querySelector('button').textContent='Retry montage'}
   });
-  on(host,'pointerdown',()=>{
-   if(!expanded&&(blocked||video.paused)&&shown.projector&&(!reducedMotion.matches||manual))play(true)
-  },{passive:true});
+  // Start from the trusted Enter action so the first sound does not depend
+  // on a second tap after the 3D assets arrive.
+  siteSound.refresh();sync();
   function place(name,matrix){
    if(ended)return;
    const node=feeds[name],next=!!matrix;
@@ -818,7 +964,7 @@ function walkView(overview=false){
    host.classList.add('kr-viewing');stage.classList.add('expanded');
    const feed=feeds[name];feed.classList.add('selected');feed.inert=false;feed.removeAttribute('aria-hidden');
    if(name==='projector'){
-    room.project(-2);video.controls=true;video.volume=cl(siteSound.levels().siteLevel/100);
+    room.project(-2);video.controls=true;score.cinema(true);
     play(true);retry.hidden=!blocked
    }else{frame.tabIndex=0}
    sync();back.focus({preventScroll:true})
@@ -826,10 +972,11 @@ function walkView(overview=false){
   function collapse(){
    if(!expanded)return;
    const feed=feeds[expanded];
-   if(expanded==='projector'){video.muted=true;video.controls=false;manual=true}
+   const watched=expanded==='projector';if(watched){video.controls=false;manual=true}
    feed.inert=true;feed.setAttribute('aria-hidden','true');frame.tabIndex=-1;
    feed.classList.remove('selected');expanded='';retry.hidden=true;
    host.classList.remove('kr-viewing');stage.classList.remove('expanded');
+   if(watched)score.cinema(false);
    sync();room?.present();
    if(returnTo?.isConnected)returnTo.focus({preventScroll:true});else canvas.focus({preventScroll:true})
   }
@@ -838,8 +985,8 @@ function walkView(overview=false){
    playing=false;play(true)
   }
   function start(){manual=true;play(true)}
-  disposers.push(()=>{ended=true;pause();frame.remove();video.removeAttribute('src');video.load()});
-  return {place,rest,expand,collapse,start,retryPlay,showing:()=>!!expanded}
+  disposers.push(()=>{ended=true;pause();score.destroy();frame.remove();siteSound.updateSoon();video.removeAttribute('src');video.load()});
+  return {place,position:score.position,park:score.park,tick,expand,collapse,start,retryPlay,showing:()=>!!expanded}
  })();
 
 
