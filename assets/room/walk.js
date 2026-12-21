@@ -1375,7 +1375,7 @@ function resident(){
 const friend=resident();
 // Lens fits use [x, height, z, heading, elevation, vertical field of view].
 const fits=[[-3.88, 1.78, 3.8896, -0.7536, -0.0828, 62.0679], [-1.7998, 1.5847, 1.5114, -0.8352, -0.7829, 96.0], [-1.2157, 1.5881, 6.1699, -0.1665, -0.1327, 47.1665], [-3.88, 1.46, 3.4526, -1.169, -0.2125, 45.0], [-3.88, 1.78, 2.8583, -0.8971, -0.1689, 75.6745], [-3.4339, 1.7492, 2.6948, -1.3075, -0.1983, 82.4085], [-3.694, 1.78, 1.572, -1.552, -0.2158, 73.627]];
-let angleId=0,lens=1,driftX=0,driftY=0,flutter=0,blendLens=0,blendStart=0;
+let movieLens=false,filmFit=0,angleId=0,lens=1,driftX=0,driftY=0,flutter=0,blendLens=0,blendStart=0;
 const registrations=fits.map(([x,y,z,a,t,fov],i)=>{
  const ratio=(i===2||i===3)?.75:4/3;
  // A photograph may have been taken against a chair. Find the nearest clear foothold.
@@ -1398,7 +1398,7 @@ function transitionFov(normal){
  if(u>=1)blendLens=0;return f
 }
 function resetScene(){
- blendLens=0;angleId=0;driftX=driftY=0;lens=1;hiddenActor=false;direction=null;padParts[0].visible=true;
+ movieLens=false;filmFit=0;blendLens=0;angleId=0;driftX=driftY=0;lens=1;hiddenActor=false;direction=null;padParts[0].visible=true;
  for(const o of loose)o.rotation.set(0,0,0);
  dirty=true
 }
@@ -1431,6 +1431,13 @@ hazeGeo.setAttribute('position',new T.Float32BufferAttribute(conePoints,3));haze
 const beam=new T.Mesh(hazeGeo,hazeMat);beam.renderOrder=2;scene.add(beam);
 function atmosphere(dt,t){
  if(blendLens)dirty=true;
+ // Ease into and out of the caption-safe composition, including after Take control.
+ const goal=movieLens?1:0;
+ if(filmFit!==goal){
+  filmFit+= (goal-filmFit)*(1-Math.exp(-dt*11));
+  if(api.reduced()||Math.abs(goal-filmFit)<.002)filmFit=goal;
+  dirty=true
+ }
  castShadow();
  const near=eye.x>-4.2&&eye.z<4.4;
  beam.visible=near&&eye.x< -1.12&&reel===-2;
@@ -1513,6 +1520,7 @@ const sceneTools={
   }
   dirty=true
  },
+ cinema(active){movieLens=active;dirty=true},
  view(scale=1,pan=0,tilt=0){lens=scale;driftX=pan;driftY=tilt;dirty=true},
  centre(){const k=hit(0,0);return typeof k==='string'?k:''},
  stop(){blendLens=0;neutral();if(journey){stand=Math.min(eye.y,1.55);journey=null}dirty=true},
@@ -1551,7 +1559,8 @@ function resize(){
  still=applied=ratio;renderer.setDrawingBufferSize(width,height,ratio);
  renderer.setScissorTest(false);
  screen.style.transformOrigin='0 100%';screen.style.transform='translateZ(0)';
- cam.aspect=width/height;dirty=true
+ cam.aspect=width/height;dirty=true;
+ if(frame&&lightTex.image&&!document.hidden&&api.paused()&&healthy())drawRoom()
 }
 const watch=new ResizeObserver(resize);
 let covered=0,foot=0;
@@ -1588,7 +1597,7 @@ function loop(t){
   const q=desired/still,w=width*q,h=height*q;
   renderer.setViewport(0,0,w,h);
   renderer.setScissor(0,0,w,h);renderer.setScissorTest(q<1);
-  screen.style.transform=q===1?'translateZ(0)':'translateZ(0) scale('+(screen.width/Math.floor(w*still))+','+(screen.height/Math.floor(h*still))+')';
+  screen.style.transform=q===1?'translateZ(0)':'translateZ(0) scale('+(screen.width/Math.max(1,Math.floor(w*still)))+','+(screen.height/Math.max(1,Math.floor(h*still)))+')';
   dirty=true
  }
  last=t;age+=dt;
@@ -1613,12 +1622,23 @@ function loop(t){
  tv(-2);
  projection(currentSlide());
  if(!dirty)return;
+ drawRoom();shownAt=t;dirty=false;
+ api.frame(eye,journey,cam)
+}
+function drawRoom(){
  const fov=clamp(62+Math.max(0,1.17-cam.aspect)*42-Math.max(0,cam.aspect-1.8)*11,48,92);
- cam.fov=transitionFov(2*Math.atan(Math.tan(fov*pi/360)/(scale*lens))*180/pi);cam.updateProjectionMatrix();
+ // Pull the composition up on short screens. The WebGL objects and the two
+ // live DOM displays share this projection matrix, including its centre shift.
+ const inset=filmFit*clamp(83/height,.092,.31);
+ cam.fov=transitionFov(2*Math.atan(Math.tan(fov*pi/360)/(scale*lens*(1-.57*inset)))*180/pi);
+ cam.updateProjectionMatrix();
+ if(inset){
+  cam.projectionMatrix.elements[9]-=.84*inset;
+  cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert()
+ }
  cam.position.set(eye.x,eye.y+bob,eye.z);cam.rotation.set(eye.tilt+driftY,eye.yaw+driftX,0,'YXZ');
  api.displays?.position(eye.x,eye.y,eye.z);
- alignDisplays();renderer.render(scene,cam);shownAt=t;dirty=false;
- api.frame(eye,journey,cam)
+ alignDisplays();renderer.render(scene,cam)
 }
 
 

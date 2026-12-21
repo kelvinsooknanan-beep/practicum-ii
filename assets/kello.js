@@ -99,7 +99,7 @@ const inference=(()=>{
  }
  function scriptFile(file){
   return new Promise((ok,no)=>{
-   const el=document.createElement('script');el.src=dir+file+'.js?v='+(file==='speech'?42:39);
+   const el=document.createElement('script');el.charset='UTF-8';el.src=dir+file+'.js?v='+(['speech','engine'].includes(file)?60:39);
    el.onload=()=>{el.remove();ok()};el.onerror=()=>{el.remove();no(Error('Missing '+file))};
    document.head.append(el)
   })

@@ -1613,10 +1613,10 @@ html[data-motion=less] :is(.kr-island,.kr-trace,.kr-build,.kr-pin,.kr-cast,.kr-p
 
 
 /* Exhibition controls */
-.ke-day,.ke-list,.ke-tools{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
-.ke-day{margin-top:10px}
-#miscellaneous .ke-day button,#ke-step{appearance:none;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:9px 14px;border:1px solid #a4dcff44;border-radius:12px;background:#101635a1;color:#b6fff5;font:inherit;font-weight:700;font-size:14px;min-height:42px}
-#miscellaneous .ke-day button:hover,#ke-step:hover{background:#294465}
+.ke-film,.ke-list,.ke-tools{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.ke-film{margin-top:0}
+#miscellaneous .ke-film button,#ke-step{appearance:none;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:9px 14px;border:1px solid #a4dcff44;border-radius:12px;background:#101635a1;color:#b6fff5;font:inherit;font-weight:700;font-size:14px;min-height:42px}
+#miscellaneous .ke-film button:hover,#ke-step:hover{background:#294465}
 #study-studio .ke-btn{min-height:42px;min-width:42px;display:inline-flex;align-items:center;justify-content:center;gap:8px;color:#fafaff;border:1px solid #afcfff40;background:#191e3bf5;border-radius:12px;padding:9px 13px;font-size:14px;font-weight:660;line-height:1.25;cursor:pointer;text-decoration:none;transition:background .16s,border-color .16s}
 #study-studio .ke-btn:disabled{opacity:.43;pointer-events:none}
 #study-studio .ke-btn svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linejoin:round;stroke-linecap:round;flex-shrink:0}
@@ -1679,7 +1679,7 @@ html[data-motion=less] :is(.kr-island,.kr-trace,.kr-build,.kr-pin,.kr-cast,.kr-p
 .ke-reel .ke-list{width:min(710px,100%);flex-wrap:nowrap}
 .ke-reel small{color:white;font-size:14px;font-variant-numeric:tabular-nums}
 .ke-track{height:4px;border-radius:3px;background:#fff6;flex:1;overflow:hidden}
-.ke-track i{height:100%;display:block;background:#7ffae4}
+.ke-track i{height:100%;width:100%;display:block;background:#7ffae4;transform-origin:left;transform:scaleX(0)}
 .ke-lines{background:#070a20e0;text-align:center;font-size:clamp(14px,2.55cqh,20px);line-height:1.44;padding:9px 15px;border-radius:10px;max-width:790px;text-wrap:balance}
 .ke-lines:empty{display:none}
 .ke-finder{position:absolute;inset:8%;background:linear-gradient(#fff,#fff) top left,linear-gradient(#fff,#fff) top right,linear-gradient(#fff,#fff) bottom left,linear-gradient(#fff,#fff) bottom right;background-repeat:no-repeat;background-size:5% 2px}
@@ -1697,8 +1697,8 @@ html[data-motion=less] :is(.kr-island,.kr-trace,.kr-build,.kr-pin,.kr-cast,.kr-p
  #study-studio .ke-tools .ke-btn span{display:none}
  #study-studio .ke-tools .ke-btn{padding:6px;min-width:37px}
  .ke-tools{gap:4px}
- .ke-day{justify-content:center}
- #miscellaneous .ke-day button,#ke-step{padding:8px 10px;font-size:13px}
+ .ke-film{justify-content:center}
+ #miscellaneous .ke-film button,#ke-step{padding:8px 10px;font-size:13px}
  .kit-viewer-controls{gap:6px}
 }
 @container (height < 480px){
@@ -1813,3 +1813,46 @@ html[data-motion=less] :is(.kr-island,.kr-trace,.kr-build,.kr-pin,.kr-cast,.kr-p
  #study-studio .ke-path{overflow:auto}
  .ke-path .ke-end{flex-wrap:wrap}
 }
+
+/* Landscape phones keep the dialogue above a compact playback bar. */
+@container (max-height:410px) and (min-width:520px){
+ .ke-reel{bottom:max(2.6cqh,env(safe-area-inset-bottom));gap:3px}
+ .ke-reel .ke-lines{line-height:1.24;font-size:clamp(12px,3.88cqh,14px);padding:5px 10px;max-width:min(100%,800px)}
+ #study-studio .ke-reel .ke-btn{min-height:34px;min-width:40px;padding:6px 8px}
+ .ke-reel .ke-list{gap:6px}
+}
+#study-studio .ke-layer .ke-chat input{font-size:16px}
+#study-studio .ke-frame em{pointer-events:none}
+[data-pending-asset]{cursor:progress}
+
+
+#exhibition-exit{
+ box-sizing:border-box;position:fixed;inset:0;margin:auto;max-width:none;width:min(482px,calc(100vw - 28px));max-height:calc(100dvh - 24px);overflow:auto;
+ color:#f8f9ff;background:radial-gradient(ellipse at top right,#233e55 0%,transparent 54%),linear-gradient(135deg,#161e38,#0d1129);
+ box-shadow:0 22px 85px #0009,inset 0 1px #ffffff0f;border:1px solid #8adfdc55;border-radius:23px;padding:clamp(18px,4vw,28px);text-align:left;overscroll-behavior:contain
+}
+#exhibition-exit::backdrop{background:#030718bc;backdrop-filter:blur(6px)}
+#exhibition-exit header{display:flex;align-items:center;gap:9px;color:#92fae9;text-transform:uppercase;letter-spacing:.13em;font-size:11px;font-weight:800}
+#exhibition-exit svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.7}
+#exhibition-exit h2{margin:16px 0 8px;color:#fff;font-size:clamp(22px,4.2vw,28px);letter-spacing:-.032em;line-height:1.16}
+#exhibition-exit p{color:#cbd3ed;line-height:1.5;font-size:15px;margin:0}
+#exhibition-exit div{display:flex;gap:10px;flex-wrap:wrap;margin-top:22px}
+#exhibition-exit button{appearance:none;border-radius:13px;border:1px solid #93a5d34d;color:#fafaff;background:#ced8ff0c;cursor:pointer;min-height:47px;font:inherit;font-size:14px;font-weight:700;flex:auto;padding:11px 14px}
+#exhibition-exit button[data-stay]{background:linear-gradient(120deg,#9bf9e9,#8ce3ff);color:#0a1c33}
+#exhibition-exit button:hover{box-shadow:inset 0 0 0 1px #a8faff99;filter:brightness(1.07)}
+#exhibition-exit button:focus-visible{outline:3px solid #ffd580;outline-offset:3px}
+@media(max-height:390px){
+ #exhibition-exit{padding:17px 20px}
+ #exhibition-exit h2{margin-top:9px}
+ #exhibition-exit div{margin-top:13px}
+}
+@media(max-width:434px){#exhibition-exit button{width:100%}}
+#miscellaneous .kit-choices{width:max-content;max-width:100%;display:flex;flex-direction:column;align-items:stretch;gap:10px}
+#miscellaneous .kit-choices .ke-film{display:flex;justify-content:center;width:100%}
+#miscellaneous .kit-choices .ke-film button{box-sizing:border-box;width:100%;min-height:44px;gap:9px;margin:0}
+#miscellaneous .kit-choices .ke-film svg{fill:currentColor;stroke:none;width:14px;height:14px}
+@media(max-width:660px){#miscellaneous .kit-choices{width:100%}}
+#study-studio .ke-menu button[data-ke="film"]{grid-column:1/-1;background:linear-gradient(110deg,#22485699,#272c5799);border-color:#8cfbe64d}
+#study-studio .ke-lines{text-wrap:balance;background:#070c21f2;font-weight:550}
+#study-studio .kr-ready:has(.ke-frame)>canvas{transition:none}
+
