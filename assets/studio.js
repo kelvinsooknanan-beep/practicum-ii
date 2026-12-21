@@ -452,7 +452,7 @@ function releaseWalk(){
 const pendingAssets=new Map();
 function fetchRoomScript(name){
  if(pendingAssets.has(name))return pendingAssets.get(name);
- const path=name==='cards'?'assets/games/card-sets.js?v=48':'assets/room/'+name+'.js?v='+(name==='walk'?61:49);
+ const path=name==='cards'?'assets/games/card-sets.js?v=48':'assets/room/'+name+'.js?v='+(name==='walk'?62:49);
  const load=window.loadPortfolioScript(path).finally(()=>pendingAssets.delete(name));
  pendingAssets.set(name,load);return load
 }
@@ -1349,8 +1349,10 @@ function walkView(overview=false,launchMode=''){
  function start(k,option=''){
   if(!room||!active||parked||player.open||entering||activity)return;
   if(k==='souvenir'){k='camera';option='Wave'}
-  if(!state){
-   context=selected||V.centre()||'banner';
+  if(k==='ask'){
+   context=inspectView(selected)
+  }else if(!state){
+   context=selected||V.centre()||'room';
    const direct=seed(context)||+resolve(context);
    if(direct)number=direct;
    if(['friend','floor','room','threshold'].includes(context))context='banner';
@@ -1483,16 +1485,172 @@ function walkView(overview=false,launchMode=''){
   if(/laptop/.test(t))return 'laptop';
   return ''
  }
+ // A physical object can belong to a lesson or to one of three different
+ // display tables. Keep that identity separate from the last chat topic.
+ const notes=kb.roomNotes;
+ let looking=[],focusItem='',named='',lastSpot='',pin='';
+ const station=id=>/^sun/.test(id)?'sun':/^(?:desk|deskLaptop|laptop|leads|projector)$/.test(id)?'desk':/^(?:arcadeTable|tv|arcadeLaptop|pad|arcadeChair)$/.test(id)?'arcadeTable':'';
+ const deskOf=id=>/^(?:sunBoard|sunImage|sunFan)$/.test(id)?'':station(id);
+ const nFor=id=>seed(id)||+id.match(/^(?:sheet|plan|board)([1-4])$/)?.[1]||({mysteryBox:3,boxes:2,dice:1,truth:4})[id]||0;
+ const seen=id=>looking.some(p=>p.id===id);
+ function deskInView(side=''){
+  const ranks=new Map();
+  for(const {id,distance,dx,dy} of looking){
+   const table=deskOf(id);
+   if(!table||side==='left'&&dx>=0||side==='right'&&dx<=0)continue;
+   const w=(1.4-Math.abs(dx)*.7-Math.abs(dy)*.33)/Math.max(.45,distance);
+   ranks.set(table,(ranks.get(table)||0)+w)
+  }
+  const top=[...ranks].sort((a,b)=>b[1]-a[1]);
+  if(top.length>1&&top[1][1]>.8*top[0][1]&&!side)return '';
+  return top[0]?.[0]||''
+ }
+ function inspectView(place){
+  looking=V.sight();pin='';lastSpot='';
+  const mid=looking.find(v=>!v.dx&&!v.dy);
+  const desk=deskInView();
+  const close=desk&&looking.filter(p=>deskOf(p.id)===desk&&p.distance<2.1);
+  // A gap between chairs or the board on the far wall can be at the
+  // centre, while the closest table takes up the entire lower frame.
+  let best=mid?.id||'';
+  if(close.length>=2&&(!mid||mid.distance>2.35||deskOf(mid.id)===desk&&mid.dy===0&&mid.id===desk))best=desk;
+  if(!best&&desk&&close.length)best=desk;
+  if(!best&&looking.length>1){
+   const p=looking.find(p=>Math.abs(p.dx)<.4&&Math.abs(p.dy)<.5&&p.distance<2);
+   if(p)best=p.id
+  }
+  const pinned=place&&/^(?:[1-4]|fan|board[1-4]|laptop|screen|tv|banner|chandradat)$/.test(place)&&room.at(place);
+  focusItem=pinned?place:best||'room';named=focusItem;
+  return focusItem
+ }
+ function spot(key,voice=true){
+  const lesson=nFor(key);
+  named=key;lastSpot=key;lastIntent='';
+  if(lesson)number=lesson;
+  if(notes[key]?.[0]){
+   context=lesson?String(lesson):key;
+   const [name,details]=notes[key];
+   el('h2').textContent=name;
+   let line=details,links='';
+   if(!voice&&key==='sun')line='You’re beside the sunflower table. Tap an item or ask me about it.';
+   if(!voice&&key==='room')line='Tap an object in the room or ask about what you see.';
+   if(lesson)links=btn('demo','Show me','play')+docBtn('plan-'+lesson,1,'Lesson plan');
+   if(['pad','arcadeChair','arcadeTable'].includes(key))links=btn('pad','Take a seat','pad');
+   if(key==='projector'||key==='desk'||key==='deskLaptop')links=btn('project','Play montage','play');
+   post(line,links);if(voice)talkReply('@'+line);
+   return
+  }
+  if(/^poster[0-4]$/.test(key)){
+   const i=+key.at(-1),id=['cybertown','colour-wheel','hallway-dash','credit-detective','knock-knock-game'][i];
+   const game=gameById(id);context=String(number=[1,2,2,3,4][i]);
+   el('h2').textContent=game.title;
+   const line='This is the poster for '+game.title+' in Lesson '+number+'. '+game.desc;
+   post(line,gameBtn(id));if(voice)talkReply('@'+line);return
+  }
+  if(/^(?:plan|sheet|board)[1-4]$/.test(key)){
+   const both=key.startsWith('board'),plan=key.startsWith('plan');
+   context=String(lesson);
+   const name=both?'objectives':plan?'lesson plan':lesson===4?'review sheet':'student handout';
+   const line='These are the objectives for Lesson '+lesson+' on '+study.plans[lesson].topic+'.';
+   const message=both?line:'That’s the '+name+' for Lesson '+lesson+' on '+study.plans[lesson].topic+'.';
+   el('h2').textContent='Lesson '+lesson+' · '+name;
+   post(message,docBtn(plan||both?'plan-'+lesson:lesson===4?'review-4':'handout-'+lesson,1,plan||both?'Open lesson plan':'Open sheet'));
+   if(voice)talkReply('@'+message);return
+  }
+  context=lesson?String(lesson):objects[key]?key:'';
+  if(!context)return spot('unclear',voice);
+  respond('',voice)
+ }
+ function questionAboutView(raw){
+  const t=raw.toLowerCase().replace(/['’]/g,'').replace(/[^a-z0-9]+/g,' ').trim()
+   .replace(/\b(?:tabel|tble|tabels|talbe|tabl|tablle)\b/g,'table').replace(/\b(?:projetor|projecor|projektor)\b/g,'projector')
+   .replace(/\b(?:felow|yelllow)\b/g,'yellow').replace(/\b(?:chandra(?:dat|dath)?|narine)(?:s)?\b/g,'chandradat');
+  const local=/\b(?:this|these|that|those|in front|looking at|here|beside me|next to me|see|near me)\b/.test(t);
+  const sun=/\b(?:sun ?flowers?|chandradat|spreadsheet[s]?|floral|yellow table|cloth|other teachers?)\b/.test(t);
+  const arcade=/\b(?:arcade|game monitor|gaming|games table|tv|game table|controller|monitor)\b/.test(t);
+  const kelvin=/\b(?:kelvins?|montage|classroom film|digital citizenship)\b/.test(t);
+  const parent=station(named),near=deskInView(t.match(/\b(left|right)\b/)?.[1]);
+  const current=parent||station(pin)||near||station(focusItem);
+  const theirs=sun||!kelvin&&!arcade&&current==='sun'&&!/wooden|projector desk/.test(t);
+  const table=/\b(?:tables?|desks?|tablecloth)\b/.test(t);
+  if(/\b(?:table of contents|timetable|data table|table of specification|times table|multiplication table)\b/.test(t))return '';
+  if(/\b(?:objectives?|evaluation|specific|assessed|benefits?|outcomes?|feedback|marks?|findings|results?|purpose of (?:the |his )?(?:study|research))\b/.test(t)&&!sun)return '';
+  if(/\b(?:start|play|watch|launch|open|sit at|use)\b.*\b(?:kit arcade|controller|monitor|montage|projector video|guided film|exhibition film)\b/.test(t)&&!/^(?:what|why|how|where|which)/.test(t))return '';
+  if(/\b(?:what (?:is|s|are)|whats|tell me|explain|describe|identify|which|who|whose|why|what am i|what do you|what can you|what does|is this|is that|how|what about|what are|where)\b/.test(t)||local||t.split(' ').length<6){
+   if(/^(?:who|what) (?:is|s) (?:this|that|the) (?:little )?(?:robot|bot|guy|person|character)$/.test(t))return 'friend';
+   if(/\b(?:chalk ?board|blackboard|notice ?board)\b/.test(t))return 'chalk';
+   if(/\b(?:doors?|entrance|doorway|hall|corridor)\b/.test(t)&&!/knock|game/.test(t))return 'door';
+   if(/\b(?:ceiling lights?|light fixtures?)\b/.test(t))return 'lights';
+   if(/\b(?:vents?|ventilation|holes in the wall)\b/.test(t))return 'vents';
+   if(/\b(?:windows?|louvres?|louvers?|jalousies)\b/.test(t)&&!/spreadsheet window|microsoft|computer/.test(t))return 'window';
+   if(/\b(?:chairs?|seats?)\b/.test(t)&&!table)return arcade||named==='arcadeChair'?'arcadeChair':'chair';
+   if(/\b(?:folders?|files?|handouts?|papers?)\b/.test(t)&&theirs&&!/\b(?:lesson [1-4]|kelvin)\b/.test(t))return 'sunFiles';
+   if(/\b(?:trays?|colou?red (?:strips|materials)|black box|black container)\b/.test(t)&&theirs)return 'sunTray';
+   if(/\b(?:cardboard|brown box|projector stand|box under|box below)\b/.test(t))return 'sunStand';
+   if(/\b(?:orange (?:box|bag)|mystery (?:box|bag))\b/.test(t)&&local)return 'mysteryBox';
+   if(/\bbox\b/.test(t)&&theirs&&!/mystery|orange/.test(t))return 'sunStand';
+   if(/\b(?:colou?red containers?|ticket containers?|pots?)\b/.test(t))return 'boxes';
+   if(/\b(?:wires?|cables?|cords?)\b/.test(t))return theirs?'sunWires':'leads';
+   if(/\b(?:speakers?)\b/.test(t))return theirs?'sunSpeakers':'speaker';
+   if(/\bmouse\b/.test(t)&&(theirs||seen('sunMouse')))return 'sunMouse';
+   if(/\b(?:mats?|rug|carpet)\b/.test(t))return 'mat';
+   if(/\b(?:remote|phone)\b/.test(t)&&local&&!/password|number|message|shared|code/.test(t))return t.includes('remote')?'remote':'phone';
+   if(/\bfan\b/.test(t)&&seen('sunFan')&&!seen('fan'))return 'sunFan';
+   if(/\b(?:owner|owns?|whose|belongs? to|who (?:made|set|put|brought|does|is|displayed)|who s)\b/.test(t)&&(table||/\b(?:this|that|display|it|these|his|they)\b/.test(t))&&!/who is (kelvin|kellobot)|(?:story|credit|copyright|permission)/.test(t)){
+    if(named==='friend'&&!table)return 'friend';
+    if(theirs)return 'sunOwner';
+    if(arcade||kelvin||parent||nFor(named))return 'kelvin'
+   }
+   if(table){
+    const side=/\b(?:left|right)\b/.test(t);
+    const d=sun?'sun':arcade?'arcadeTable':kelvin||/wooden|projector desk/.test(t)?'desk':side?near:station(pin)||near||(looking.some(p=>deskOf(p.id))?'':parent);
+    if(d==='sun'&&/\b(?:on (?:it|the|this|that|your|his)|hold|contains?|items|materials)\b/.test(t))return 'sunItems';
+    return d||'tables'
+   }
+   if(/\b(?:projectors?|projection|projected|projecting|white device)\b/.test(t)){
+    if(theirs&&!/montage/.test(t))return /projected|projection|projecting|shows?|shown|playing/.test(t)?'sunImage':'sunProjector';
+    if(!sun&&/projected|projection|show|playing|shown|montage/.test(t))return 'screen';
+    return 'projector'
+   }
+   if(/\blaptops?\b/.test(t))return theirs?'sunLaptop':arcade||current==='arcadeTable'?'arcadeLaptop':'deskLaptop';
+   if(/\bcontroller\b/.test(t)&&local)return 'pad';
+   if(sun)return /spreadsheet|board|poster|display|chandradat/.test(t)?'sunBoard':'sun';
+   if(/\b(?:what.?s|what is|what was|what are|whats)\b.*\bon (?:it|top of it)\b/.test(t)&&theirs)return named==='sunStand'?'sunProjector':'sunItems';
+   if(/\b(?:what am i (?:looking|pointing) at|what (?:can|do) (?:you|i) see|what(?:s| is) (?:in front of|near|beside) me|where am i)\b/.test(t))return focusItem==='room'?'unclear':focusItem;
+   if(/^(?:so |and )?(?:what(?:s| is| are| about)|tell me about|explain|identify|describe|what exactly is) (?:this|that|these|those)(?: (?:one|thing|object|stuff|here|there|right|in front of me|item|for|used for|exactly|called|display|material))*$/.test(t))return (lastSpot||focusItem)==='room'?'unclear':lastSpot||focusItem;
+   if(notes[named]?.[0]&&/^(?:what(?:s| is| was) (?:it|its purpose|it for|it used for)|what does it do|tell me more|what about it|what are they for|why is it here|who does it belong to)$/.test(t))return named;
+   if(local&&/^(?:what(?:s| is| are)|describe|identify|tell me about) (?:this|that|these|those) /.test(t)
+     &&!resolve(clean(t))&&!/\b(?:study|research|lesson|activity|display|game|material|sheet|poster|card|plan|handout|photo|book|exercise|board|kit|exhibition|school)\b/.test(t))return 'unclear';
+  }
+  return ''
+ }
+
+
+ // A tap in the exposed room selects the actual frontmost object. No walking,
+ // activation or selection through the chat, a dialog or the projected media.
+ on(layer,'click',e=>{
+  if(state!=='ask'||e.target!==layer||exitPrompt.open||turning)return;
+  const b=layer.getBoundingClientRect(),x=e.clientX-b.x,y=e.clientY-b.y;
+  const item=V.see(2*x/b.width-1,1-2*y/b.height);
+  if(!item){pin='';focusItem='room';spot('unclear');return}
+  const dot=document.createElement('span');
+  dot.setAttribute('aria-hidden','true');
+  dot.style.cssText='position:absolute;pointer-events:none;border:2px solid #9ffff5;border-radius:50%;width:19px;height:19px;background:#66fff650;box-shadow:0 0 8px #002338;left:'+(x-10)+'px;top:'+(y-10)+'px';
+  layer.append(dot);
+  if(!reducedMotion.matches)dot.animate?.([{transform:'scale(.58)'},{transform:'scale(1.27)',opacity:0}],{duration:580,fill:'forwards'});
+  setTimeout(()=>dot.remove(),590);
+  focusItem=pin=item.id;spot(item.id)
+ });
  function chat(){
   lastIntent=lastQuestion='';
   if(!muted&&kb.volume()&&!navigator.connection?.saveData){
    loadSound('vAsk').then(()=>{if(state==='ask')loadSound('vAskgoals').catch(()=>{})}).catch(()=>{})
   }
-  const n=seed(context);context=n?String(n):resolve(context)||'banner';
+
   layer.innerHTML='<section class="ke-chat">'+exit+title('KelloBot · In the room','')+'<div class="ke-log" aria-live="polite"></div><form><input autocomplete="off" type="text" aria-label="Question for KelloBot" placeholder="Ask about what you see…" maxlength="350" required>'+btn('send','','send','ke-hot','Send question')+'</form></section>';
   el('form').onsubmit=e=>{e.preventDefault();ask()};
   el('input').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();ask()}};
-  V.stage({action:'Think'});respond('',false);if(!touch)el('input').focus({preventScroll:true})
+  V.stage({action:'Think'});spot(context,false);if(!touch)el('input').focus({preventScroll:true})
  }
  function post(text,links='',mine=false){
   const log=el('.ke-log');log.insertAdjacentHTML('beforeend','<div class="'+(mine?'ke-mine':'ke-bubble')+'">'+esc(text)+(links?'<div class="ke-list">'+links+'</div>':'')+'</div>');log.lastElementChild.dataset.context=context;log.scrollTop=mine?log.scrollHeight:Math.min(log.scrollHeight-log.clientHeight,log.lastElementChild.offsetTop-log.offsetTop)
@@ -1546,6 +1704,8 @@ function walkView(overview=false,launchMode=''){
 
  function ask(){
   const input=el('input'),value=input.value.trim();if(!value)return;input.value='';lastQuestion=value;post(value,'',true);
+  const social=kb.personalReply(value);
+  if(social){const reply=notes[social][1];post(reply);talkReply('@'+reply);return}
   let t=clean(value);
   const prior=lastIntent;
   if(/objective|aim|goals?/.test(t))lastIntent='objective';
@@ -1559,7 +1719,14 @@ function walkView(overview=false,launchMode=''){
   if(/^(?:(?:take|snap|shoot|capture|get|make)\b.{0,40}\b(?:photo|picture|selfie|pic|photograph)s?\b|(?:open|use|launch|start) (?:the |your )?(?:souvenir )?camera\b|(?:photobomb|pose|selfie)(?:$| (?:please|with|for|me|now)\b))/.test(request)&&!/\bpicture board\b/.test(t))
    return start('camera',/bomb/.test(t)?'Bomb':'Wave');
   if(requestedCard(request))return;
-  context=resolve(t)||context;
+  const here=questionAboutView(value);
+  if(here)return spot(here);
+  const requestedTopic=resolve(t);
+  if(requestedTopic){context=requestedTopic;lastSpot='';named=context}
+  else if(notes[context]?.[0]&&/^(?:how|what|why|is|are|who|where|can|will|was|when|does|tell)\b/.test(t)&&!nFor(context)){
+   if(/\b(?:purpose of|study|research|grade 7a)\b/.test(t)){context='banner'}
+   else return spot('unclear')
+  }
   if(seed(context)&&/^(?:demonstrate|show me how|try|show me this|show me that)\b/.test(request)){
    number=seed(context);return action('demo')
   }
@@ -1569,7 +1736,7 @@ function walkView(overview=false,launchMode=''){
   respond(t,true)
  }
  function respond(t,talk){
-  const n=seed(context),obj=objects[context]||objects.banner,name=n?exhibits[n-1][1]:obj[0];
+  const n=seed(context),obj=objects[context]||notes.unclear,name=n?exhibits[n-1][1]:obj[0];
   if(n)number=n;
   el('h2').textContent=name;
   let text=n?why[n]:obj[1],links='',ref=n?'reflection-'+n+'-2':'';
@@ -1577,7 +1744,7 @@ function walkView(overview=false,launchMode=''){
   else if(context==='tv')links=btn('pad','Take a seat','pad');
   else if(context==='screen'||context==='laptop')links=btn('shadow','Show me','shadow')+btn('project','Play montage','play');
   else if(context==='fan')links=btn('fan','Switch fan','more');
-  else links=btn('find','Walk there','day');
+  else if(objects[context])links=btn('find','Walk there','day');
   if(/^hi$|^hello$|^hey$/.test(t))text='Hello! You’re looking at '+name+'.';
   else if(/^thanks$|^thank you$/.test(t))text='You’re welcome!';
   else if(n&&/objective|aim|goals?/.test(t)){text=study.plans[n].objectives.join(' ');ref=''}
