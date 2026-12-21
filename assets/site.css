@@ -74,7 +74,7 @@ h3{font-size:clamp(1.27rem,2.1vw,1.67rem)}
 .lesson-overview{border-block:1px solid var(--line)}
 .section-head,.footer-inner,.tile-row,.file-info,.card-top,.map-id,.pager{justify-content:space-between;gap:12px}
 .section-head,.lesson-overview h2{margin-bottom:26px}.section-head .eyebrow,.lesson-overview .eyebrow{margin-bottom:8px}
-.shelf-controls{gap:8px}.shelf-controls button{display:grid;place-items:center;width:44px;padding:0;font-size:1.26rem}.shelf-controls [data-rotate]{font-size:.9rem}.shelf-controls svg{width:13px}
+.shelf-controls{gap:8px}.shelf-controls button{display:grid;place-items:center;width:44px;padding:0;font-size:1.26rem}.shelf-controls [data-rotate]{font-size:.9rem}.shelf-controls [data-rotate] *{pointer-events:none}.shelf-controls svg{width:13px}
 .feature{border-radius:22px;border:1px solid #58528a;background:#161238}
 .feature-slide{display:grid;grid-template-columns:minmax(0,40%) minmax(0,57%);align-items:center;gap:3%;padding:3.4%;background:radial-gradient(ellipse at 90% 45%,hsla(var(--hue),76%,54%,.35),transparent 64%),linear-gradient(118deg,#151335,#151338a6)}
 .feature-slide.retired{position:absolute;inset:0;pointer-events:none}
@@ -246,7 +246,7 @@ dialog::backdrop{background:rgba(3,4,17,.9);backdrop-filter:blur(9px)}
  .menu{display:flex;align-items:center;min-height:41px;padding:8px 14px}
  .menu i,.menu i:before,.menu i:after{display:block;width:17px;height:2px;background:var(--accent);border-radius:2px}
  .menu i:before,.menu i:after{content:'';transform:translateY(-5px)}.menu i:after{transform:translateY(3px)}
- .nav{display:none;position:absolute;inset:100% 0 auto 0;max-height:calc(100dvh - 70px);overflow:auto;padding:15px 5% 24px;grid-template-columns:1fr 1fr;background:#0e0f28;box-shadow:0 20px 34px #08091ea6;font-size:1rem;gap:4px 20px}
+ .nav{display:none;position:absolute;inset:100% 0 auto 0;max-height:calc(100vh - var(--header-height,70px));max-height:calc(100dvh - var(--header-height,70px));overflow:auto;overscroll-behavior:contain;padding:15px 5% 24px;grid-template-columns:1fr 1fr;background:#0e0f28;box-shadow:0 20px 34px #08091ea6;font-size:1rem;gap:4px 20px}
  .nav-open .nav{display:grid}
  .hero-inner{grid-template-columns:1.32fr 1fr;gap:2%}
  .map-grid{grid-template-columns:1fr 1fr}
@@ -452,7 +452,11 @@ html[data-motion=full] :is(.rising.exhibition-portrait figcaption){animation:ban
 html[data-motion=full] :is(.chip.rising){animation:chipReveal 1.04s var(--ease) var(--wait,0ms) backwards}
 html[data-motion=full] :is(.rising.game-tile .stack img,.feature-slide:not(.retired) .stack img){animation:pushCards .82s var(--ease) .36s backwards}
 html[data-motion=full] :is(dialog[open],.clip-list[open] .tiles){animation:openWindow .49s var(--ease)}
-html[data-motion=full] :is(.nav-open .nav){animation:menuIn .38s var(--ease)}
+/* Leave the header and the menu hit targets in place while opening. */
+@keyframes navigationIn{from{opacity:.68}to{opacity:1}}
+@media(max-width:1090px){
+ html[data-motion=full] .nav-open .nav{animation:navigationIn .2s var(--ease)}
+}
 html[data-motion=less] *,html[data-motion=less] *:before,html[data-motion=less] *:after{transition:none!important;animation:none!important;scroll-behavior:auto!important}
 html[data-motion=less] .pulse,html[data-motion=less] .diode{opacity:.45}
 @media(max-width:1100px){.hero-inner{gap:3%}.exhibition-portrait{width:77%}.hero h1{font-size:clamp(2rem,4.5vw,3.7rem)}}

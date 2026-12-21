@@ -733,7 +733,7 @@ const siteSound=(()=>{
    for(const tab of tabs){
      tab.onclick=()=>pickTab(tab);
      tab.onkeydown=e=>{
-       if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;
+       if(e.defaultPrevented||e.altKey||e.ctrlKey||e.metaKey||!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;
        e.preventDefault();
        const shift=e.key==='ArrowLeft'?-1:1;
        pickTab(e.key==='Home'?tabs[0]:e.key==='End'?tabs[tabs.length-1]:tabs[(tabs.indexOf(tab)+tabs.length+shift)%tabs.length],true);
@@ -1193,8 +1193,11 @@ let position=0,timer,rotate=!reducedMotion.matches,visible=false,hold=false;
 const toggle=$('[data-rotate]');
 function cycle(){
  clearTimeout(timer);
- toggle.setAttribute('aria-label',rotate?'Pause automatic slides':'Start automatic slides');
- toggle.innerHTML=rotate?'<span class="pause-icon" aria-hidden="true"></span>':playIcon;
+ const label=rotate?'Pause automatic slides':'Start automatic slides';
+ if(toggle.getAttribute('aria-label')!==label){
+  toggle.setAttribute('aria-label',label);
+  toggle.innerHTML=rotate?'<span class="pause-icon" aria-hidden="true"></span>':playIcon;
+ }
  if(!window.portfolioStudio?.open&&!document.body.classList.contains('kb-guided')&&!settings.open&&!readingMode&&rotate&&!document.hidden&&visible&&!hold&&!player.open&&!photoViewer.open&&activePage===el('home')&&!feature.contains(document.activeElement)){
   timer=setTimeout(()=>slide(position+1,1,true),5000);
  }
@@ -1230,20 +1233,36 @@ function slide(next,dir,automatic=false){
 function makeShelf(){
  covers.innerHTML=lineup.map((g,i)=>`<button data-select="${i}" aria-label="Preview ${escapeHTML(g.title)}">${art(g)}<strong>${escapeHTML(g.title)}</strong></button>`).join('');
  slide(0,1);
- toggle.onclick=()=>{rotate=!rotate;toggle.blur();cycle()};
+ toggle.onclick=()=>{rotate=!rotate;cycle()};
  library.addEventListener('click',e=>{
   const b=e.target.closest('[data-select],[data-shift]');if(!b)return;
   const n=b.hasAttribute('data-shift')?position+Number(b.dataset.shift):Number(b.dataset.select);
   if(n!==position)slide(n,n>position?1:-1);
  });
- let touch;
- feature.addEventListener('touchstart',e=>{touch=e.touches[0].clientX;hold=true;cycle()},{passive:true});
- feature.addEventListener('touchend',e=>{
-  const d=touch-e.changedTouches[0].clientX;
-  if(Math.abs(d)>60)slide(position+Math.sign(d),Math.sign(d));
-  hold=false;cycle();
+ // Ignore vertical scrolling and pinch gestures, even when fingers lift separately.
+ let touch=null;
+ feature.addEventListener('touchstart',e=>{
+  const point=e.touches[0];
+  touch=e.touches.length===1?{id:point.identifier,x:point.clientX,y:point.clientY}:null;
+  hold=true;cycle();
  },{passive:true});
- feature.addEventListener('touchcancel',()=>{hold=false;cycle()});
+ function finishTouch(e){
+  const start=touch;
+  touch=null;
+  hold=e.touches.length>0;
+  const end=e.changedTouches[0];
+  if(start&&end&&!hold&&e.type==='touchend'&&end.identifier===start.id){
+   const dx=start.x-end.clientX,dy=start.y-end.clientY;
+   if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.2){
+    const dir=Math.sign(dx);
+    slide(position+dir,dir);
+    return;
+   }
+  }
+  cycle();
+ }
+ feature.addEventListener('touchend',finishTouch,{passive:true});
+ feature.addEventListener('touchcancel',finishTouch,{passive:true});
  library.addEventListener('focusin',cycle);library.addEventListener('focusout',()=>setTimeout(cycle,0));
  document.addEventListener('visibilitychange',cycle);
  if('IntersectionObserver' in window)new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;cycle()},{threshold:.22}).observe(feature);
@@ -1345,7 +1364,7 @@ player.addEventListener('click',e=>{
  const step=e.target.closest('[data-step]');if(step)changePage(pageNo+Number(step.dataset.step));
 });
 player.addEventListener('keydown',e=>{
- if(!documentRecord)return;
+ if(!documentRecord||e.defaultPrevented||e.ctrlKey||e.metaKey||e.altKey||e.isComposing)return;
  const n={ArrowLeft:pageNo-1,ArrowRight:pageNo+1,Home:1,End:documentRecord.pages}[e.key];
  if(n!==undefined){e.preventDefault();changePage(n)}
 });
@@ -1384,6 +1403,7 @@ if (photoViewer?.showModal) {
     if (step) showPhoto(photoIndex + Number(step.dataset.photoStep));
   });
   photoViewer.addEventListener('keydown', event => {
+    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
     const step = {ArrowLeft: -1, ArrowRight: 1}[event.key];
     if (!step) return;
     event.preventDefault();
@@ -1571,6 +1591,21 @@ function showMenu(open){
  mainHeader.classList.toggle('nav-open',open);
 }
 menu.onclick=()=>showMenu(menu.getAttribute('aria-expanded')!=='true');
+// A collapsed menu belongs to the compact header only.
+const compactNav=matchMedia('(max-width:1090px)');
+function resetCompactMenu(){
+ const wasOpen=mainHeader.classList.contains('nav-open');
+ const active=document.activeElement;
+ const nav=el('navigation');
+ showMenu(false);
+ if(compactNav.matches&&nav.contains(active))menu.focus({preventScroll:true});
+ else if(wasOpen&&active===menu)(nav.querySelector('[aria-current]')||nav.querySelector('a'))?.focus({preventScroll:true});
+}
+if(compactNav.addEventListener)compactNav.addEventListener('change',resetCompactMenu);
+else compactNav.addListener(resetCompactMenu);
+document.addEventListener('focusin',e=>{
+ if(mainHeader.classList.contains('nav-open')&&e.target!==menu&&!el('navigation').contains(e.target))showMenu(false);
+});
 let running;
 function showPage(source=null){
  window.dispatchEvent(new Event("portfolio:move"));

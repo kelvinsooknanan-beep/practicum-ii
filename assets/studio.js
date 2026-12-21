@@ -417,7 +417,12 @@ function projection({deck,at=0}={}){
  for(const ev of ['pointercancel','pointerup','lostpointercapture'])on(foil,ev,()=>down=null);
  on(foil,'dblclick',()=>{scale.value=zoom>1?100:180;adjust()});
  const next=v=>opening('projector',{deck:srcDeck,at:(slide+v+srcDeck.length)%srcDeck.length});
- on(box,'keydown',e=>{if(e.target.tagName==='INPUT'||e.target.closest('.xs-plane')||player.open)return;if(e.key==='ArrowRight')next(1);if(e.key==='ArrowLeft')next(-1)});
+ on(box,'keydown',e=>{
+  if(e.defaultPrevented||player.open||e.ctrlKey||e.metaKey||e.altKey||e.isComposing||e.target.closest('input,select,textarea,.xs-plane'))return;
+  if(e.key==='ArrowRight'||e.key==='ArrowLeft'){
+   e.preventDefault();next(e.key==='ArrowRight'?1:-1)
+  }
+ });
  handle=(a,k)=>{
   if(a==='period')opening('making',{index:+k});
   if(a==='prev'||a==='next')next(a==='prev'?-1:1);

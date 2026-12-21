@@ -2007,7 +2007,7 @@ function shutdownFilm(){
 function movieMeta(){
  const stamp=Math.floor(tour.elapsed);
  if(stamp===tour.stamp)return;
- tour.stamp=stamp;tourMeta.textContent=tour.shot.group+'   ·   '+clockText(stamp)+' / '+clockText(film.duration)
+ tour.stamp=stamp;tourMeta.textContent=tour.shot.group+'   ·   '+clockText(stamp)+' / '+clockText(Math.round(film.duration))
 }
 function openShot(i){
  const s=film.shots[i],prev=tour.shot,old=activePage;
@@ -2444,7 +2444,7 @@ back.onclick=()=>enterScene(Math.max(0,tour.step-1));
 forward.onclick=()=>enterScene(tour.step+1);
 finish.onclick=()=>endTour();
 document.addEventListener('keydown',e=>{
- if(!tour||e.ctrlKey||e.altKey||e.metaKey||e.target.closest?.('input,select,textarea'))return;
+ if(!tour||e.defaultPrevented||e.ctrlKey||e.altKey||e.metaKey||e.isComposing||e.target.closest?.('dialog,input,select,textarea,[contenteditable]'))return;
  if(e.key==='ArrowRight'){e.preventDefault();forward.click()}
  if(e.key==='ArrowLeft'){e.preventDefault();back.click()}
  if(e.key===' '&&!e.target.closest('button')){e.preventDefault();hold.click()}
