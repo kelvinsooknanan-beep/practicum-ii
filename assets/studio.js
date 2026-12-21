@@ -1,6 +1,6 @@
 (()=>{
 'use strict';
-const lines={"project":"Take a closer look. You can turn the projection, enlarge it, or open the original source.","room":"Welcome to the Individual Study Kit Display. Kelvin brought the materials from all four lessons to the college. Pick something to explore.","dice":"Add the two numbers to find your picture. Can you explain what makes a choice safe?","wheel":"Look closely at the message. What warning sign would make you stop before you open a link?","bag":"Imagine you found a picture for a project. Who made it, and do you have permission to use it?","truth":"A friend asks for your password. Which right are you protecting when you keep it private?","laptop":"Here's the laptop. You can try any of the classroom games here.","boards":"Each of these four posters sets out what the students should be able to do by the end of a lesson.","screen":"Here you can see how the materials came together, from the first picture cards to the final slides.","choice1":"The team answered correctly. But how would you know whether every student understood?","reveal1":"Kelvin kept the teams. In the next lesson he paused before calling on one student, then asked for the warning sign.","choice2":"A student can see the message, but has trouble reading it. How would you give that student a turn?","reveal2":"The games could read the words aloud. Students could listen, make a choice, and explain their thinking.","choice3":"Two posters look almost the same. How would you check that the student knows who deserves credit?","reveal3":"In Credit Detective, students used clues to find the original creator and choose the credit line.","choice4":"The points are on the screen. What else would you listen for before the lesson ends?","reveal4":"Kelvin asked for an individual explanation. The points showed participation. The explanation showed the reasoning behind a choice.","student1":"Think about what a good digital citizen would do. Then try the choices yourself.","student2":"Watch for messages that put pressure on you to act quickly. Look for the warning sign.","student3":"Follow the clues. Who made the work, and how should you use it?","student4":"Think about the right you want to protect, and what you can do to protect it.","teacher":"Take the teacher's seat. Choose an objective to see the activity, the materials, and how Kelvin checked for understanding.","making":"These materials took shape over fifty two days. Move the line across the slide to see what changed.","done":"You've finished this lesson. You can play the classroom game or see how Kelvin taught it.","encourage":"Take your time. What clue did you notice? Try explaining the choice in your own words."};
+const lines={"project":"Take a closer look. You can turn the projection, enlarge it, or open the original source.","room":"Welcome to the Individual Study Kit Display. Kelvin brought the materials from all four lessons to the college. Pick something to explore.","dice":"Add the dice and find that number on the picture board. What is the person doing, and what could happen next?","wheel":"Spin the wheel and draw a ticket from the matching container. Read the message and decide if it’s cyberbullying, phishing, a scam or a safe choice.","bag":"Kelvin prepared short situations about using other people’s work. The cards in the orange box let pupils draw one example at a time.","truth":"Turn over a blue card and read the statement. If it is true, explain why. If it is false, correct the statement.","laptop":"The laptop and projector brought the lessons into the display through the classroom montage. The separate monitor was for Kit Arcade.","boards":"Each of these four posters sets out what the students should be able to do by the end of a lesson.","screen":"Here you can see how the materials came together, from the first picture cards to the final slides.","choice1":"The team answered correctly. But how would you know whether every student understood?","reveal1":"Kelvin kept the teams. In the next lesson he paused before calling on one student, then asked for the warning sign.","choice2":"A student can see the message, but has trouble reading it. How would you give that student a turn?","reveal2":"The games could read the words aloud. Students could listen, make a choice, and explain their thinking.","choice3":"Two posters look almost the same. How would you check that the student knows who deserves credit?","reveal3":"In Credit Detective, students used clues to find the original creator and choose the credit line.","choice4":"The points are on the screen. What else would you listen for before the lesson ends?","reveal4":"Kelvin asked for an individual explanation. The points showed participation. The explanation showed the reasoning behind a choice.","student1":"Think about what a good digital citizen would do. Then try the choices yourself.","student2":"Watch for messages that put pressure on you to act quickly. Look for the warning sign.","student3":"Follow the clues. Who made the work, and how should you use it?","student4":"Think about the right you want to protect, and what you can do to protect it.","teacher":"Take the teacher's seat. Choose an objective to see the activity, the materials, and how Kelvin checked for understanding.","making":"These materials took shape over fifty two days. Move the line across the slide to see what changed.","done":"You've finished this lesson. You can play the classroom game or see how Kelvin taught it.","encourage":"Take your time. What clue did you notice? Try explaining the choice in your own words.","arcade":"At this monitor, visitors could try six games and activities. The projector showed the class montage at the same time. Pick up the controller to browse the arcade."};
 const kb=window.studioGuide, study=window.KBstudy, q=(s,base=box)=>base.querySelector(s), qa=(s,base=box)=>[...base.querySelectorAll(s)], esc=escapeHTML;
 const box=document.createElement('dialog'),cl=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),smooth=p=>cl(p)**2*(3-2*cl(p)),now=()=>performance.now()/1000;
 const pagesMap={lesson:'Lesson Practice',change:'Teaching Decisions',making:'Material Design',assess:'Lesson Evidence',projector:'Projector'};
@@ -31,10 +31,10 @@ const bank={};
 let source,spoken='',ticket=0,muted=false,started,loop=0,painted=-1,disposers=[],step=null,handle=null,goBack=null,slide=0,srcDeck=[],lessonNo=1,playerFocus,stageMuted=false;
 function loadSound(id){
  const room=id.startsWith('v');
- const key=room?(id.startsWith('vAsk')?'replies':'narration'):/^(question|why)/.test(id)?'practice':'voice';
+ const key=room?(id.startsWith('vAskgoals')?'objectives':id.startsWith('vAsk')?'replies':'narration'):/^(question|why)/.test(id)?'practice':'voice';
  if(!bank[key]){
-  const path=room?'assets/room/'+key+'.js?v=60':'assets/studio-'+key+'.js?v=46';
-  const label={replies:'KitReplies',narration:'KitNarration',practice:'studioPractice',voice:'studioVoice'}[key];
+  const path=room?'assets/room/'+key+'.js?v=61':'assets/studio-'+key+'.js?v='+(key==='voice'?61:46);
+  const label={replies:'KitReplies',objectives:'KitObjectives',narration:'KitNarration',practice:'studioPractice',voice:'studioVoice'}[key];
   bank[key]=window.loadPortfolioScript(path).then(()=>{
    if(!window[label])throw new Error('Missing audio');
    return window[label]
@@ -47,15 +47,16 @@ function hushStudio(){
  if(source){source.onended=null;try{source.stop()}catch{}source.disconnect();source.voiceGain?.disconnect();source=null}
  if(window.kelloSpeaking){window.kelloSpeaking=false;siteSound.refresh()}
 }
-async function speak(id,offset=0){
+async function speak(id,offset=0,prepare=null){
  hushStudio();spoken=id;
- if(id==='arcade'){id='laptop';offset+=1.14}
+ 
  if(exitPrompt.open||!id||muted||!kb.volume()||!box.open||document.hidden||player.open)return;
  const serial=ticket;
  try{
   const ctx=kb.context(),dynamic=id[0]==='@',v=dynamic?{[id]:true}:await loadSound(id);
   if(serial!==ticket||!v[id])return;
   if(audioCache.size>10&&!audioCache.has(id))audioCache.delete(audioCache.keys().next().value);
+  if(prepare&&!audioCache.has(id))audioCache.set(id,prepare(ctx).catch(()=>kb.voiceAudio(id.slice(1),ctx).then(x=>x.buf)));
   if(!audioCache.has(id))audioCache.set(id,dynamic?kb.voiceAudio(id.slice(1),ctx).then(x=>x.buf):ctx.decodeAudioData(Uint8Array.from(atob(v[id]),x=>x.charCodeAt(0)).buffer));
   const buf=await audioCache.get(id);
   if(serial!==ticket||exitPrompt.open||document.hidden||player.open||!box.open||ctx.state!=='running')return;
@@ -451,7 +452,7 @@ function releaseWalk(){
 const pendingAssets=new Map();
 function fetchRoomScript(name){
  if(pendingAssets.has(name))return pendingAssets.get(name);
- const path=name==='cards'?'assets/games/card-sets.js?v=48':'assets/room/'+name+'.js?v='+(name==='walk'?60:49);
+ const path=name==='cards'?'assets/games/card-sets.js?v=48':'assets/room/'+name+'.js?v='+(name==='walk'?61:49);
  const load=window.loadPortfolioScript(path).finally(()=>pendingAssets.delete(name));
  pendingAssets.set(name,load);return load
 }
@@ -603,7 +604,7 @@ function walkView(overview=false,launchMode=''){
   return n==='1'&&i>=0?'Picture '+(+i+1):n==='2'?'Draw from '+pots[i].toLowerCase()+' container':n==='4'?'Turn card '+(+i+1):n==='3'&&i>=0?'Pick up '+window.cardSets.mystery.cards[i].work:verbs[n]
  }
  const some=list=>list[Math.floor(Math.random()*list.length)];
- function choose(n,slot){
+ function choose(n,slot,example){
   const key=kinds[n],set=window.cardSets[key],all=set.cards;
   const pileKey=n===2?key+slot:key;
   let deck=piles.get(pileKey);
@@ -615,39 +616,98 @@ function walkView(overview=false,launchMode=''){
    }
    piles.set(pileKey,deck)
   }
-  const index=slot>=0&&n!==2?slot:some(deck);
+  const index=example??(slot>=0&&n!==2?slot:some(deck));
   const i=deck.indexOf(index);if(i>=0)deck.splice(i,1);
   return {n,key,set,index,item:all[index],slot,answer:-1}
+ }
+ // Read one complete activity on a shared audio clock. Keeping the prompt and
+ // question together prevents a network or main-thread pause between them.
+ const readings=new Map();
+ function canQueue(){return location.protocol!=='file:'&&typeof fetch==='function'&&typeof kb.context==='function'}
+ function orderFor(a){
+  const {key,n,index,slot,item,set,answer}=a,id=key+'-'+(index+1);
+  if(answer>=0)return [set.options[answer]===item.answer?'correct':'incorrect',id+'-explain'];
+  const order=[id,key+'-ask'];
+  if(n===1)order.unshift('rollsum-'+(index+1));
+  if(n===2)order.unshift('color-'+colors[slot]);
+  return order
+ }
+ function recording(id,ctx){
+  if(readings.has(id))return readings.get(id);
+  if(readings.size>=18)readings.delete(readings.keys().next().value);
+  const promise=fetch('assets/kellobot/'+id+'.mp3').then(res=>{
+   if(!res.ok)throw Error('Missing activity recording');
+   return res.arrayBuffer()
+  }).then(data=>ctx.decodeAudioData(data)).then(buf=>{
+   // Keep consonants and breaths. Only shorten silence at file boundaries.
+   const pcm=buf.getChannelData(0),rate=buf.sampleRate;
+   let left=0,right=pcm.length;
+   while(left<right&&Math.abs(pcm[left])<.0015)left++;
+   while(right>left&&Math.abs(pcm[right-1])<.0015)right--;
+   const offset=Math.max(0,left/rate-.043),end=Math.min(buf.duration,right/rate+.075);
+   return {buf,offset,duration:end-offset}
+  }).catch(e=>{if(readings.get(id)===promise)readings.delete(id);throw e});
+  readings.set(id,promise);return promise
+ }
+ function warmRead(a){
+  try{const ctx=kb.context();for(const id of orderFor(a))recording(id,ctx).catch(()=>{})}catch{}
  }
  function clearRead(){
   voiceToken++;
   if(sampleAudio){
-   sampleAudio.onended=sampleAudio.onerror=null;sampleAudio.pause();sampleAudio.removeAttribute('src');sampleAudio=null;
+   const job=sampleAudio;sampleAudio=null;job.cancel();
    window.kelloSpeaking=false;siteSound.refresh()
   }
   const btn=q('.kr-read');
   if(btn){btn.setAttribute('aria-pressed','false');btn.lastElementChild.textContent='Listen'}
  }
- function read(){
+ function read(from=0){
   clearRead();const a=activity;
-  if(!a||a.film||!a.open||muted||!kb.volume()||!listenEnabled||document.hidden)return;
-  hushStudio();const which=voiceToken;
-  const {key,n,index,slot,item,set,answer}=a,id=key+'-'+(index+1);
-  const order=answer>=0?[set.options[answer]===item.answer?'correct':'incorrect',id+'-explain']:[id,key+'-ask'];
-  if(answer<0&&n===1)order.unshift('rollsum-'+(index+1));
-  if(answer<0&&n===2)order.unshift('color-'+colors[slot]);
-  const audio=sampleAudio=new Audio(),btn=q('.kr-read');
-  const fail=()=>{if(voiceToken!==which)return;clearRead();if(btn)btn.lastElementChild.textContent='Retry audio'};
-  const playNext=()=>{
-   if(voiceToken!==which)return;
-   if(!order.length||muted||!kb.volume()||document.hidden)return clearRead();
-   audio.volume=cl(kb.volume());audio.src='assets/kellobot/'+order.shift()+'.mp3';
-   audio.play().catch(fail)
-  };
+  if(!a||a.film||!a.open||muted||!kb.volume()||!listenEnabled||document.hidden||exitPrompt.open)return;
+  hushStudio();
+  const which=voiceToken,order=orderFor(a),btn=q('.kr-read'),job=sampleAudio={cancel(){}};
+  const valid=()=>sampleAudio===job&&voiceToken===which&&a===activity&&!a.closing;
+  const fail=()=>{if(valid()){clearRead();if(btn)btn.lastElementChild.textContent='Retry audio'}};
   if(btn){btn.setAttribute('aria-pressed','true');btn.lastElementChild.textContent='Stop'}
   window.kelloSpeaking=true;siteSound.refresh();
-  audio.onerror=fail;audio.onended=playNext;playNext()
+  function direct(){
+   if(!valid())return;
+   const audio=new Audio();
+   job.cancel=()=>{audio.onended=audio.onerror=null;audio.pause();audio.removeAttribute('src')};
+   const next=()=>{
+    if(!valid())return;
+    if(!order.length||muted||!kb.volume()||document.hidden||exitPrompt.open)return clearRead();
+    audio.volume=cl(kb.volume());audio.src='assets/kellobot/'+order.shift()+'.mp3';
+    audio.play().catch(fail)
+   };
+   audio.onerror=fail;audio.onended=next;next()
+  }
+  if(!canQueue()){direct();return}
+  async function queue(){
+   const ctx=kb.context();
+   if(ctx.state!=='running')await ctx.resume();
+   const clips=await Promise.all(order.map(id=>recording(id,ctx)));
+   if(!valid())return;
+   if(muted||!kb.volume()||document.hidden||exitPrompt.open)return clearRead();
+   const gain=ctx.createGain(),nodes=[];gain.gain.value=cl(kb.volume());gain.connect(ctx.destination);
+   job.cancel=()=>{for(const src of nodes){src.onended=null;try{src.stop()}catch{}src.disconnect()}gain.disconnect()};
+   const start=ctx.currentTime+.025;
+   job.position=()=>from+Math.max(0,ctx.currentTime-start);
+   let position=0;
+   for(const {buf,offset,duration} of clips){
+    const skip=Math.max(0,from-position);
+    if(skip<duration){
+     const src=ctx.createBufferSource();nodes.push(src);src.buffer=buf;src.connect(gain);
+     src.start(start+Math.max(0,position-from),offset+skip,duration-skip)
+    }
+    position+=duration+.074
+   }
+   if(!nodes.length)return clearRead();
+   nodes.at(-1).onended=()=>{if(valid())clearRead()}
+  }
+  queue().catch(()=>{if(valid()){job.cancel();direct()}})
  }
+
  function voiceToggle(){
   if(!activity)return;
   if(muted||activity.film)clearRead();else read()
@@ -666,10 +726,10 @@ function walkView(overview=false,launchMode=''){
   host.classList.add('is-holding');for(const c of host.children)if(c!==inspect)c.inert=true;
   inspect.hidden=false
  }
- function pick(id,slot){
+ function pick(id,slot,example){
   if(!hasCards()||activity)return;
-  endWalk();requested={id,slot};
-  if(isAt(id)){requested=null;draw(+id,slot)}
+  endWalk();requested={id,slot,example};
+  if(isAt(id)){requested=null;draw(+id,slot,example)}
   else room.focus(id)
  }
  function isAt(id){return room.at(id)}
@@ -740,10 +800,10 @@ function walkView(overview=false,launchMode=''){
   const animation=paper.animate(path,{duration:back?355:695,easing:'cubic-bezier(.32,.03,.19,1)',direction:back?'reverse':'normal',fill:'both'});
   return animation.finished.then(()=>{if(!back)animation.cancel()}).catch(()=>{})
  }
- function draw(n,slot=-1){
+ function draw(n,slot=-1,example){
   if(activity||!hasCards()||!room)return;
   openLayer();
-  const a=activity=choose(n,slot),{item,index}=a;
+  const a=activity=choose(n,slot,example),{item,index}=a;
   inspect.className='kr-inspect kr-n'+n;
   inspect.innerHTML=button(iconSVG('back')+'Put back','sample:return','kr-return')+
    '<div class="kr-layout"><div class="kr-artzone"><div class="kr-stock"><div class="kr-paper">'+
@@ -751,6 +811,7 @@ function walkView(overview=false,launchMode=''){
     (n===4?'<img draggable="false" alt="" class="kr-reverse" src="assets/games/cards/truth-13.png">':'')+
    '</div></div></div><section tabindex="-1" aria-label="Classroom activity" class="kr-question"></section></div>';
   report(a);q('.kr-question',inspect).inert=true;
+  if(!muted&&kb.volume()&&listenEnabled&&canQueue())warmRead(a);
   q('.kr-return',inspect).focus({preventScroll:true});
   room.lift(n,index,slot);siteSound.cue(n===1?'launch':'cards',1,.32);
   const delay=reducedMotion.matches?0:n===1?850:n===2?340:45;
@@ -914,7 +975,7 @@ function walkView(overview=false,launchMode=''){
   hide();selected=k;
   if(requested){
    const r=requested;requested=null;
-   if(r.id===k){requestAnimationFrame(()=>{if(active&&!pop&&!activity&&selected===k)draw(+k,r.slot)});return}
+   if(r.id===k){requestAnimationFrame(()=>{if(active&&!pop&&!activity&&selected===k)draw(+k,r.slot,r.example)});return}
   }
   if(guide&&k!==String(guide.n))endWalk();
   if(k==='overview'){toast('Drag to orbit  ·  Select an item or tap the floor to walk');return}
@@ -1227,8 +1288,7 @@ function walkView(overview=false,launchMode=''){
 
 
  function makeVisit(){
- const V=room.visit,phrases={"vStart": [[0.0, "Welcome to Cyril Potter College of Education."], [3.019, "Kelvin brought the materials he used to teach four lessons."], [6.239, "Let’s take a closer look."]], "vPlan": [[0.0, "Here’s what Kelvin wanted to find out."], [2.31, "Could games and hands-on activities help Grade Seven A make safer choices online?"]], "vOne": [[0.0, "Watch the dice. Add the two numbers."], [2.368, "Find that number on the picture board."], [4.855, "Is the person in the picture safe online?"], [7.571, "What would you tell them?"]], "vTwo": [[0.0, "The wheel picked a colour."], [1.843, "Each student drew a message from the matching container."], [4.913, "Imagine winning a prize, but you have to pay a fee first."], [8.198, "Would you trust that message?"]], "vThree": [[0.0, "The orange box held the Mystery Bag cards."], [2.835, "Imagine you want to use a photograph in a project."], [5.873, "Who took the photo?"], [7.61, "Do you need their permission to use it?"]], "vFour": [[0.0, "Pick a blue card. Here’s a question."], [2.321, "A friend asks for your password. Should you share it?"], [5.222, "Kelvin asked each student to explain their answer."]], "vScreen": [[0.0, "Look up at the wall."], [1.649, "The projector showed a ten-minute film of Kelvin’s lessons."], [5.0, "You can see how the class used these materials."]], "vPlay": [[0.0, "This monitor was for Kit Arcade."], [2.331, "Visitors could play the same games as the class."], [5.24, "Pick up the controller and choose a game to try."]], "vEnd": [[0.0, "Each lesson gave students a choice to make."], [2.634, "They had to explain how that choice could affect someone else."], [5.86, "Now it’s your turn to explore."]], "vPose": [[0.0, "Hold still. Let me get in the picture!"]], "vRide": [[0.0, "Use left or right to choose a game."], [2.355, "Press play when you’re ready."], [4.174, "I’ll save your seat."]]},lengths={"vStart": 8.057, "vPlan": 7.069, "vOne": 9.111, "vTwo": 10.109, "vThree": 9.754, "vFour": 8.09, "vScreen": 7.87, "vPlay": 8.024, "vEnd": 7.915, "vPose": 2.15, "vRide": 5.707};
-
+ const V=room.visit,phrases={"vStart": [[0.0, "Welcome to Cyril Potter College of Education."], [2.881, "Kelvin brought the materials he used to teach four lessons."], [5.97, "Let’s take a closer look."]], "vPlan": [[0.0, "Here’s what Kelvin wanted to find out."], [2.152, "Could games and hands-on activities help Grade Seven A make safer choices online?"]], "vOne": [[0.0, "The dice show two and six. That gives us picture eight."], [3.287, "A student posts a phone number for everyone to see."], [6.336, "That’s unsafe. A phone number is private."]], "vTwo": [[0.0, "When the wheel lands on green, draw a ticket from the green container."], [3.823, "You won a prize! Pay a small fee to claim it."], [6.444, "That fee is the clue. It’s a scam."]], "vThree": [[0.0, "Here’s a card from the orange Mystery Bag."], [2.693, "Aaliyah asked Mr. Persaud and he said yes."], [5.526, "She is putting his photo in her slide."], [7.816, "She has permission. Now she needs to give him credit."]], "vFour": [[0.0, "Let’s turn over card six. Is this statement true or false?"], [3.856, "I should log out of my account on a shared computer."], [7.084, "That’s true. If I stay logged in, the next person can use my account."]], "vScreen": [[0.0, "Look at what’s playing above the display."], [2.39, "The projector showed a ten-minute film of Kelvin’s lessons."], [5.713, "You can see how the class used these materials."]], "vPlay": [[0.0, "This monitor was for Kit Arcade."], [2.192, "Visitors could play the same games as the class."], [4.94, "Pick up the controller and choose a game to try."]], "vEnd": [[0.0, "Each lesson gave students a choice to make."], [2.498, "They had to explain how that choice could affect someone else."], [5.585, "Now it’s your turn to explore."]], "vPose": [[0.0, "Hold still. Let me get in the picture!"]], "vRide": [[0.0, "Use left or right to choose a game."], [2.256, "Press play when you’re ready."], [3.969, "I’ll save your seat."]]},lengths={"vStart": 7.764, "vPlan": 6.886, "vOne": 8.924, "vTwo": 8.752, "vThree": 10.732, "vFour": 10.986, "vScreen": 8.621, "vPlay": 7.685, "vEnd": 7.613, "vPose": 2.107, "vRide": 5.49};
  function subtitle(id,at){
   const list=phrases[id],area=el('.ke-lines');if(!list||!area)return;
   let i=list.length-1;
@@ -1270,10 +1330,10 @@ function walkView(overview=false,launchMode=''){
  }
  const seed=k=>Number(k.match(/^(?:grab:|board|doc:.*?-)?([1-4])(?:$|:)/)?.[1]||0);
  function cleanup(){
-  job++;clearTimeout(camDelay);clearTimeout(chatGesture);countdown=0;
+  job++;clearTimeout(camDelay);chatGesture++;countdown=0;
   if(snapURL){URL.revokeObjectURL(snapURL);snapURL=''}
   if(!state)return;
-  hushStudio();spoken='';V.stop();V.tidy();V.stage(null);V.view();
+  hushStudio();spoken='';V.stop();clearExample();V.tidy();V.stage(null);V.view();
   if(state==='photo'){V.release();if(portal)V.resume(portal);portal=null}
   if(state==='pad'){V.setPad(false);displays.desk(false)}
   if(state==='camera'){V.hideActor(false);restoreFraming();framing=null}
@@ -1365,14 +1425,14 @@ function walkView(overview=false,launchMode=''){
 
  const why=['',
  'Kelvin wanted pupils to recognise safe and unsafe online behaviour in a picture and explain their judgement. The dice chose the picture, so a pupil could join the discussion even if reading a long question was difficult.',
- 'The wheel gave each pupil a message to investigate. Choosing a colour was the surprise. Spotting a warning sign and explaining a safe response was the work.',
+ 'The wheel decided which container to open. Each pupil had to read a message and explain how to recognise a threat or a safe choice.',
  'The Mystery Bag gave pupils a choice they might face in a real project. Drawing a card led to a discussion about ownership, permission and credit. Naming a photographer and getting permission to use a photo are two different decisions.',
  'A quick true or false choice let Kelvin hear the reasoning afterwards. Pupils explained a true statement or corrected a false one, so a lucky guess alone would not settle the question.'];
  const buildText=['','Kelvin paired two dice with a numbered picture board. The illustrations put the online action in view while the numbers connected each roll to one picture.',
  'Kelvin matched four ticket containers with the colours on the digital wheel. Each ticket carried a message that the pupil could examine for clues.',
  'Kelvin prepared short situations about using other people’s work. The cards in the orange box let pupils draw one example at a time.',
  'Kelvin put a single statement on each blue card and kept the teacher’s key separate. This made it easy to ask for a correction before checking the answer.'];
- const tasks=['','Add the dice. Find that number on the picture board. What is the person doing, and what could happen next?','Spin the wheel and choose a ticket of the matching colour. Which word or request in the message makes you suspicious?','Draw a card. Suppose the image of Kaieteur Falls belongs to someone else. What should you check before including it in your work?','Choose a statement. If it is true, explain why. If it is false, change it into safe advice for a classmate.'];
+ const tasks=['','Add the dice and find that number on the picture board. What is the person doing, and what could happen next?','Spin the wheel and draw a ticket from the matching container. Read the message and decide if it’s cyberbullying, phishing, a scam or a safe choice.','Look at the photo of Kaieteur Falls. Aaliyah already has permission to use it. What should she do to give the photographer credit?','Turn over a blue card and read the statement. If it is true, explain why. If it is false, correct the statement.'];
  const stages=['Purpose','Construction','In class','Pupil response','Evaluation','At CPCE'];
  const row=id=>study.rows.filter(r=>r[0]===id);
  const isSafe=id=>!!document.getElementById(id);
@@ -1425,7 +1485,9 @@ function walkView(overview=false,launchMode=''){
  }
  function chat(){
   lastIntent=lastQuestion='';
-  if(!muted&&kb.volume()&&!navigator.connection?.saveData)loadSound('vAsk').catch(()=>{});
+  if(!muted&&kb.volume()&&!navigator.connection?.saveData){
+   loadSound('vAsk').then(()=>{if(state==='ask')loadSound('vAskgoals').catch(()=>{})}).catch(()=>{})
+  }
   const n=seed(context);context=n?String(n):resolve(context)||'banner';
   layer.innerHTML='<section class="ke-chat">'+exit+title('KelloBot · In the room','')+'<div class="ke-log" aria-live="polite"></div><form><input autocomplete="off" type="text" aria-label="Question for KelloBot" placeholder="Ask about what you see…" maxlength="350" required>'+btn('send','','send','ke-hot','Send question')+'</form></section>';
   el('form').onsubmit=e=>{e.preventDefault();ask()};
@@ -1435,6 +1497,53 @@ function walkView(overview=false,launchMode=''){
  function post(text,links='',mine=false){
   const log=el('.ke-log');log.insertAdjacentHTML('beforeend','<div class="'+(mine?'ke-mine':'ke-bubble')+'">'+esc(text)+(links?'<div class="ke-list">'+links+'</div>':'')+'</div>');log.lastElementChild.dataset.context=context;log.scrollTop=mine?log.scrollHeight:Math.min(log.scrollHeight-log.clientHeight,log.lastElementChild.offsetTop-log.offsetTop)
  }
+ function requestedCard(t){
+  const hit=t.match(/\b(card|statement|picture|ticket|message|photo)s?\s*(?:(?:number|no)\s*)?(\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen)\b/);
+  if(!hit||!hasCards()||hit[1]==='photo')return false;
+  const n=/true (or )?false|blue card|statement/.test(t)?4:/mystery|orange (box|bag)/.test(t)?3:
+   /picture|roll and decide/.test(t)?1:/ticket|message|spin the scam/.test(t)?2:
+   /\blesson\s*(?:[1-4]|one|two|three|four)\b/.test(t)?seed(resolve(t)):seed(context);
+  if(!n)return false;
+  const shown=Number(hit[2])||'zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen'.split(' ').indexOf(hit[2]);
+  const j=shown-1,set=window.cardSets[kinds[n]],item=set.cards[j];
+  context=String(n);number=n;el('h2').textContent=exhibits[n-1][1];lastIntent='';
+  if(!item){
+   const hint='This activity has '+set.cards.length+' '+['','pictures','tickets','cards','statements'][n]+'. Choose a number from 1 to '+set.cards.length+'.';
+   post(hint);speak('@'+hint);return true
+  }
+  if(/^(?:show me|turn over|pick up|open|try)\b/.test(t)){
+   const e=exampleFor(n,j);leaveMode();pick(String(n),e.slot,j);return true
+  }
+  const text=item.prompt+' '+(item.response.startsWith(item.answer+'.')?'':item.answer+'. ')+item.response;
+  const link=btn('demo','Show me','play')+docBtn(exhibits[n-1][3],1,'Materials');
+  post(text,link);
+  el('.ke-log').lastElementChild.dataset.card=String(j);
+  const id=kinds[n]+'-'+shown;
+  talkReply('@'+text,canQueue()?ctx=>readPair(ctx,id):null);
+  return true
+ }
+ async function readPair(ctx,id){
+  const clips=await Promise.all([recording(id,ctx),recording(id+'-explain',ctx)]);
+  const rate=ctx.sampleRate,gap=Math.round(.074*rate);
+  const data=clips.map(v=>v.buf.getChannelData(0).subarray(Math.floor(v.offset*rate),Math.ceil((v.offset+v.duration)*rate)));
+  const out=ctx.createBuffer(1,data[0].length+gap+data[1].length,rate);
+  out.copyToChannel(data[0],0);out.copyToChannel(data[1],0,data[0].length+gap);
+  return out
+ }
+ async function talkReply(id,prepare=null,fallback=''){
+  const hash=++chatGesture;
+  V.stage({action:'Think'});
+  await speak(id,0,prepare);
+  if(state!=='ask'||hash!==chatGesture||spoken!==id)return;
+  if(!source&&fallback&&!muted&&!document.hidden&&kb.volume()){
+   return talkReply('@'+fallback)
+  }
+  const done=()=>{if(state==='ask'&&hash===chatGesture)V.stage({action:'Listen'})};
+  if(!source)return done();
+  V.stage({action:'Talk'});
+  source.addEventListener('ended',done,{once:true})
+ }
+
  function ask(){
   const input=el('input'),value=input.value.trim();if(!value)return;input.value='';lastQuestion=value;post(value,'',true);
   let t=clean(value);
@@ -1449,6 +1558,7 @@ function walkView(overview=false,launchMode=''){
   const request=t.replace(/^(?:(?:hey )?(?:kello ?bot|kb) |please |(?:can|could|will|would) (?:you|we|i) |let s |let me |i (?:want|would like) to )+/,'');
   if(/^(?:(?:take|snap|shoot|capture|get|make)\b.{0,40}\b(?:photo|picture|selfie|pic|photograph)s?\b|(?:open|use|launch|start) (?:the |your )?(?:souvenir )?camera\b|(?:photobomb|pose|selfie)(?:$| (?:please|with|for|me|now)\b))/.test(request)&&!/\bpicture board\b/.test(t))
    return start('camera',/bomb/.test(t)?'Bomb':'Wave');
+  if(requestedCard(request))return;
   context=resolve(t)||context;
   if(seed(context)&&/^(?:demonstrate|show me how|try|show me this|show me that)\b/.test(request)){
    number=seed(context);return action('demo')
@@ -1495,12 +1605,9 @@ function walkView(overview=false,launchMode=''){
   const prepared=text===why[n]?'why'+n:text===buildText[n]?'how'+n:text===tasks[n]?'play'+n:n&&text===study.plans[n].objectives.join(' ')?'goals'+n:text===obj[1]?context:'';
   post(text,links);
   if(talk){
-   clearTimeout(chatGesture);V.stage({action:'Talk'});
    const clip='vAsk'+prepared;
-   if(prepared&&Object.prototype.hasOwnProperty.call(answerKeys,clip)){
-    speak(clip).then(()=>{if(state==='ask'&&spoken===clip&&!source&&!muted&&!document.hidden&&kb.volume())speak('@'+text)})
-   }else speak('@'+text);
-   chatGesture=setTimeout(()=>{if(state==='ask')V.stage({action:'Listen'})},4700)
+   if(prepared&&Object.prototype.hasOwnProperty.call(answerKeys,clip))talkReply(clip,null,text);
+   else talkReply('@'+text);
   }
  }
 
@@ -1516,8 +1623,65 @@ function walkView(overview=false,launchMode=''){
  ['showGames','vPlay','Kit Arcade',[-1.48,3.68],'Wave'],
  ['wide','vEnd','Four lessons, one display',[-2.05,2.1],'Salute']
  ];
+ // The film, chat and hands-on reader use the same 0-based card indexes.
+ // Each pot holds one example of each of the four message types.
+ function exampleFor(n,index=[-1,7,8,1,5][n]){
+  const item=window.cardSets?.[kinds[n]]?.cards?.[index];
+  let slot=n===3&&!room.visit.sampleOnMat(index)?-1:index;
+  if(n===2){
+   slot=2;
+   const set=window.cardSets?.scam;
+   if(item&&set){
+    const type=set.options.indexOf(item.answer),within=set.cards.slice(0,index).filter(v=>v.answer===item.answer).length;
+    slot=(within-type+4)%4
+   }
+  }
+  return {n,index,slot,item}
+ }
+ let example=null;
+ function clearExample(){example?.node.remove();example=null}
+ function prepareExample(n){
+  if(example)return;
+  const e=exampleFor(n);
+  if(!e.item)return;
+  const node=document.createElement('div');node.className='ke-prop ke-prop'+n;
+  node.innerHTML='<img draggable="false" alt="'+esc(e.item.work||e.item.prompt)+'" src="assets/games/'+esc(e.item.image)+'">'+(n===4?'<img alt="" draggable="false" class="ke-back" src="assets/games/cards/truth-13.png">':'');
+  layer.insertBefore(node,el('.ke-hud'));
+  example={...e,node,front:node.firstElementChild,ready:false}
+ }
+ function presentExample(n){
+  prepareExample(n);
+  if(!example){
+   const x=exampleFor(n);
+   if(n<=2)V.demo(n,x.index,x.slot);
+   return
+  }
+  const e=example;
+  if(n<=2){V.demo(n,e.index,e.slot);e.lifted=true}
+  e.ready=true
+ }
+ function moveExample(t,dur){
+  const e=example;
+  if(!e?.ready||!e.front.naturalWidth)return;
+  const {n,index,slot,node}=e;
+  const start=n===1?1.04:n===2?.73:.14;
+  if(t<start)return;
+  const u=Math.min(smooth((t-start)/.82),smooth((dur-t)/.5));
+  if(!e.lifted){V.demo(n,index,slot);e.lifted=true}
+  if(e.last===u&&u===1)return;
+  e.last=u;
+  if(reducedMotion.matches){node.style.opacity=u>.1?'1':'0';return}
+  // Project the prop's world-space centre. Interpolate only on the way up
+  // and down. The audio timeline also freezes the flip when paused.
+  const p=room.anchor(n,index,slot),w=node.offsetWidth,h=node.offsetHeight;
+  const dx=p.x-node.offsetLeft-w/2,dy=p.y-node.offsetTop-h/2;
+  const scale=cl(p.size/Math.max(1,w),.045,.8),r=1-u,arc=4*r*u;
+  node.style.opacity=String(cl(u*5));
+  node.style.transform='perspective(1000px) translate3d('+dx*r+'px,'+(dy*r-arc*Math.min(p.up,layer.clientHeight*.2))+'px,0) scale('+(scale*r+u)+') rotateX('+(-54*r)+'deg) rotateY('+((n===4?180:0)*r-arc*9)+'deg) rotateZ('+(-arc*6)+'deg)'
+ }
+
  function cinematic(k){
-  V.cinema(true);
+  V.cinema(true);if(!hasCards())requestDeck().catch(()=>{});
   series=k==='film'?scenes:[['across','vScreen','Light & shadow',[-1.213,1.48],'Wave']];
   saved=room.choice();room.project(-2);displays.start();loadSound('vStart').catch(()=>{});
   layer.innerHTML='<div class="ke-cine"></div><div class="ke-hud">'+tag('')+btn('exit','Take control','walk')+'</div><div class="ke-reel"><div class="ke-lines" aria-live="polite"></div><div class="ke-list">'+(series.length>1?prev:'')+btn('pause','','pause','','Pause')+'<div class="ke-track"><i></i></div><small></small>'+next+'</div></div>';
@@ -1529,13 +1693,14 @@ function walkView(overview=false,launchMode=''){
    if(go==='showGames')arriveStation('tv');else toast('You’re in control · Explore the display');return
   }
   const scene=series[sceneNo=Math.max(i,0)],k=scene[0],shadow=state==='shadow';
-  hushStudio();spoken=cue='';paused=false;waiting=true;V.stop();V.tidy();V.view();
+  hushStudio();spoken=cue='';paused=false;waiting=true;V.stop();clearExample();V.tidy();V.view();
   el('.ke-track i').style.transform='scaleX('+(sceneNo/series.length)+')';el('.ke-reel small').textContent=(sceneNo+1)+' / '+series.length;
   el('.ke-hud .xs-tag').textContent=scene[2];el('.ke-lines').textContent='';
   if(el('[data-ke=prev]'))el('[data-ke=prev]').disabled=!sceneNo;
   displays.tick();const play=el('[data-ke=pause]');play.innerHTML=icon('pause');play.title='Pause';play.setAttribute('aria-label','Pause');
   layer.classList.add('ke-moving');
   V.stage({pos:scene[3],action:scene[4],smile:true,speed:shadow?1.4:k==='day'?1.55:1.22,beam:shadow,face:scene[5]?[[-.5,1.96],[-.45,1.041],[-.54,.347],[-1.836,.486]][scene[5]-1]:null});
+  if(scene[5])prepareExample(scene[5]);
   if(first&&k==='meet')room.focus(k,true);
   else room.focus(k);
   if(waiting&&!V.walking){toast('Reframing the display…',900);room.focus('entry',true)}
@@ -1549,7 +1714,7 @@ function walkView(overview=false,launchMode=''){
  function beginLine(){
   const scene=series[sceneNo];cue=scene[1];elapsed=0;clock=now();lineAt=clock;shotReady=false;
   subtitle(cue,0);layer.classList.remove('ke-moving');if(!paused)playLine();
-  if(scene[5])V.demo(scene[5],1)
+  if(scene[5])presentExample(scene[5]);
  }
  function pause(value){
   if(!series.length||value===paused)return;
@@ -1560,7 +1725,7 @@ function walkView(overview=false,launchMode=''){
  }
  function cinemaTick(){
   if(waiting||paused||!cue)return;
-  const t=now(),scene=series[sceneNo],n=scene[5],dur=lengths[cue]+(state==='shadow'?2.6:1.15);
+  const t=now(),scene=series[sceneNo],n=scene[5],dur=lengths[cue]+(state==='shadow'?2.6:.34);
   if(source&&spoken===cue){elapsed=Math.max(0,source.context.currentTime-source.startedAt);shotReady=true}
   else if(!muted&&kb.volume()&&pendingAudio===ticket&&pendingAudio){
    if(t<deadline){clock=t;return}
@@ -1574,7 +1739,7 @@ function walkView(overview=false,launchMode=''){
    const arc=Math.sin(u*Math.PI);
    V.view(1+(n?.063:.032)*arc*arc,.013*arc,0)
   }
-  if(n>=3)V.raise(n,smooth((elapsed-.34)/.84)*smooth((dur-elapsed)/1.02));
+  if(n)moveExample(elapsed,dur);
   if(state==='shadow'&&V.crossReady()&&!reducedMotion.matches)V.jump(elapsed);
   el('.ke-track i').style.transform='scaleX('+((sceneNo+u)/series.length)+')';
   if(u>=1)shot(sceneNo+1)
@@ -1709,7 +1874,7 @@ function walkView(overview=false,launchMode=''){
    const origin=b?.closest('[data-context]')?.dataset.context||context;
    if(seed(origin))number=seed(origin);
    leaveMode();
-   if(a==='demo'&&hasCards()){pick(String(number),number===2?1:-1);return}
+   if(a==='demo'&&hasCards()){const chosen=b?.closest('[data-card]')?.dataset.card;const {slot,index}=exampleFor(number,chosen==null?undefined:Number(chosen));pick(String(number),slot,index);return}
    return arriveStation(a==='demo'?number:origin)
   }
   if(a==='fan'){post(V.toggleFan()?'The fan is back on.':'The fan is off.');return}
@@ -1764,7 +1929,7 @@ function walkView(overview=false,launchMode=''){
 
  const holdRoom=()=>{
   if(!active||parked)return;
-  const resume=visit?.hold();
+  const resume=visit?.hold(),wasReading=!!sampleAudio,cardTime=sampleAudio?.position?.()||0;if(wasReading)clearRead();
   const id=source?spoken:'',at=source?Math.max(0,source.context.currentTime-source.startedAt):0;
   if(source)hushStudio();
   room?.neutral();
@@ -1773,7 +1938,7 @@ function walkView(overview=false,launchMode=''){
   if(wasFilm)film.pause();
   return ()=>{
    if(!active||parked)return;
-   resume?.();displays.tick();room?.redraw();if(entering)reveal();
+   resume?.();if(wasReading&&activity?.open&&!turning&&!document.hidden)read(cardTime);displays.tick();room?.redraw();if(entering)reveal();
    if(guide)guide.tick=now();
    if(id&&id===spoken&&!turning&&!document.hidden)speak(id,at);
    if(wasFilm&&!turning&&!document.hidden)film.play().catch(()=>{})

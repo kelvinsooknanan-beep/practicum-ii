@@ -152,7 +152,7 @@ function secondUV(b,geom,tex){
  }
 }
 
-const parts=[],flips=[],lids=[],samples=[],sampleOrder=[0,5,2,7];
+const parts=[],flips=[],lids=[],samples=[],sampleOrder=[0,1,2,7];
 let pile=build;
 function pivot(arr,x,y,z){
  const stage=new T.Group();stage.position.set(x,y,z);stage.userData.rest=stage.position.clone();
@@ -662,21 +662,23 @@ for(let i=0;i<12;i++){
 }
 slip(-1.805,.924,'ACTIVITY',0,.036,.145);
 const orange='#ff5934';
-// Open orange bag with folded rim, dark cavity and cards inside.
-block(-.154,.046,.155,.191,.026,.172,orange);
+// Join the walls at their ends so no exterior faces compete at the base or rim.
+// Preserve the baked daylight atlas's face order.
+block(-.154,.0405,.155,.191,.021,.172,'#f2532b');
 for(const u of [-1,1]){
- block(-.154+u*.092,.211,.155,.007,.346,.17,u===1?'#ff6036':'#ed4921');
- block(-.154,.211,.155+u*.083,.191,.346,.006,u===1?orange:'#ae331f');
- block(-.154+u*.092,.381,.155,.01,.012,.174,'#ee4727');
- block(-.154,.381,.155+u*.083,.195,.012,.01,'#ff6f3e')
+ block(-.154+u*.092,.213,.155,.007,.324,.160,u===1?'#ff6036':'#ed4921');
+ block(-.154,.213,.155+u*.083,.191,.324,.006,u===1?orange:'#b93822');
+ block(-.154+u*.0925,.381,.155,.01,.012,.154,'#ee4727');
+ block(-.154,.381,.155+u*.082,.195,.012,.01,'#ff6f3e')
 }
-flat(-.154,.266,.155,.176,.157,'#531916');
-for(let j=0;j<5;j++)block(-.154,.286,.116+.018*j,.147,.075+(j%3)*.014,.004,j%2?'#debf9c':'#bc8b6a',.04*j,0,.09*j-.18);
+flat(-.154,.249,.155,.177,.16,'#531916');
+for(let j=0;j<5;j++)block(-.154,.29,.111+.022*j,.146,.078+(j%3)*.012,.004,j%2?'#eed9b8':'#d7af83',.032*(j-2),0,.06*(j-2));
 shadow(-.154,.16,.51,.5,.029);
 for(let i=0;i<4;i++){
  const x=-1.055+(i%2)*.176,z=.223+Math.floor(i/2)*.192;
  pivot(samples,x,.0415,z);block(x,.035,z,.124,.011,.159,ivory,.07*i-.135);
- const small=photo('assets/print/mystery-cards/'+(i%2+1)+'.webp',160,205,(g,im)=>g.drawImage(im,i%2*im.width/2,Math.floor(i/2)*im.height/2,im.width/2,im.height/2,0,0,160,205));
+ const art=window.cardSets?.mystery?.cards?.[sampleOrder[i]]?.image||'cards/mystery-'+(sampleOrder[i]+1)+'.webp';
+ const small=photo('assets/games/'+art,200,256);
  flat(x,.0415,z,.12,.153,small,.07*i-.135);pile=build
 }
 for(let i=0;i<4;i++){
@@ -1526,20 +1528,9 @@ const sceneTools={
  stop(){blendLens=0;neutral();if(journey){stand=Math.min(eye.y,1.55);journey=null}dirty=true},
  capture:frameImage,
  resume(p){if(!p)return;blendLens=0;journey=null;neutral();restore(p);dirty=true},
- demo(n,slot){
-  if(n===1||n===2)lift(n,n===1?7:2,slot);
-  if(n===3||n===4){const ob=n===3?samples[1]:flips[5];ob.userData.original=ob.rotation.clone()}
- },
- raise(n,u){
-  const ob=n===3?samples[1]:flips[5];
-  if(!ob.userData.original)return;
-  ob.position.copy(ob.userData.rest);ob.position.y+=.27*u;
-  ob.rotation.copy(ob.userData.original);ob.rotation.x+=.76*u;ob.rotation.z-=.12*u;dirty=true
- },
+ sampleOnMat:index=>sampleOrder.includes(index),
+ demo(n,index,slot){lift(n,index,slot)},
  tidy(){
-  for(const o of [samples[1],flips[5]])if(o.userData.original){
-   o.rotation.copy(o.userData.original);o.position.copy(o.userData.rest);delete o.userData.original
-  }
   settle();settle();dirty=true
  }
 };
