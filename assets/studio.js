@@ -440,7 +440,7 @@ const exhibits=[
  ['wheel','Spin the Scam','scam-web','scam-tickets'],
  ['bag','Mystery Bag','mystery-web','mystery-cards'],
  ['truth','True or False','true-false-web','true-false-cards'],
- ['laptop','Game library'],['boards','Specific objectives'],['screen','Material design']
+ ['laptop','Projector desk'],['boards','Specific objectives'],['screen','Material design']
 ];
 // Load the walkthrough on demand so ordinary chapter navigation never downloads a 3D engine.
 let roomMemory,voiceOverride=null,savedWalk=null,montageQuiet=false;
@@ -452,7 +452,7 @@ function releaseWalk(){
 const pendingAssets=new Map();
 function fetchRoomScript(name){
  if(pendingAssets.has(name))return pendingAssets.get(name);
- const path=name==='cards'?'assets/games/card-sets.js?v=48':'assets/room/'+name+'.js?v='+(name==='walk'?62:49);
+ const path=name==='cards'?'assets/games/card-sets.js?v=48':'assets/room/'+name+'.js?v='+(name==='walk'?63:49);
  const load=window.loadPortfolioScript(path).finally(()=>pendingAssets.delete(name));
  pendingAssets.set(name,load);return load
 }
@@ -889,8 +889,8 @@ function walkView(overview=false,launchMode=''){
    Math.round(y>tip.offsetHeight+23?y-tip.offsetHeight-14:y+17)+'px)'
  }
  function beamPanel(){
-  return '<div class="kr-beam" role="group" aria-label="Select a preview to project">'+
-   [-2,0,1,2,3,4,-1].map(i=>button(i===-2?iconSVG('play')+'Project montage · 10 min':i===0?'Title':i<0?'Auto':String(i),'beam:'+i,'',i===-2?'Play exhibition montage on the wall':i===0?'Project title':i<0?'Cycle through slides':'Project Lesson '+i)
+  return '<div class="kr-beam" role="group" aria-label="Choose what appears on the laptop and wall">'+
+   [-2,0,1,2,3,4,-1].map(i=>button(i===-2?iconSVG('play')+'Project montage · 10 min':i===0?'Title':i<0?'Auto':String(i),'beam:'+i,'',i===-2?'Play exhibition montage on the laptop and wall':i===0?'Project title':i<0?'Cycle through slides':'Project Lesson '+i)
    .replace('type="button"','type="button" aria-pressed="'+(room.choice()===i)+'"')).join('')+
    '</div><div class="kr-actions">'+button('Watch with controls','display:projector','xs-primary')+'</div><p class="kr-under">Open the full presentation</p>'
  }
@@ -996,12 +996,13 @@ function walkView(overview=false,launchMode=''){
      items=(n>1?button('Previous','guide:prev'):'')+button('Pause','guide:pause')+button(n===4?'Finish':'Next lesson','guide:next','xs-primary')
     }else {extra=stationTools(n);items=button('Full game','game:'+ex[2])+docBtn(ex[3],1,'Materials')+docBtn('plan-'+n,1,'Plan')+docBtn(n===4?'review-4':'handout-'+n,1,n===4?'Review':'Handout')+button('Objectives','visit:board'+n)}
    }
-  }else if(k==='tv'||k==='laptop'){
-   label=k==='tv'?'Six games · Grade 7A':'Game library';line=k==='tv'?'arcade':'laptop';
-   if(k==='tv')extra='<div class="kr-actions">'+button(iconSVG('play')+'Open Kit Arcade','display:monitor','xs-primary')+'</div>';
+  }else if(k==='tv'){
+   label='Six games · Grade 7A';line='arcade';
+   extra='<div class="kr-actions">'+button(iconSVG('play')+'Open Kit Arcade','display:monitor','xs-primary')+'</div>';
    items=games.filter(g=>!cardIds[g.id]).map(g=>gameBtn(g.id)).join('')
-  }else if(k==='screen'){
-   label='Projector';extra=beamPanel();items=[1,2,3,4].map(n=>docBtn('slides-'+n,1,'Lesson '+n)).join('')+goto('exhibition-video','Montage')
+  }else if(k==='screen'||k==='laptop'){
+   label=k==='laptop'?'Projection laptop':'Projector';if(k==='laptop')line='laptop';
+   extra=beamPanel();items=[1,2,3,4].map(n=>docBtn('slides-'+n,1,'Lesson '+n)).join('')+goto('exhibition-video','Montage')
   }else if(k==='banner'){
    label='Individual Study Kit Display';items=goto('miscellaneous','My display')+button('View photographs','walk:photos')+button('Study objectives','open:assess')
   }
@@ -1030,7 +1031,7 @@ function walkView(overview=false,launchMode=''){
    '<div class="kr-live kr-arcade"><iframe title="Kit Arcade" tabindex="-1"></iframe></div>'+
    button(iconSVG('back')+'Back to the room','display:back','kr-leave')+
    '<div class="kr-playback" hidden>'+button(iconSVG('play')+'Play montage','display:retry')+'</div>';
-  host.prepend(stage);
+  canvas.after(stage);
   const video=stage.querySelector('video'),frame=stage.querySelector('iframe'),back=stage.querySelector('.kr-leave'),retry=stage.querySelector('.kr-playback');
   const feeds={projector:video.parentElement,monitor:frame.parentElement};
   const keys=['town','hall','wheel','credit','knock','quest'],ids=['cybertown','hallway-dash','colour-wheel','credit-detective','knock-knock-game','classquest-game'];
@@ -1184,6 +1185,96 @@ function walkView(overview=false,launchMode=''){
    return {position,tick,cinema,park,destroy,hidden,denied,wanted}
   })();
 
+  // A single media element handles playback, controls, looping and spatial audio.
+  // With only one surface visible we can let the browser composite it directly.
+  // When both are visible, capture each decoded frame once and paint that same
+  // frame on both surfaces before the next paint. No second player or GPU readback.
+  const lid=document.createElement('div');
+  lid.className='kr-live kr-laptop';lid.inert=true;lid.setAttribute('aria-hidden','true');
+  lid.style.background='center/contain no-repeat url("'+video.poster+'") #10142b';
+  stage.append(lid);
+  const decoded=typeof video.requestVideoFrameCallback==='function'&&typeof video.cancelVideoFrameCallback==='function';
+  let dual=false,mirroring=false,wallCopy,smallCopy,pending=null,previousTime=-1,lastLid='',fullSize=0,lidSize=0;
+  function newScreen(parent,w,h){
+   const out=document.createElement('canvas');
+   out.width=w;out.height=h;
+   out.style.cssText='position:absolute;inset:0;display:none;width:100%;height:100%;opacity:1;transition:none;pointer-events:none';
+   const g=out.getContext('2d',{alpha:false});
+   parent.append(out);
+   return g
+  }
+  function stopMirror(){
+   if(pending!==null){
+    if(decoded)video.cancelVideoFrameCallback(pending);else cancelAnimationFrame(pending);
+    pending=null
+   }
+  }
+  function nextFrame(){
+   pending=null;
+   if(!mirroring||ended)return;
+   if(decoded||previousTime!==video.currentTime)paintMirror();
+   scheduleMirror()
+  }
+  function scheduleMirror(){
+   if(pending!==null||!mirroring||ended||video.paused||video.ended||video.error)return;
+   pending=decoded?video.requestVideoFrameCallback(nextFrame):requestAnimationFrame(nextFrame)
+  }
+  function paintMirror(){
+   if(!mirroring||video.readyState<2||!video.videoWidth||video.seeking)return;
+   const w=Math.min(video.videoWidth,fullSize),lw=Math.min(w,lidSize);
+   if(!wallCopy)wallCopy=newScreen(feeds.projector,w,w*9/16);
+   if(!smallCopy)smallCopy=newScreen(lid,lw,lw*9/16);
+   if(!wallCopy||!smallCopy)return;
+   const full=wallCopy.canvas,small=smallCopy.canvas;
+   if(full.width!==w){full.width=w;full.height=w*9/16}
+   if(small.width!==lw){small.width=lw;small.height=lw*9/16}
+   wallCopy.drawImage(video,0,0,full.width,full.height);
+   smallCopy.drawImage(full,0,0,small.width,small.height);
+   if(full.style.display!=='block')full.style.display=small.style.display='block';
+   previousTime=video.currentTime
+  }
+  function refreshMirror(){
+   const want=dual&&!expanded&&!ended&&!parked&&!document.hidden;
+   if(mirroring===want)return;
+   mirroring=want;lid.classList.toggle('in-frame',want);
+   if(want){paintMirror();scheduleMirror()}
+   else{
+    stopMirror();
+    if(wallCopy)wallCopy.canvas.style.display='none';
+    if(smallCopy)smallCopy.canvas.style.display='none'
+   }
+  }
+  // Size the two copies to projected detail. Leave a margin before reducing
+  // resolution so small camera motions never repeatedly resize a surface.
+  function resolution(pixels,current){
+   if(current&&pixels*1.12<=current&&pixels*2.6>=current)return current;
+   const min=pixels*1.3;
+   return min<=480?480:min<=720?720:min<=960?960:min<=1280?1280:1920
+  }
+  function mirror(wallMatrix,lidMatrix,wallPixels,lidPixels){
+   if(ended)return;
+   const both=!!(wallMatrix&&lidMatrix);
+   if(both){
+    if(lidMatrix!==lastLid)lid.style.transform=lastLid=lidMatrix;
+    const full=resolution(Math.max(wallPixels,lidPixels),fullSize),mini=resolution(lidPixels,lidSize);
+    const change=full!==fullSize||mini!==lidSize;
+    fullSize=full;lidSize=mini;
+    if(change&&mirroring)paintMirror()
+   }
+   if(dual!==both){dual=both;refreshMirror()}
+   place('projector',wallMatrix||lidMatrix)
+  }
+  for(const name of ['playing','seeked','loadeddata','canplay']){
+   on(video,name,()=>{if(mirroring){paintMirror();scheduleMirror()}})
+  }
+  on(video,'pause',()=>{stopMirror();if(mirroring)paintMirror()});
+  on(video,'emptied',()=>{
+   stopMirror();
+   if(wallCopy)wallCopy.canvas.style.display='none';
+   if(smallCopy)smallCopy.canvas.style.display='none'
+  });
+
+
   function play(force=false){
    if(ended||parked||document.hidden||player.open||activity?.film)return;
    if(!video.hasAttribute('src'))video.src=filmSrc;
@@ -1201,7 +1292,7 @@ function walkView(overview=false,launchMode=''){
   function pause(){++playToken;playing=false;if(!video.paused)video.pause()}
   function sync(){
    if(ended)return;
-   send();
+   refreshMirror();send();
    if(sleeping||parked||player.open||activity?.film||document.hidden){pause();return}
    if(expanded==='projector')return;
    if(score.wanted()||shown.projector&&(!reducedMotion.matches||manual))play();else pause()
@@ -1256,7 +1347,7 @@ function walkView(overview=false,launchMode=''){
   function expand(name){
    if(!room||expanded||!feeds[name])return;
    returnTo=document.activeElement;
-   room.neutral();hushStudio();spoken='';expanded=name;
+   room.neutral();hushStudio();spoken='';expanded=name;refreshMirror();
    host.classList.add('kr-viewing');stage.classList.add('expanded');
    const feed=feeds[name];feed.classList.add('selected');feed.inert=false;feed.removeAttribute('aria-hidden');
    if(name==='projector'){
@@ -1273,6 +1364,7 @@ function walkView(overview=false,launchMode=''){
    feed.classList.remove('selected');expanded='';retry.hidden=true;
    host.classList.remove('kr-viewing');stage.classList.remove('expanded');
    if(watched)score.cinema(false);
+   refreshMirror();
    sync();room?.present();
    if(returnTo?.isConnected)returnTo.focus({preventScroll:true});else canvas.focus({preventScroll:true})
   }
@@ -1281,9 +1373,9 @@ function walkView(overview=false,launchMode=''){
    playing=false;play(true)
   }
   function start(){manual=true;play(true)}
-  disposers.push(()=>{ended=true;pause();score.destroy();frame.remove();siteSound.updateSoon();video.removeAttribute('src');video.load()});
+  disposers.push(()=>{ended=true;stopMirror();pause();score.destroy();frame.remove();siteSound.updateSoon();video.removeAttribute('src');video.load()});
   return {get index(){return Math.max(0,current)},desk:v=>{seated=v;send(true)},choose:n=>{current=n;send(true)},
-   playSeat:(n,b)=>launch(ids[n],1,true,b),place,position:score.position,park:score.park,tick,expand,collapse,start,retryPlay,showing:()=>!!expanded}
+   playSeat:(n,b)=>launch(ids[n],1,true,b),place,mirror,position:score.position,park:score.park,tick,expand,collapse,start,retryPlay,showing:()=>!!expanded}
  })();
 
 
@@ -2225,7 +2317,7 @@ function roomView({photo=-1,unavailable=false,pick='',overview=false,launchMode=
   if(ex[2])details=gameBtn(ex[2],'Play activity')+docBtn(ex[3],1,'Materials');
   else if(pick==='boards')details=button('Review objectives','open:assess','xs-primary');
   else if(pick==='screen')details=button('Explore material design','open:making','xs-primary');
-  else details=games.filter(g=>!cardIds[g.id]).map(g=>gameBtn(g.id)).join('');
+  else if(pick==='laptop')details=goto('exhibition-video','Watch the montage')+games.filter(g=>!cardIds[g.id]).map(g=>gameBtn(g.id)).join('');
   details=voice(pick)+'<div class="xs-row">'+details+'</div>'
  }
  const nav=button(iconSVG('back'),'prev','xs-tool','Previous photograph')+button(iconSVG('back'),'next','xs-tool xs-right','Next photograph');

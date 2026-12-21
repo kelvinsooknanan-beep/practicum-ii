@@ -611,9 +611,11 @@ const clearPanel=new T.ShaderMaterial({
 });
 materials.add(clearPanel);
 const clipping=new T.Frustum(),vp=new T.Matrix4(),viewBox=new T.Matrix4();
-function monitor(x,y,z,w,h,a,seq,gain,id){
+function monitor(x,y,z,w,h,a,seq,gain,id,pitch=0){
  const geo=new T.PlaneGeometry(w,h),m=new T.MeshBasicMaterial({map:seq[0],color:new T.Color(gain,gain,gain)});
- geos.add(geo);materials.add(m);const o=new T.Mesh(geo,m);scene.add(o);o.position.set(x,y,z);o.rotation.y=a;o.name=id;
+ geos.add(geo);materials.add(m);const o=new T.Mesh(geo,m);scene.add(o);o.position.set(x,y,z);o.rotation.set(pitch,a,0,'YXZ');o.name=id;
+ geo.userData.sights=[[0,id==='laptop'?'deskLaptop':id==='projector'?'screen':'tv']];
+ const normal=new V(0,0,1).applyQuaternion(o.quaternion),planeOffset=normal.dot(o.position);
  o.updateMatrixWorld(true);
  const bounds=new T.Box3().setFromObject(o);
  const local=new T.Matrix4().makeScale(w*1.008/1440,-h*1.012/810,1).setPosition(-w*.504,h*.506,0);
@@ -625,12 +627,14 @@ function monitor(x,y,z,w,h,a,seq,gain,id){
   if(!active){const t=seq[Math.max(i,0)%seq.length];if(m.map!==t){m.map=t;dirty=true}}
  }
  choose.locate=()=>{
-  const seen=o.material===clearPanel&&clipping.intersectsBox(bounds)&&(a===0?cam.position.z>z:cam.position.x<x);
-  if(!seen){api.displays.place(id,null);return}
+  if(o.material!==clearPanel||normal.dot(cam.position)<=planeOffset||!clipping.intersectsBox(bounds))return null;
   css.multiplyMatrices(viewBox,placement);
   const e=css.elements;
+  // The nearest edge gives an upper bound on pixel demand at full quality.
+  const nearest=e[15]+Math.min(0,1440*e[3])+Math.min(0,810*e[7]);
+  choose.pixels=width*.5*cam.projectionMatrix.elements[0]*w*still/Math.max(.01,nearest);
   e[2]=e[6]=e[14]=0;e[10]=1;
-  api.displays.place(id,'matrix3d('+e.join(',')+')')
+  return 'matrix3d('+e.join(',')+')'
  };
  return choose
 }
@@ -640,9 +644,10 @@ function alignDisplays(){
  vp.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);clipping.setFromProjectionMatrix(vp);
  const x=width*.5,y=height*.5;
  viewBox.set(x,0,0,x, 0,-y,0,y, 0,0,1,0, 0,0,0,1).multiply(vp);
- projection.locate();tv.locate()
+ api.displays.mirror(wall.locate(),deskScreen.locate(),wall.pixels,deskScreen.pixels);
+ api.displays.place('monitor',tv.locate())
 }
-const projection=monitor(-.951,2.06,.014,1.709,.948,0,roll,1.14,'projector');
+const wall=monitor(-.951,2.06,.014,1.709,.948,0,roll,1.14,'projector');
 
 
 const glow=surf(256,256,(g,w,h)=>{const v=g.createRadialGradient(128,128,20,128,128,129);v.addColorStop(0,'#dde9ff68');v.addColorStop(1,'#bdeaff00');fill(g,v,0,0,w,h)});glow.userData.alpha=true;
@@ -763,14 +768,19 @@ const keypad=surf(384,248,(g,w,h)=>{
   fill(g,'#10131a',10+i*26,14+j*23,24,21);fill(g,'#aeaead',15+i*26,19+j*23,6,2)
  }fill(g,'#535559',122,164,141,76);fill(g,'#2a2c34',124,166,137,72)
 });
-function laptop(x,y,z,a=0,display=null){
- const color=display?'#b7babe':'#20232a';block(x,y+.015,z,.353,.027,.237,color,a);
- flat(x,y+.029,z,.348,.231,keypad,a);
- block(x-.12*Math.sin(a),y+.139,z-.12*Math.cos(a),.352,.229,.014,color,a,-.09);
- pane(x-.111*Math.sin(a),y+.142,z-.111*Math.cos(a),.327,.197,display||shots[5],a,-.09,1.24)
+function laptop(x,y,z){
+ const color='#20232a',pitch=-.09;
+ block(x,y+.015,z,.353,.027,.237,color);
+ flat(x,y+.029,z,.348,.231,keypad);
+ block(x,y+.139,z-.12,.352,.229,.014,color,0,pitch);
+ // The original quad remains the dark 16:10 bezel, preserving the light-map
+ // layout. Fit the whole 16:9 feed to the lid without stretching the image.
+ pane(x,y+.142,z-.111,.327,.197,'#090b11',0,pitch);
+ return monitor(x,y+.142,z-.1098,.327,.327*9/16,0,roll,1,'laptop',pitch)
 }
 subject='deskLaptop';
-laptop(-.743,.805,3.149);
+const deskScreen=laptop(-.743,.805,3.149);
+function projection(index){wall(index);deskScreen(index)}
 const felt=surf(256,192,(g,w,h)=>{fill(g,'#b4b2ae',0,0,w,h);noise(g,w,h,48)});
 function projector(x,y,z){
  block(x,y+.068,z,.333,.13,.264,'#eeece7');block(x,y+.131,z,.32,.015,.253,'#aaa9a6');
@@ -1199,7 +1209,8 @@ const points={
  board4:[-1.799,1.427,1.293,-1.792,1.121,0],
  screen:[-1.506,2.408,1.526,-.938,1.995,0],
  banner:[-1.673,1.31,1.62,0,2.04,1.185],
- laptop:[-1.01,4.065,1.224,-.912,.93,3.103],
+ // Keep the projection above the laptop, clear of the right-hand controls.
+ laptop:[-.887,4.065,1.237,-.566,1.269,3.103],
  tv:[-1.098,3.836,1.137,-.181,1.1,4.048],
  doorway:[-1.853,2.243,1.565,-.544,1.153,5.733],
  chandradat:[-3.342,1.806,1.587,-6.748,1.275,1.563],
@@ -1513,19 +1524,19 @@ function atmosphere(dt,t){
  }
 }
 function frameImage(video,index){
- // Fill the two transparent display openings for this frame only.
+ // One frozen frame for both projection surfaces in the souvenir.
  const photo=document.createElement('canvas'),g=photo.getContext('2d');
  const saved=applied;photo.width=screen.width;photo.height=screen.height;
  let stillFilm;
  try{
-  tv(0);projection(reel<0?0:reel);
-  const mon=scene.getObjectByName('monitor'),proj=scene.getObjectByName('projector');
+  tv(0);projection(Math.max(0,currentSlide()));
+  const mon=scene.getObjectByName('monitor'),proj=scene.getObjectByName('projector'),lid=scene.getObjectByName('laptop');
   if(mon)mon.material.map=shots[[0,2,1,3,4,5][index]??0];
   if(reel===-2&&video?.readyState>=2&&location.protocol!=='file:'){
    const stillFrame=document.createElement('canvas');stillFrame.width=video.videoWidth||1280;stillFrame.height=video.videoHeight||720;
    stillFrame.getContext('2d').drawImage(video,0,0,stillFrame.width,stillFrame.height);
    stillFilm=new T.CanvasTexture(stillFrame);stillFilm.colorSpace=T.SRGBColorSpace;stillFilm.minFilter=T.LinearFilter;
-   stillFilm.generateMipmaps=false;stillFilm.needsUpdate=true;proj.material.map=stillFilm
+   stillFilm.generateMipmaps=false;stillFilm.needsUpdate=true;proj.material.map=lid.material.map=stillFilm
   }
   renderer.setScissorTest(false);renderer.setViewport(0,0,width,height);renderer.render(scene,cam);
   g.drawImage(screen,0,0)
@@ -1677,7 +1688,7 @@ function loop(t){
 }
 function drawRoom(){
  const fov=clamp(62+Math.max(0,1.17-cam.aspect)*42-Math.max(0,cam.aspect-1.8)*11,48,92);
- // Pull the composition up on short screens. The WebGL objects and the two
+ // Pull the composition up on short screens. The WebGL objects and the
  // live DOM displays share this projection matrix, including its centre shift.
  const inset=filmFit*clamp(83/height,.092,.31);
  cam.fov=transitionFov(2*Math.atan(Math.tan(fov*pi/360)/(scale*lens*(1-.57*inset)))*180/pi);
