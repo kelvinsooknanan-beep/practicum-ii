@@ -458,7 +458,7 @@ function releaseWalk(){
 const pendingAssets=new Map();
 function fetchRoomScript(name){
  if(pendingAssets.has(name))return pendingAssets.get(name);
- const path=name==='cards'?'assets/games/card-sets.js?v=48':'assets/room/'+name+'.js?v='+(name==='walk'?65:49);
+ const path=name==='cards'?'assets/games/card-sets.js?v=48':'assets/room/'+name+'.js?v='+(name==='walk'?66:49);
  const load=window.loadPortfolioScript(path).finally(()=>pendingAssets.delete(name));
  pendingAssets.set(name,load);return load
 }
@@ -550,17 +550,20 @@ function walkView(overview=false,launchMode=''){
   loader.dataset.phase=String(stage)
  }
  // Keep the fullscreen entry gesture synchronous. The 3D rig takes over from the site rig.
- let passage=null,seenDoor=false,doorFrame=0;
+ let passage=null,seenDoor=false,doorFrame=0,photoDeadline=0;
  const porter=document.createElement('div'),print=new Image(),skip=document.createElement('button');
  const fullDoor=!roomMemory&&!launchMode&&!overview&&!reducedMotion.matches;
  porter.className='xs-bot nx-porter';
  print.className='nx-print';print.alt='';print.decoding='async';
  skip.type='button';skip.className='nx-skip';skip.textContent='Skip intro';
  if(fullDoor){
-  print.src=gallery[0].url;
+  print.fetchPriority='high';print.src=gallery[0].url;
+  const resumeDoor=()=>{if(passage)passage.last=performance.now();else if(photoDeadline)reveal()};
+  on(print,'load',resumeDoor);on(print,'error',resumeDoor);
+  on(document,'visibilitychange',resumeDoor);
   q('.kr-progress',loader).after(porter);
   step=t=>{
-   const p=Number(bar.style.transform.match(/[\d.]+/)?.[0])||.05;
+   if(parked||turning||entering===false)return;const p=Number(bar.style.transform.match(/[\d.]+/)?.[0])||.05;
    porter.style.left=Math.max(9,Math.min(91,p*100))+'%';
    actor({action:'Interact',trick:kb.hands65('bar',t%1),phase:t%1,strength:1,dir:1,turn:.63});
   }
@@ -568,7 +571,7 @@ function walkView(overview=false,launchMode=''){
  function doorEnd(){
   if(!passage)return;
   cancelAnimationFrame(doorFrame);
-  room?.visit.enterDoor(1);host.classList.remove('nx-in');skip.remove();print.remove();porter.remove();
+  room?.visit.enterDoor(1);loader.remove();host.classList.remove('nx-in');skip.remove();print.remove();porter.remove();
   passage=null;step=null;
   if(active)reveal()
  }
@@ -576,14 +579,21 @@ function walkView(overview=false,launchMode=''){
  disposers.push(()=>{cancelAnimationFrame(doorFrame);skip.remove();porter.remove();print.remove()});
  function beginDoor(){
   if(passage)return true;
-  if(!fullDoor||seenDoor||!room||queued||!print.naturalWidth&&print.complete)return false;
+  if(!fullDoor||seenDoor||!room||queued)return false;
+  if(!print.naturalWidth){
+   photoDeadline ||= performance.now()+1050;
+   if(!print.complete&&performance.now()<photoDeadline){
+    introTimer=setTimeout(reveal,Math.max(10,photoDeadline-performance.now()));return true
+   }
+   seenDoor=true;step=null;porter.remove();return false
+  }
   seenDoor=true;passage={last:performance.now(),elapsed:0};step=null;
   mark(1,'Stepping inside…');room.visit.enterDoor(0);
   host.append(print,porter);body.append(skip);host.classList.add('nx-in');
   porter.style.left='';porter.classList.add('nx-jump');
   const draw=t=>{
    if(!active||!passage)return;
-   const d=Math.max(0,Math.min(120,t-passage.last));passage.last=t;
+   const d=Math.max(0,t-passage.last);passage.last=t;
    if(!turning&&!document.hidden&&!exitPrompt.open){
     passage.elapsed+=d;
     const p=cl(passage.elapsed/2420);
@@ -625,7 +635,7 @@ function walkView(overview=false,launchMode=''){
   if(next&&!gate.isConnected)body.append(gate);
   gate.hidden=!next;
   if(turning!==next){
-   turning=next;visit?.visibility(turning||document.hidden);
+   if(passage)passage.last=performance.now();turning=next;visit?.visibility(turning||document.hidden);
    room?.neutral();
    if(turning){
     clearRead();pauseVoice();q('video',inspect)?.pause()
@@ -2268,7 +2278,7 @@ function walkView(overview=false,launchMode=''){
   if(wasFilm)film.pause();
   return ()=>{
    if(!active||parked)return;
-   resume?.();if(wasReading&&activity?.open&&!turning&&!document.hidden)read(cardTime);displays.tick();room?.redraw();if(entering)reveal();
+   if(passage)passage.last=performance.now();resume?.();if(wasReading&&activity?.open&&!turning&&!document.hidden)read(cardTime);displays.tick();room?.redraw();if(entering)reveal();
    if(guide)guide.tick=now();
    if(id&&id===spoken&&!turning&&!document.hidden)speak(id,at);
    if(wasFilm&&!turning&&!document.hidden)film.play().catch(()=>{})
@@ -2768,7 +2778,9 @@ function gameLab({tab=0}={}){
     q('[data-do=spin]').textContent=running?'Pause':'Resume';draw()
    }
   };
-  step=()=>{if(running){const t=now();elapsed=Math.min(stop,elapsed+Math.min(.2,t-last));last=t;draw()}};
+  const resumeClock=()=>{last=now()};
+  on(document,'visibilitychange',resumeClock);on(player,'close',resumeClock);
+  step=()=>{if(running){const t=now();elapsed=Math.min(stop,elapsed+Math.max(0,t-last));last=t;draw()}};
   return
  }
  display.textContent='Opening the teaching materials…';
@@ -2789,8 +2801,11 @@ function gameLab({tab=0}={}){
     const n=pictureFor(value('nx-dots'),plus),item=deck[n-1],img=q('.nx-picture');
     img.src='assets/games/'+item.image;img.alt=item.prompt;
     q('.nx-prompt').textContent=item.prompt;q('.nx-winner').textContent=value('nx-dots')+' + '+plus+' = Picture '+n;
-    qa('[data-do^="offset:"]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.do.split(':')[1]===plus)));
-    details.innerHTML='<div class="nx-slots">'+deck.map((_,i)=>chip(String(i+1),'picture:'+i,i===n-1)).join('')+'</div>'
+
+    if(!details.firstElementChild)details.innerHTML='<div class="nx-slots">'+deck.map((_,i)=>chip(String(i+1),'picture:'+i,i===n-1)).join('')+'</div>';
+    qa('[data-do^="picture:"],[data-do^="offset:"]').forEach(b=>{const active=b.dataset.do==='picture:'+(n-1)||b.dataset.do==='offset:'+plus;
+     b.classList.toggle('is-on',active);b.setAttribute('aria-pressed',String(active))
+    })
    }
    bind(update);sample(diceFor,pictureFor);update();
    run=(a,k)=>{
@@ -2829,7 +2844,12 @@ function gameLab({tab=0}={}){
     qa('[data-do^="ticket:"]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.do==='ticket:'+i)));
     details.innerHTML='<div class="nx-reason">'+tag('Ticket '+(i+1)+' · '+esc(item.answer))+'<p>'+esc(item.prompt)+'</p><small>'+esc(item.response)+'</small></div>'
    }
-   run=(a,k)=>{if(a==='mix')mix();if(a==='ticket')inspectTicket(+k)};mix()
+   details.setAttribute('aria-live','polite');
+   run=(a,k)=>{
+    if(a==='mix')mix();else if(a==='ticket')inspectTicket(+k);else return;
+    const area=details.getBoundingClientRect(),view=body.getBoundingClientRect();
+    if(area.bottom>view.bottom-6||area.top<view.top)details.scrollIntoView({block:'nearest',behavior:reducedMotion.matches?'instant':'smooth'})
+   };mix()
   }
  }).catch(()=>{if(activeLab)display.innerHTML='The cards could not load. '+button('Try again','lab:'+tab)})
 }
@@ -2871,9 +2891,9 @@ function table65(layer,kind,n,exit,direct){
   const deck=img(pageURL(exhibits[n-1][3]));
   if(n===1)return [
    ['Picture board','Twelve numbered pictures cover the board. The class used the dice total to find a picture and decide whether the action was safe.',164,199,5,'#5141ac',deck,[0,0,-25],[-101,0,0]],
-   ['Dot die','The six faces have one to six dots. Counting the dots gives the first part of the picture number.',56,56,56,'#fff4ce',pip(3),[-37,61,8,5],[-7,-87,45,7,-13,-14],[pip(4),pip(1),pip(6),pip(2),pip(5)]],
-   ['Number die','The second die alternates between zero and six. Add six to reach pictures seven to twelve, or add zero to stay in the first six.',56,56,56,'#77edca','6',[32,61,8,-7],[89,-80,20,-8,-10,23],['0','0','6','0','6']],
-   ['Picture cards','Each picture has a decision behind it. Here someone refuses to share a password. Ask the pupil why that choice is safe.',114,83,7,'#fff8de',card('roll'),[0,-27,-13],[78,40,7,5]]];
+   ['Dot die','The six faces have one to six dots. Counting the dots gives the first part of the picture number.',56,56,56,'#fff4ce',pip(3),[-37,61,8,5],[44,-79,16,5,-10,-12],[pip(4),pip(1),pip(6),pip(2),pip(5)]],
+   ['Number die','The second die alternates between zero and six. Add six to reach pictures seven to twelve, or add zero to stay in the first six.',56,56,56,'#77edca','6',[32,61,8,-7],[134,-76,16,-6,-10,19],['0','0','6','0','6']],
+   ['Picture cards','Each picture has a decision behind it. Here someone refuses to share a password. Ask the pupil why that choice is safe.',114,83,7,'#fff8de',card('roll'),[0,-27,-13],[85,43,7,5]]];
   if(n===2)return [
    ['Colour wheel','Four equal sectors match the four containers. The colour selects where the pupil draws a message.',138,138,4,'#213454','<i class="nx-mini-wheel"></i>',[0,-46,-40],[-99,-48,0]],
    ['Containers','Each colour has its own set of four tickets. Each set includes one example of every message type.',195,63,64,'#214341','<i class="nx-pots"></i>',[0,51,0],[-56,77,0]],
@@ -2928,12 +2948,19 @@ function table65(layer,kind,n,exit,direct){
   }else if(files){
    info.innerHTML=header+(spread?list:'<p>Pull out the plan, the classroom handout or review, the activity sheets and the slides.</p>')+ctl('spread',spread?'Close folder':'Open folder','class="nx-main"')
   }else{
-   info.innerHTML=header+ctl('spread',spread?'Reassemble':'Take apart','class="nx-main"')+list+'<p aria-live="polite">'+(active?esc(diagram[pick][1]):'Drag to rotate. Select a part to hear KelloBot explain how it works.')+'</p>'+(active?ctl('hear','Listen again'):'')
+   info.innerHTML=header+ctl('spread',spread?'Reassemble':'Take apart','class="nx-main"')+(active?ctl('hear','Listen again'):'')+list+'<p aria-live="polite">'+(active?esc(diagram[pick][1]):'Drag to rotate. Select a part to hear KelloBot explain how it works.')+'</p>'
   }
  }
  function change(d){
   const i=pick;if(page+d<1||page+d>doc(chosen()).pages)return;
-  const sheet=get('.nx-picked span'),old=sheet.firstElementChild.cloneNode();page+=d;render();
+  const sheet=get('.nx-picked span'),old=sheet.firstElementChild.cloneNode();
+  sheet.querySelectorAll('.nx-leaf').forEach(x=>x.remove());
+  const focus=work.contains(document.activeElement)&&document.activeElement.dataset.nx;
+  page+=d;render();
+  if(focus==='prev'||focus==='next'){
+   const b=get('[data-nx="'+focus+'"]');
+   (b?.disabled?get('[data-nx="'+(d>0?'prev':'next')+'"]'):b)?.focus({preventScroll:true})
+  }
   if(!reducedMotion.matches){
    old.className='nx-leaf';sheet.append(old);
    const a=old.animate([{transform:'rotateY(0deg)'},{transform:'rotateY('+(-108*d)+'deg)',opacity:.3}],{duration:415,easing:'ease-in-out'});a.onfinish=()=>old.remove()
@@ -2993,29 +3020,33 @@ function apartmentView(){
  '<rect x="316" y="260" width="197" height="92" rx="17" fill="#71538b"/><rect x="325" y="267" width="178" height="34" rx="14" fill="#a977a2"/><rect x="316" y="306" width="197" height="31" rx="11" fill="#c287a2"/><rect x="325" y="279" width="47" height="35" rx="8" fill="#ffca87" transform="rotate(-9 350 300)"/>'+
  '<rect x="612" y="214" width="124" height="157" rx="19" fill="#182c49" stroke="#56b9c7" stroke-width="6"/><ellipse cx="672" cy="371" rx="83" ry="20" fill="#16374a" stroke="#67ffdf" stroke-width="4"/><path d="M545 316v-63h31v63" fill="#344567" stroke="#0e1930" stroke-width="6"/><path d="M536 251h50" stroke="#f1a768" stroke-width="9"/></svg>';
  const props=['<svg viewBox="0 0 40 40"><rect x="2" y="2" width="36" height="36" rx="7" fill="#fae0a3"/><path d="M10 10h.1M20 20h.1M30 30h.1" stroke="#35294c" stroke-width="7" stroke-linecap="round"/></svg>','<i class="nx-mini-wheel"></i>','<i class="nx-crate"></i>','<i class="nx-tf">T/F</i>'];
- show(wrap('<div class="nx-title">'+tag('After hours  /  KB')+'<h2>KelloBot’s apartment</h2></div><div class="nx-apt"><div class="nx-home">'+scene+'<div class="nx-shelf">'+props.map((a,i)=>button(a,'shelf:'+i,'',exhibits[i][1]+' · Lesson '+(i+1))).join('')+'</div><div class="nx-battery"></div>'+actorBox('nx-tenant')+'<span class="nx-tool" hidden><svg viewBox="0 0 32 32"><path fill="#aae4fa" stroke="#23324c" d="M2 25 17 12Q13 2 24 1l-5 6 5 5 6-6q0 12-10 10L7 30Q1 31 2 25Z"/></svg></span></div><div class="nx-routine"><div class="xs-row">'+spots.map((a,i)=>chip(a,'place:'+i,!i)).join('')+'</div><div class="nx-note" aria-live="polite"></div></div></div>'));
+ show(wrap('<div class="nx-title">'+tag('After hours  /  KB')+'<h2>KelloBot’s apartment</h2></div><div class="nx-apt"><div class="nx-home">'+scene+'<div class="nx-shelf">'+props.map((a,i)=>button(a,'shelf:'+i,'',exhibits[i][1]+' · Lesson '+(i+1))).join('')+'</div><div class="nx-battery"></div>'+actorBox('nx-tenant')+'<span class="nx-tool" hidden><svg viewBox="0 0 32 32"><path fill="#aae4fa" stroke="#23324c" d="M2 25 17 12Q13 2 24 1l-5 6 5 5 6-6q0 12-10 10L7 30Q1 31 2 25Z"/></svg></span></div><div class="nx-routine"><div class="xs-row">'+spots.map((a,i)=>chip(a,'place:'+i,!i)).join('')+'</div><div class="nx-selectables" role="group" aria-label="Souvenirs by lesson">'+[1,2,3,4].map(n=>button('L'+n,'collect:'+(n-1),'', 'Lesson '+n+' · '+exhibits[n-1][1])).join('')+'</div><div class="nx-note" aria-live="polite"></div></div></div>'));
  const tenant=q('.nx-tenant'),house=q('.nx-home'),note=q('.nx-note'),tool=q('.nx-tool');
  let local=0,from=27,to=27,level=92,goal=0,stamp=0,span=0,selected=0,next=9,seen=0;
  function choose(i,item=-1,manual=true){
   from=local||27;level=parseFloat(tenant.style.top)||92;goal=i;to=pos[i];stamp=seen;
   span=reducedMotion.matches?0:Math.abs(to-from)/32;next=seen+span+(manual?22:9);
   selected=Math.max(0,item);house.dataset.spot=i;
-  qa('[data-do^="place:"]').forEach((b,j)=>b.setAttribute('aria-pressed',i===j));
-  qa('[data-do^="shelf:"]').forEach((b,j)=>b.setAttribute('aria-pressed',item===j));
+  qa('[data-do^="place:"]').forEach((b,j)=>{b.classList.toggle('is-on',i===j);b.setAttribute('aria-pressed',i===j)});
+  qa('[data-do^="shelf:"],[data-do^="collect:"]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.do.split(':')[1]===item));
   const line=item>=0?['This dot die goes with the zero or six die in Roll and Decide.','I use the wheel to pick a container for Spin the Scam.','The macaw drawing is one of the works in the Mystery Bag.','When a statement is false, the pupil has to correct it.'][item]:hints[i];
   note.innerHTML='<p>'+esc(line)+'</p>'+(item>=0?docBtn('plan-'+(item+1),1,'Open Lesson '+(item+1)+' plan'):i===0?button('Open game lab','open:lab','xs-link'):i===1?docBtn('plan-1',1,'Open Lesson 1 plan'):'');
   if(manual)speak('@'+line);else{hushStudio();spoken='@'+line}
  }
- handle=(a,k)=>{if(a==='place')choose(+k);if(a==='shelf')choose(1,+k)};
+ handle=(a,k)=>{if(a==='place')choose(+k);if(a==='shelf'||a==='collect')choose(1,+k)};
  choose(0,-1,false);
- step=t=>{
+ let priorTime=0;
+ const resetClock=()=>{priorTime=now()-started};
+ on(player,'close',resetClock);on(document,'visibilitychange',resetClock);
+ step=real=>{
+  const t=seen+Math.max(0,real-priorTime);priorTime=real;
   seen=t;if(t>=next&&!reducedMotion.matches&&!source)choose((goal+1)%4,-1,false);
   const p=span?cl((t-stamp)/span):1,f=smooth(p),walk=p<1,d=walk?Math.sign(to-from):goal===0?-1:1;
   local=from+(to-from)*f;
   tenant.style.left=local+'%';tenant.style.top=(level+(height[goal]-level)*f)+'%';
   const phase=(t/2.85)%1;
   actor({action:walk?'Walk':['Interact','Read','Sleep','Interact'][goal],stepCycle:t*1.35,phase,dir:d,turn:walk?d*1.22:goal===0?-1.03:goal===3?.59:.12,trick:kb.hands65(goal===3?'repair':'bar',phase,d),strength:1,lookY:.18},(dir,x,y)=>{
-   if(!walk&&goal===3&&dir===1){tool.style.left=(50+x*100)+'%';tool.style.top=(50+y*100)+'%';tool.style.transform='translate(-8%,-75%) rotate('+Math.sin(t*6)*15+'deg)'}
+   if(!walk&&goal===3&&dir===1){tool.style.left=(50+x*100)+'%';tool.style.top=(50+y*100)+'%';tool.style.transform='translate(-13%,-86%) rotate('+Math.sin(t*6)*15+'deg)'}
   });tool.hidden=walk||goal!==3
  };
  tenant.append(tool)

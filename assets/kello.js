@@ -1212,12 +1212,15 @@ window.addEventListener('resize',()=>{ground=null;measure();fitPanel();
  else if(tour){alignScene(true);gather()}else if(manual)gather()});
 document.addEventListener('pointermove',e=>{
  if(e.pointerType==='touch')return;
- tipTouch65=false;
+ tipTouch65=false;reach65=0;
  if(pointer&&e.clientX===pointer[0]&&e.clientY===pointer[1])return;
  pointer=[e.clientX,e.clientY];pointAt=sec();active(pointAt);
  if(caught&&Math.hypot(pointer[0]-caught[0],pointer[1]-caught[1])>size*.88)caught=null
 },{passive:true});
-document.addEventListener('pointerleave',()=>{pointAt=-90;pointer=null});
+document.addEventListener('pointerleave',e=>{
+ if(e.pointerType==='touch')return;
+ pointAt=-90;pointer=null
+});
 for(const k of ['keydown','pointerdown','touchstart'])document.addEventListener(k,()=>active(),{passive:true});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&suspended==null)suspended=sec()});
 function pauseTimers(d){
@@ -3637,6 +3640,8 @@ function frame65(t){
   x=from;y=level;dir=pointer&&pointer[0]<x?-1:1;alpha=1-easeIn((p-.7)/.28)
  }
  const cy=y-.386*size;
+ const covers=touchLayout.matches&&overlapsControl(controlMap(t),x,cy-size*.38,cy+size*.35);
+ walker.classList.toggle('kb-crossing',covers);
  place(x,cy,false,.68);walker.style.scale=String(scale);
  if(t-lastDraw>(rig.api==='WebGL'?.022:.047)){
   lastDraw=t;
@@ -3666,13 +3671,18 @@ const paint65=glints65.getContext('2d');
 let lastFX65=-1,draw65=0,tip65=null,pool65=[],tintX65=-1;
 let tipTouch65=false,tap65=null,reach65=0;
 document.addEventListener('pointerdown',e=>{
- tap65=e.pointerType==='touch'&&e.isPrimary&&isFree()&&pref.track&&!reducedMotion.matches&&!botSpace(e)&&!e.target.closest(tapTargets+',dialog,#kb-walker,#site-header')?[e.clientX,e.clientY,e.pointerId]:null
+ if(e.pointerType!=='touch')return;
+ if(tipTouch65){pointAt=-90;pointer=null;reach65=0;tipTouch65=false}
+ tap65=e.isPrimary&&isFree()&&pref.track&&!reducedMotion.matches&&!botSpace(e)&&!e.target.closest(tapTargets+',dialog,#kb-walker,#site-header')?[e.clientX,e.clientY,e.pointerId]:null
 },{passive:true});
 document.addEventListener('pointerup',e=>{
  const a=tap65;tap65=null;
  if(!a||e.pointerId!==a[2]||Math.hypot(a[0]-e.clientX,a[1]-e.clientY)>9||!isFree()||effect65)return;
  pointer=a.slice(0,2);tipTouch65=true;pointAt=sec();caught=null;
  reach65=pointAt+2.4
+},{passive:true});
+document.addEventListener('pointercancel',e=>{
+ if(tap65&&e.pointerId===tap65[2])tap65=null;
 },{passive:true});
 function moveFX65(e){
  if(document.hidden||reducedMotion.matches||!e.isPrimary||e.target.closest?.('dialog,input,textarea,video,#kb-panel,#kb-tour')||window.portfolioStudio?.open||player.open||tour||photoViewer.open||!paint65)return;
