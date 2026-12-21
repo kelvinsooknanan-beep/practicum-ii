@@ -106,7 +106,7 @@ function opening(key,options={}){
  else if(options.overview)roomMemory=null;
  if(key==='room'){
   if(activePage.id!=='miscellaneous')return leave('miscellaneous')
- }else if(!Object.prototype.hasOwnProperty.call(pagesMap,key))return;
+ }else if(!['apartment','lab'].includes(key)&&!Object.prototype.hasOwnProperty.call(pagesMap,key))return;
  if(key==='room'&&(options.photo??-1)<0&&!options.unavailable)screenVisit.begin();
  else if(key!=='room'||options.unavailable)screenVisit.end();
  qa('.xs-help').forEach(n=>n.remove());
@@ -117,9 +117,10 @@ function opening(key,options={}){
   if(!muted&&kb.volume())try{kb.context()}catch{}
  }
  dispose();started=now();
- root.classList.toggle('viewing-room',key==='room');box.dataset.view=key;box.setAttribute('aria-label','Practicum II · '+(pagesMap[key]||'3D Exhibition'));
+ root.classList.toggle('viewing-room',key==='room');box.dataset.view=key;box.setAttribute('aria-label','Practicum II · '+(pagesMap[key]||({lab:'Game lab',apartment:'KelloBot’s apartment'})[key]||'3D Exhibition'));
  qa('[data-pagekey]').forEach(e=>{e.setAttribute('aria-pressed',String(e.dataset.pagekey===key))});
- q('select').value=key==='room'?'':key;q('.xs-back').hidden=true;voiceUI();
+ q('select').value=key==='room'?'':key;
+ box.classList.toggle('nx-extra',key==='lab'||key==='apartment');q('.xs-back').hidden=true;voiceUI();
  q('.xs-view').replaceChildren();q('.xs-view').scrollTop=0;
  siteSound.cue('tap',1,.56);
  if(savedWalk&&key==='room'&&(options.photo??-1)<0&&!options.unavailable){
@@ -127,7 +128,7 @@ function opening(key,options={}){
   body.append(old.host);disposers=old.disposers;handle=old.handle;goBack=old.goBack;
   old.wake(options.overview,options.launchMode);return
  }
- const view={room:roomView,lesson:lessonView,change:changeView,making:makingView,assess:assessView,projector:projection}[key];
+ const view={lab:gameLab,apartment:apartmentView,room:roomView,lesson:lessonView,change:changeView,making:makingView,assess:assessView,projector:projection}[key];
  view(options);if(goBack&&!q('.kr'))q('.xs-back').hidden=false;
  if(step)step(0);
  if(!box.contains(document.activeElement)||document.activeElement===box)body.focus({preventScroll:true})
@@ -188,7 +189,7 @@ function decideExit(leave){
  const action=exitPending;exitPending=null;
  if(exitPrompt.open)exitPrompt.close();
  if(leave){
-  close();action.next?.()
+  const leap=!!q('.kr-ready');close();if(leap&&!action.next)kb.cross65?.('return');action.next?.()
  }else{
   action.restore?.();
   if(action.focus?.isConnected)action.focus.focus({preventScroll:true})
@@ -457,7 +458,7 @@ function releaseWalk(){
 const pendingAssets=new Map();
 function fetchRoomScript(name){
  if(pendingAssets.has(name))return pendingAssets.get(name);
- const path=name==='cards'?'assets/games/card-sets.js?v=48':'assets/room/'+name+'.js?v='+(name==='walk'?63:49);
+ const path=name==='cards'?'assets/games/card-sets.js?v=48':'assets/room/'+name+'.js?v='+(name==='walk'?65:49);
  const load=window.loadPortfolioScript(path).finally(()=>pendingAssets.delete(name));
  pendingAssets.set(name,load);return load
 }
@@ -548,11 +549,66 @@ function walkView(overview=false,launchMode=''){
   for(let i=0;i<3;i++)stageDots[i].classList.toggle('lit',i<stage);
   loader.dataset.phase=String(stage)
  }
+ // Keep the fullscreen entry gesture synchronous. The 3D rig takes over from the site rig.
+ let passage=null,seenDoor=false,doorFrame=0;
+ const porter=document.createElement('div'),print=new Image(),skip=document.createElement('button');
+ const fullDoor=!roomMemory&&!launchMode&&!overview&&!reducedMotion.matches;
+ porter.className='xs-bot nx-porter';
+ print.className='nx-print';print.alt='';print.decoding='async';
+ skip.type='button';skip.className='nx-skip';skip.textContent='Skip intro';
+ if(fullDoor){
+  print.src=gallery[0].url;
+  q('.kr-progress',loader).after(porter);
+  step=t=>{
+   const p=Number(bar.style.transform.match(/[\d.]+/)?.[0])||.05;
+   porter.style.left=Math.max(9,Math.min(91,p*100))+'%';
+   actor({action:'Interact',trick:kb.hands65('bar',t%1),phase:t%1,strength:1,dir:1,turn:.63});
+  }
+ }
+ function doorEnd(){
+  if(!passage)return;
+  cancelAnimationFrame(doorFrame);
+  room?.visit.enterDoor(1);host.classList.remove('nx-in');skip.remove();print.remove();porter.remove();
+  passage=null;step=null;
+  if(active)reveal()
+ }
+ on(skip,'click',doorEnd);
+ disposers.push(()=>{cancelAnimationFrame(doorFrame);skip.remove();porter.remove();print.remove()});
+ function beginDoor(){
+  if(passage)return true;
+  if(!fullDoor||seenDoor||!room||queued||!print.naturalWidth&&print.complete)return false;
+  seenDoor=true;passage={last:performance.now(),elapsed:0};step=null;
+  mark(1,'Stepping inside…');room.visit.enterDoor(0);
+  host.append(print,porter);body.append(skip);host.classList.add('nx-in');
+  porter.style.left='';porter.classList.add('nx-jump');
+  const draw=t=>{
+   if(!active||!passage)return;
+   const d=Math.max(0,Math.min(120,t-passage.last));passage.last=t;
+   if(!turning&&!document.hidden&&!exitPrompt.open){
+    passage.elapsed+=d;
+    const p=cl(passage.elapsed/2420);
+    if(p>=1)return doorEnd();
+    const phase=cl((p-.26)/.46);
+    print.style.opacity=1-smooth((p-.17)/.27);
+    print.style.transform='scale('+(1+.105*smooth(p/.48))+')';
+    if(p<.74){
+     porter.style.transform='translate3d(-50%, -50%,0) translate('+(-11*phase)+'vw,'+(-21*Math.sin(phase*Math.PI)-6*phase)+'vh) scale('+(1-.55*phase)+')';
+     porter.style.opacity=1-smooth((p-.62)/.1);
+     actor({action:phase?'Leap':'Wave',dir:-1,phase:phase||cl(p/.26),strength:1,turn:-.49})
+    }else porter.style.opacity='0';
+    room.visit.enterDoor(p)
+   }
+   doorFrame=requestAnimationFrame(draw)
+  };
+  doorFrame=requestAnimationFrame(draw);return true
+ }
+
  function reveal(){
   if(!active||!firstPaint||!entering||turning||parked||document.hidden||exitPrompt.open)return;
   clearTimeout(introTimer);
   const remain=opened+(reducedMotion.matches?0:1390)-performance.now();
   if(remain>10){introTimer=setTimeout(reveal,remain);return}
+  if(beginDoor())return;
   entering=false;mark(1,'Welcome to the exhibition');
   host.classList.add('kr-ready');loader.setAttribute('aria-hidden','true');host.inert=false;
   removeTimer=setTimeout(()=>loader.remove(),860);
@@ -1011,7 +1067,7 @@ function walkView(overview=false,launchMode=''){
   }else if(k==='banner'){
    label='Individual Study Kit Display';items=goto('miscellaneous','My display')+button('View photographs','walk:photos')+button('Study objectives','open:assess')
   }
-  if(!guide&&visit)items+=visit.tools(n,k);
+  if(!guide&&visit){items+=visit.tools(n,k);if(n>=1&&n<=4)items+='<button type="button" data-ke="bench">Take apart</button><button type="button" data-ke="papers">Lesson files</button>'}
   card.innerHTML=x+tag(label)+'<h3>'+locationName(k)+'</h3>'+extra+'<div class="kr-row">'+items+'</div>';
   card.hidden=false;card.scrollTop=0;host.classList.add('kr-detail');
   if(n&&!hasCards())watchDeck(n);
@@ -1385,6 +1441,7 @@ function walkView(overview=false,launchMode=''){
 
 
  function makeVisit(){
+ let releaseExtra=null;
  const V=room.visit,phrases={"vStart": [[0.0, "Welcome to Cyril Potter College of Education."], [2.881, "Kelvin brought the materials he used to teach four lessons."], [5.97, "Let’s take a closer look."]], "vPlan": [[0.0, "Here’s what Kelvin wanted to find out."], [2.152, "Could games and hands-on activities help Grade Seven A make safer choices online?"]], "vOne": [[0.0, "The dice show two and six. That gives us picture eight."], [3.287, "A student posts a phone number for everyone to see."], [6.336, "That’s unsafe. A phone number is private."]], "vTwo": [[0.0, "When the wheel lands on green, draw a ticket from the green container."], [3.823, "You won a prize! Pay a small fee to claim it."], [6.444, "That fee is the clue. It’s a scam."]], "vThree": [[0.0, "Here’s a card from the orange Mystery Bag."], [2.693, "Aaliyah asked Mr. Persaud and he said yes."], [5.526, "She is putting his photo in her slide."], [7.816, "She has permission. Now she needs to give him credit."]], "vFour": [[0.0, "Let’s turn over card six. Is this statement true or false?"], [3.856, "I should log out of my account on a shared computer."], [7.084, "That’s true. If I stay logged in, the next person can use my account."]], "vScreen": [[0.0, "Look at what’s playing above the display."], [2.39, "The projector showed a ten-minute film of Kelvin’s lessons."], [5.713, "You can see how the class used these materials."]], "vPlay": [[0.0, "This monitor was for Kit Arcade."], [2.192, "Visitors could play the same games as the class."], [4.94, "Pick up the controller and choose a game to try."]], "vEnd": [[0.0, "Each lesson gave students a choice to make."], [2.498, "They had to explain how that choice could affect someone else."], [5.585, "Now it’s your turn to explore."]], "vPose": [[0.0, "Hold still. Let me get in the picture!"]], "vRide": [[0.0, "Use left or right to choose a game."], [2.256, "Press play when you’re ready."], [3.969, "I’ll save your seat."]]},lengths={"vStart": 7.764, "vPlan": 6.886, "vOne": 8.924, "vTwo": 8.752, "vThree": 10.732, "vFour": 10.986, "vScreen": 8.621, "vPlay": 7.685, "vEnd": 7.613, "vPose": 2.107, "vRide": 5.49};
  function subtitle(id,at){
   const list=phrases[id],area=el('.ke-lines');if(!list||!area)return;
@@ -1394,7 +1451,7 @@ function walkView(overview=false,launchMode=''){
  }
  const layer=document.createElement('div');
  layer.className='ke-layer';layer.hidden=true;layer.tabIndex=-1;host.append(layer);
- const icons={more:'M10 3 8 9l-6 2 6 2 2 7 2-7 6-2-6-2z M19 2v6m-3-3h6M19 16v6m-3-3h6',
+ const icons={weather:'M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0ZM12 1v2M12 21v2M1 12h2M21 12h2M4 4l2 2M18 18l2 2M4 20l2-2M18 6l2-2',bench:'M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5',papers:'M2 6h8l2 2h10v13H2zM6 3h13v4',more:'M10 3 8 9l-6 2 6 2 2 7 2-7 6-2-6-2z M19 2v6m-3-3h6M19 16v6m-3-3h6',
  ask:'M3 5q0-2 2-2h14q2 0 2 2v10q0 2-2 2h-7l-6 4v-4H5q-2 0-2-2z M7 9h.3m4.5 0h.3m4.5 0h.3',
  photo:'M3 4h18v16H3z M3 16l6-6 6 6 3-3 3 3M15 8h.1',camera:'M2 7h5l2-3h6l2 3h5v13H2z M16 13a4 4 0 1 1-8 0 4 4 0 0 1 8 0',
  pad:'M8 5h8q4 0 5 8t-6 3H9q-7 5-6-3t5-8zM6 11h5m-2.5-2.5v5M15 12h.2M17 10h.2',
@@ -1421,13 +1478,16 @@ function walkView(overview=false,launchMode=''){
  ['pad','Take a seat','Play Kit Arcade at the monitor'],
  ['route','Material journeys','Follow the four classroom activities'],
  ['camera','Souvenir camera','Pose with KelloBot or capture your view'],
+ ['bench','Inside the materials','Take a teaching kit apart in 3D'],
+ ['papers','Lesson files','Open a folder and spread out the pages'],
+ ['weather','Room controls','Change the time, lights, fans and weather'],
  ['film','Watch the film','A guided short film in the room']];
  function drawMenu(){
   layer.innerHTML='<section class="ke-box">'+exit+title('Individual Study Kit Display','Explore the exhibition')+'<div class="ke-menu">'+menu.map(([a,l,h])=>btn(a,'<span>'+l+'<small>'+h+'</small></span>',a)).join('')+'</div></section>'
  }
  const seed=k=>Number(k.match(/^(?:grab:|board|doc:.*?-)?([1-4])(?:$|:)/)?.[1]||0);
  function cleanup(){
-  job++;clearTimeout(camDelay);chatGesture++;countdown=0;
+  job++;releaseExtra?.();releaseExtra=null;clearTimeout(camDelay);chatGesture++;countdown=0;
   if(snapURL){URL.revokeObjectURL(snapURL);snapURL=''}
   if(!state)return;
   hushStudio();spoken='';V.stop();clearExample();V.tidy();V.stage(null);V.view();
@@ -1458,6 +1518,9 @@ function walkView(overview=false,launchMode=''){
   cleanup();endWalk();requested=null;hide();hushStudio();spoken='';V.stop();room.neutral();
   const id=k.match(/^match(\d+)/);if(id){photo=+id[1];k='photo'}
   state=k;layer.hidden=false;layer.dataset.mode=k;host.classList.add('ke-active');layer.focus({preventScroll:true});
+  if(k==='weather'){releaseExtra=weatherPanel65(layer,V,exit);return}
+  if(k==='bench'||k==='papers'){silence();if(k==='papers'&&option)number=+option.slice(-1);
+   releaseExtra=table65(layer,k,cl(number,1,4),exit,option);return}
   if(k==='more')drawMenu();
   else if(k==='photo'){portal=room.snapshot();compare()}
   else if(k==='ask')chat();
@@ -2088,21 +2151,24 @@ function walkView(overview=false,launchMode=''){
  function buildAir(bus){
   const {ctx,out}=bus,noise=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate),arr=noise.getChannelData(0);
   for(let i=0;i<arr.length;i++)arr[i]=Math.random()*2-1;
-  const tracks=[[-.346,2.79,380],[-7.397,2.976,286],[-7.8,1.65,940]].map(([x,z,f],i)=>{
+  const tracks=[[-.346,2.79,380],[-7.397,2.976,286],[-7.8,1.65,940],[-6,5,104]].map(([x,z,f],i)=>{
    const src=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),gain=ctx.createGain(),pan=ctx.createStereoPanner?.()||ctx.createGain();
-   src.buffer=noise;src.loop=true;src.playbackRate.value=.9+i*.106;filter.frequency.value=f;filter.Q.value=.6;gain.gain.value=0;
+   src.buffer=noise;src.loop=true;src.playbackRate.value=i===3?.236:.9+i*.106;filter.frequency.value=f;filter.Q.value=.6;gain.gain.value=0;
    src.connect(filter);filter.connect(gain);gain.connect(pan);pan.connect(out);src.start();
    return {x,z,pan,gain,src}
   });
-  let bird=ctx.currentTime+8;
+  let bird=ctx.currentTime+8,storm=0;
   return {stop(){tracks.forEach(o=>{o.src.stop();o.pan.disconnect()})},update(p,quiet){
    const t=ctx.currentTime;
    tracks.forEach(({x,z,gain,pan},i)=>{
     const dx=x-p.x,dz=z-p.z,d=Math.hypot(dx,dz);
-    const target=(quiet?0:source?.15:1)*(i===2?.021:V.fan?.122:0)/(1+.57*d*d);
+    const {rain,night,fanSpeed}=V.weather();
+    if(i===3&&(!rain||!storm||t>storm+17))storm=rain?t+.55:0;
+    const age=t-storm,roll=rain&&age>0&&age<4?.36*Math.sin(age*.785)*Math.exp(-.61*age)*(1+.21*Math.sin(9*age)):0;
+    const target=(quiet?0:source?.15:1)*(i===3?roll:i===2&&rain?.087/(1+.045*d*d):(i===2?.021:fanSpeed*.061)/(1+.57*d*d));
     pan.pan?.setTargetAtTime(cl((dx*Math.cos(p.yaw)-dz*Math.sin(p.yaw))/(d+.3),-1,1),t,.09);
     gain.gain.setTargetAtTime(target,t,.12);
-    if(i===2&&t>=bird&&!quiet&&!source){
+    if(i===2&&!night&&!rain&&t>=bird&&!quiet&&!source){
      bird=t+12+Math.random()*24;
      for(let j=0;j<2;j++){
       const o=ctx.createOscillator(),g=ctx.createGain(),a=t+j*.24;
@@ -2173,7 +2239,7 @@ function walkView(overview=false,launchMode=''){
  on(window,'keydown',e=>{
   if(!active||parked||!state||player.open||e.altKey||e.ctrlKey||e.metaKey||turning)return;
   if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)leaveMode();return}
-  if(e.target.tagName==='INPUT'||e.repeat)return;
+  if(['weather','bench','papers'].includes(state)||e.target.tagName==='INPUT'||e.repeat)return;
   let cmd=({ArrowRight:'next',ArrowLeft:'prev'})[e.key];
   if(series.length&&e.code==='Space'&&!e.target.closest('button,a'))cmd='pause';
   if(e.key==='Enter'&&state==='pad'&&!e.target.closest('button'))cmd='play';
@@ -2188,7 +2254,7 @@ function walkView(overview=false,launchMode=''){
   silence();
   return ()=>{if(wasRunning&&paused&&!turning&&!document.hidden)pause(false)}
  }
- return {hold,busy:()=>!!state,moving:()=>!!series.length&&!paused,paused:()=>paused,arrive,start,tick,voice,close:leaveMode,dispose:()=>{cleanup();silence()},tools,visibility,silence}
+ return {hold,busy:()=>!!state,moving:()=>state==='weather'||!!series.length&&!paused,paused:()=>paused||state==="bench"||state==="papers",arrive,start,tick,voice,close:leaveMode,dispose:()=>{cleanup();silence()},tools,visibility,silence}
  }
 
  const holdRoom=()=>{
@@ -2211,9 +2277,11 @@ function walkView(overview=false,launchMode=''){
  exitHold=holdRoom;
  disposers.push(()=>{if(exitHold===holdRoom)exitHold=null});
  const api={displays,blank:()=>{endWalk();return blank()},hint,paper:key=>{
-  const [kind,id]=key.split(':');hide();launch(id,1,kind==='game',canvas)
- },...sceneInfo(),step:siteSound.kitStep,mode,failure,stop:()=>{requested=null;endWalk();hide()},turn:()=>{requested=null;endWalk();if(!card.hidden)blank();if(!info.hidden)toast('')},busy:()=>!!visit?.busy()||turning||entering||displays.showing()||parked||player.open||!!pop||!!activity,paused:()=>exitPrompt.open||visit?.paused()||turning||(firstPaint&&entering)||displays.showing()||parked||player.open||!!pop&&host.classList.contains('kr-ready')||!!activity?.film,handsOn:hasCards,pick,
-  reduced:()=>reducedMotion.matches,arrive,motion:(dt,t,eye)=>visit?.tick(dt,t,eye),moving:()=>visit?.moving(),interact:k=>visit?.start(k==='pad'?'pad':'ask'),begin:k=>{if(visit?.busy())return;hushStudio();spoken='';hide();if(k==='overview')toast('Exhibition overview',0);else if(k!=='floor')toast('Walking to '+locationName(k),0)},message:toast,
+  const [kind,id]=key.split(':');hide();
+  if(visit&&kind==='doc'&&/^(plan|handout|review)-[1-4]$/.test(id)){visit.start('papers',id);return}
+  launch(id,1,kind==='game',canvas)
+ },...sceneInfo(),step:siteSound.kitStep,mode,failure,stop:()=>{requested=null;endWalk();hide()},turn:()=>{requested=null;endWalk();if(!card.hidden)blank();if(!info.hidden)toast('')},busy:()=>!!visit?.busy()||turning||entering||displays.showing()||parked||player.open||!!pop||!!activity,paused:()=>exitPrompt.open||visit?.paused()||turning||(firstPaint&&entering&&!passage)||displays.showing()||parked||player.open||!!pop&&host.classList.contains('kr-ready')||!!activity?.film,handsOn:hasCards,pick,
+  reduced:()=>reducedMotion.matches,arrive,motion:(dt,t,eye)=>visit?.tick(dt,t,eye),moving:()=>!!passage||visit?.moving(),interact:k=>visit?.start(k==='pad'?'pad':'ask'),begin:k=>{if(visit?.busy())return;hushStudio();spoken='';hide();if(k==='overview')toast('Exhibition overview',0);else if(k!=='floor')toast('Walking to '+locationName(k),0)},message:toast,
   frame:paintReady
  };
  aspect();
@@ -2607,6 +2675,357 @@ function observeGame(frame,id){
   }
  },{once:true})
 }
+// Exercises are isolated from the classroom frames. The source panel shows the functions actually in use.
+function gameLab({tab=0}={}){
+ const names=['Colour Wheel','Roll and Decide','Spin the Scam'];
+ const game=['colour-wheel','roll-web','scam-web'][tab];
+ show(wrap('<div class="nx-title">'+tag('Chapter 3  /  Game lab')+'<h2>Inside the games</h2><div class="xs-row">'+names.map((s,i)=>chip(s,'lab:'+i,tab===i)).join('')+'</div></div><div class="nx-lab"><section class="nx-stage"></section><section class="nx-console"><div class="nx-build"></div><div class="nx-details"></div><details class="nx-code"><summary>View running code</summary><pre><code></code></pre></details><div class="nx-bottom">'+gameBtn(game,'Play classroom game')+'<small>These experiments leave classroom settings and scores unchanged.</small></div></section></div>'));
+ const display=q('.nx-stage'),build=q('.nx-build'),details=q('.nx-details'),sample=(...f)=>q('.nx-code code').textContent=f.map(v=>v.toString()).join('\n\n');
+ const range=(id,name,low,high,value,inc=1)=>'<label class="nx-range">'+name+'<output for="'+id+'">'+value+'</output><input id="'+id+'" type="range" min="'+low+'" max="'+high+'" step="'+inc+'" value="'+value+'"></label>';
+ const bind=fn=>qa('.nx-range input').forEach(el=>on(el,'input',()=>{q('output',el.parentElement).value=el.value;fn()}));
+ const value=k=>Number(q('#'+k).value);
+ let activeLab=true,run=()=>{};
+ disposers.push(()=>{activeLab=false});
+ handle=(a,k)=>{if(a==='lab')opening('lab',{tab:+k});else run(a,k)};
+ if(tab===0){
+  const names=['Orange','Yellow-green','Pink','Green'],turn=Math.PI*2;
+  // Same coasting integral and twelve o'clock pointer as colour-wheel.html.
+  function coast(speed,drag,friction,seconds){
+   const stop=Math.log1p(speed*drag/friction)/drag;
+   const t=Math.min(stop,seconds);
+   const decay=-Math.expm1(-drag*t)/drag;
+   const angle=(speed+friction/drag)*decay-friction*t/drag;
+   const rate=Math.max(0,speed-(speed*drag+friction)*decay);
+   return {angle,rate,stop};
+  }
+  function sector(angle){
+   const turn=2*Math.PI;
+   const wrapped=((-angle%turn)+turn)%turn;
+   return Math.floor(wrapped/(turn/4));
+  }
+  display.innerHTML='<div class="nx-dial"><div>'+names.map((n,i)=>'<b>'+n+'</b>').join('')+'</div><i></i></div><div class="nx-winner" role="status"></div><div class="nx-gauges">'+['Speed · rad/s','Turns','Time · s'].map(x=>'<div><strong></strong>'+x+'</div>').join('')+'</div>';
+  build.innerHTML='<h3>Where will it stop?</h3><p>Flick the wheel or set the speed. Try the same speed with more drag, then watch the stopping point change.</p>'+range('nx-speed','Initial speed · rad/s',4,82,15,.5)+range('nx-drag','Bearing drag',.2,1.1,.44,.01)+range('nx-friction','Friction',.15,2,.25,.05)+'<div class="xs-row">'+button('Spin','spin','xs-primary')+button('Reset','restore')+'</div>';
+  details.innerHTML='<canvas aria-label="Angular speed over time" width="640" height="110"></canvas><div class="nx-legend"></div>';
+  function flickSpeed(velocity,touch){
+   const f=Math.min(1,Math.abs(velocity)/(touch?5.6:5.5));
+   return 7.5+(82-7.5)*f*f*(3-2*f);
+  }
+  sample(flickSpeed,coast,sector);
+  const wheel=q('.nx-dial>div'),readout=q('.nx-winner'),numbers=qa('.nx-gauges strong'),graph=q('.nx-details canvas'),g=graph.getContext('2d');
+  let elapsed=0,running=false,last=0,top,drag,friction,stop,base=0,dir=1,grip=null;
+  const draw=()=>{
+   const r=coast(top,drag,friction,elapsed),done=elapsed>=stop;
+   wheel.style.transform='rotate('+(base+dir*r.angle)+'rad)';
+   numbers.forEach((n,i)=>n.textContent=[r.rate,r.angle/turn,elapsed][i].toFixed(2));
+   const message=done?'Selected · '+names[sector(base+dir*r.angle)]:running?'Spinning':elapsed?'Paused':'Ready to spin';
+   if(readout.textContent!==message)readout.textContent=message;
+   g.clearRect(0,0,640,110);
+   g.strokeStyle='#303e67';g.lineWidth=1;
+   for(let i=0;i<11;i++)g.strokeRect(i*64,2,64,105);
+   g.lineWidth=4;g.strokeStyle='#95f7ee';g.beginPath();
+   for(let i=0;i<=128;i++)g.lineTo(i*5,102-94*coast(top,drag,friction,stop*i/128).rate/top);g.stroke();
+   g.fillStyle='#ffd596';g.beginPath();g.arc(633*elapsed/stop+3,102-94*r.rate/top,6,0,turn);g.fill();
+   if(done){running=false;q('[data-do=spin]').textContent='Spin again';siteSound.cue('tap',1,.48)}
+  };
+  function reset(){
+   elapsed=0;running=false;base=0;dir=1;grip=null;top=value('nx-speed');drag=value('nx-drag');friction=value('nx-friction');
+   stop=coast(top,drag,friction,0).stop;q('[data-do=spin]').textContent='Spin';
+   q('.nx-legend').textContent='Speed over time · stops at '+stop.toFixed(2)+' s';draw()
+  }
+  bind(reset);reset();
+  const dial=wheel.parentElement;
+  on(dial,'pointerdown',e=>{
+   if(!e.isPrimary||e.button!==0)return;
+   const b=dial.getBoundingClientRect(),x=b.left+b.width/2,y=b.top+b.height/2;
+   if(Math.hypot(e.clientX-x,e.clientY-y)<b.width*.1)return;
+   const a=Math.atan2(e.clientY-y,e.clientX-x);
+   dial.setPointerCapture(e.pointerId);running=false;
+   grip={x,y,a,at:e.timeStamp,position:base+dir*coast(top,drag,friction,elapsed).angle,v:0,dist:0,id:e.pointerId};
+   q('[data-do=spin]').textContent='Spin'
+  });
+  on(dial,'pointermove',e=>{
+   if(!grip||e.pointerId!==grip.id)return;
+   const a=Math.atan2(e.clientY-grip.y,e.clientX-grip.x),d=Math.atan2(Math.sin(a-grip.a),Math.cos(a-grip.a));
+   grip.position+=d;grip.a=a;grip.dist+=Math.abs(d);
+   if(Math.abs(d)>.001){grip.v=grip.v*.44+560*d/Math.max(8,e.timeStamp-grip.at);grip.at=e.timeStamp}
+   wheel.style.transform='rotate('+grip.position+'rad)';
+   readout.textContent='Release to spin'
+  });
+  on(dial,'pointerup',e=>{
+   if(!grip||e.pointerId!==grip.id)return;
+   const {dist,position,v}=grip;
+   if(dist>.045){
+    const speed=q('#nx-speed');speed.value=String(flickSpeed(v,e.pointerType==='touch'));
+    q('output',speed.parentElement).value=speed.value
+   }
+   reset();base=position;dir=dist>.045?Math.sign(v)||1:1;run('spin')
+  });
+  on(dial,'lostpointercapture',()=>{if(grip)reset()});
+  run=a=>{
+   if(a==='restore'){qa('.nx-range input').forEach(e=>{e.value=e.defaultValue;q('output',e.parentElement).value=e.value});reset()}
+   if(a==='spin'){
+    if(elapsed>=stop){base+=dir*coast(top,drag,friction,stop).angle;elapsed=0}running=!running;last=now();
+    q('[data-do=spin]').textContent=running?'Pause':'Resume';draw()
+   }
+  };
+  step=()=>{if(running){const t=now();elapsed=Math.min(stop,elapsed+Math.min(.2,t-last));last=t;draw()}};
+  return
+ }
+ display.textContent='Opening the teaching materials…';
+ requestDeck().then(()=>{
+  if(!activeLab)return;
+  if(tab===1){
+   const deck=window.cardSets.roll.cards;
+   function diceFor(picture){
+    const dots=(picture-1)%6+1;
+    const number=picture>6?6:0;
+    return [dots,number];
+   }
+   function pictureFor(dots,number){return dots+number}
+   display.innerHTML='<img class="nx-picture" alt=""><div class="nx-winner" role="status"></div><div class="nx-prompt"></div>';
+   build.innerHTML='<h3>Why zero or six?</h3><p>One die shows dots. The other adds zero or six, so every picture from 1 to 12 can appear.</p>'+range('nx-dots','Dots',1,6,3)+'<div class="xs-row">'+chip('Add 0','offset:0',true)+chip('Add 6','offset:6',false)+button('Roll','roll','xs-primary')+'</div>';
+   let plus=0;
+   function update(){
+    const n=pictureFor(value('nx-dots'),plus),item=deck[n-1],img=q('.nx-picture');
+    img.src='assets/games/'+item.image;img.alt=item.prompt;
+    q('.nx-prompt').textContent=item.prompt;q('.nx-winner').textContent=value('nx-dots')+' + '+plus+' = Picture '+n;
+    qa('[data-do^="offset:"]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.do.split(':')[1]===plus)));
+    details.innerHTML='<div class="nx-slots">'+deck.map((_,i)=>chip(String(i+1),'picture:'+i,i===n-1)).join('')+'</div>'
+   }
+   bind(update);sample(diceFor,pictureFor);update();
+   run=(a,k)=>{
+    if(a==='offset')plus=+k;
+    if(a==='roll'||a==='picture'){
+     const n=a==='roll'?Math.floor(Math.random()*12)+1:+k+1,[dot,val]=diceFor(n);
+     q('#nx-dots').value=dot;q('.nx-range output').value=dot;plus=val
+    }
+    update()
+   }
+  }else{
+   const {cards,options}=window.cardSets.scam;
+   function distribute(cards,types){
+    const bins=[[],[],[],[]];
+    for(const type of types){
+     const order=[0,1,2,3];
+     for(let i=3;i>0;i--){
+      const j=Math.floor(Math.random()*(i+1));
+      [order[i],order[j]]=[order[j],order[i]];
+     }
+     cards.filter(c=>c.answer===type).forEach((card,i)=>bins[order[i]].push(card));
+    }
+    return bins
+   }
+   sample(distribute);
+   build.innerHTML='<h3>How are tickets shared?</h3><p>Each container gets one of each message type. Shuffle to change the ticket numbers, then select a ticket to read it.</p>'+button('Shuffle tickets','mix','xs-primary');
+   const names=['Orange','Yellow-green','Pink','Green'];
+   let bins;
+   function mix(){
+    bins=distribute(cards,options);
+    display.innerHTML='<div class="nx-bins">'+bins.map((row,i)=>'<div><strong>'+names[i]+'</strong>'+row.map(it=>chip('№ '+(cards.indexOf(it)+1),'ticket:'+cards.indexOf(it),false)).join('')+'</div>').join('')+'</div>';
+    inspectTicket(cards.indexOf(bins[0][0]))
+   }
+   function inspectTicket(i){
+    const item=cards[i];
+    qa('[data-do^="ticket:"]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.do==='ticket:'+i)));
+    details.innerHTML='<div class="nx-reason">'+tag('Ticket '+(i+1)+' · '+esc(item.answer))+'<p>'+esc(item.prompt)+'</p><small>'+esc(item.response)+'</small></div>'
+   }
+   run=(a,k)=>{if(a==='mix')mix();if(a==='ticket')inspectTicket(+k)};mix()
+  }
+ }).catch(()=>{if(activeLab)display.innerHTML='The cards could not load. '+button('Try again','lab:'+tab)})
+}
+
+
+function weatherPanel65(layer,V,exit){
+ const row=(key,label,choices)=>'<div class="nx-weather-row">'+label+'<div>'+choices.map((s,i)=>'<button type="button" data-w="'+key+'" data-index="'+i+'">'+s+'</button>').join('')+'</div></div>';
+ layer.innerHTML='<section class="ke-box nx-weather">'+exit+tag('Room controls')+row('night','Time',['Day','Night'])+row('lights','Lights',['Off','On'])+row('fanSpeed','Fans',['Off','Low','Mid','High'])+row('rain','Weather',['Clear','Rain'])+'</section>';
+ const group=layer.firstElementChild;
+ function sync(){const v=V.weather();qa('[data-w]',group).forEach(b=>b.setAttribute('aria-pressed',+v[b.dataset.w]===+b.dataset.index))}
+ sync();group.onclick=e=>{
+  const b=e.target.closest('[data-w]');if(!b)return;
+  const k=b.dataset.w;V.setWeather(k,k==='fanSpeed'?+b.dataset.index:!!+b.dataset.index);sync()
+ };
+ return ()=>{group.onclick=null}
+}
+
+// Six independent faces give each piece depth without a second WebGL context.
+function table65(layer,kind,n,exit,direct){
+ const pip=n=>'<svg class="nx-pip" viewBox="0 0 40 40">'+[[20,20],[9,9],[31,31],[9,31],[31,9],[9,20],[31,20]].filter((_,i)=>[n%2,n>1,n>1,n>3,n>3,n>5,n>5][i]).map(([x,y])=>'<circle cx="'+x+'" cy="'+y+'" r="3.6" fill="#183048"/>').join('')+'</svg>';
+ const files=kind==='papers',get=s=>q(s,layer);
+ const ctl=(a,name,extras='')=>'<button type="button" data-nx="'+a+'" '+extras+'>'+name+'</button>';
+ const lessons=[1,2,3,4];
+ layer.innerHTML='<section class="nx-work">'+exit+'<header>'+tag(files?'Lesson files':'Inside the materials')+'<nav aria-label="Choose a lesson">'+lessons.map(i=>ctl('lesson'+i,'Lesson '+i)).join('')+'</nav></header><div class="nx-plane" aria-label="Drag to rotate"><div class="nx-model"></div></div><div class="nx-turn">'+ctl('left','↶','aria-label="Turn left"')+ctl('zero','Reset view')+ctl('right','↷','aria-label="Turn right"')+'</div><aside class="nx-info"></aside></section>';
+ const work=get('.nx-work'),plane=get('.nx-plane'),model=get('.nx-model'),info=get('.nx-info');
+ let diagram=[],spread=false,pick=-1,page=1,rx=0,ry=0,hold=null,dragged=false,dispose=false;
+ const img=(url)=>pic(url,'');
+ const draw=(e,a)=>{e.style.transform='translate(-50%,-50%) translate3d('+a[0]+'px,'+a[1]+'px,'+a[2]+'px) rotateZ('+(a[3]||0)+'deg) rotateX('+(a[4]||0)+'deg) rotateY('+(a[5]||0)+'deg)'};
+ function solid(i,item){
+  const [label,text,w,h,d,tint,front,,,other]=item;
+  const e=document.createElement('button');e.type='button';e.className='nx-solid';e.dataset.nx='piece'+i;e.setAttribute('aria-label',label);
+  e.style.cssText='--w:'+w+'px;--h:'+h+'px;--d:'+d+'px;--ink:'+tint;
+  const sides=['translateZ('+d/2+'px)','rotateY(180deg) translateZ('+d/2+'px)','rotateY(90deg) translateZ('+w/2+'px)','rotateY(-90deg) translateZ('+w/2+'px)','rotateX(90deg) translateZ('+h/2+'px)','rotateX(-90deg) translateZ('+h/2+'px)'];
+  e.innerHTML=sides.map((a,j)=>'<span style="transform:translate(-50%,-50%) '+a+'">'+(!j?front:other?.[j-1]||'')+'</span>').join('');
+  model.append(e);return e
+ }
+ function kit(){
+  const card=(key,i=0)=>{const a=window.cardSets?.[key]?.cards[i];return img(a?'assets/games/'+a.image:pageURL(exhibits[n-1][3]))};
+  const deck=img(pageURL(exhibits[n-1][3]));
+  if(n===1)return [
+   ['Picture board','Twelve numbered pictures cover the board. The class used the dice total to find a picture and decide whether the action was safe.',164,199,5,'#5141ac',deck,[0,0,-25],[-101,0,0]],
+   ['Dot die','The six faces have one to six dots. Counting the dots gives the first part of the picture number.',56,56,56,'#fff4ce',pip(3),[-37,61,8,5],[-7,-87,45,7,-13,-14],[pip(4),pip(1),pip(6),pip(2),pip(5)]],
+   ['Number die','The second die alternates between zero and six. Add six to reach pictures seven to twelve, or add zero to stay in the first six.',56,56,56,'#77edca','6',[32,61,8,-7],[89,-80,20,-8,-10,23],['0','0','6','0','6']],
+   ['Picture cards','Each picture has a decision behind it. Here someone refuses to share a password. Ask the pupil why that choice is safe.',114,83,7,'#fff8de',card('roll'),[0,-27,-13],[78,40,7,5]]];
+  if(n===2)return [
+   ['Colour wheel','Four equal sectors match the four containers. The colour selects where the pupil draws a message.',138,138,4,'#213454','<i class="nx-mini-wheel"></i>',[0,-46,-40],[-99,-48,0]],
+   ['Containers','Each colour has its own set of four tickets. Each set includes one example of every message type.',195,63,64,'#214341','<i class="nx-pots"></i>',[0,51,0],[-56,77,0]],
+   ['Message tickets','The slips carry short messages. The pupil identifies the type of message and explains how to respond.',107,90,3,'#fffbef',card('scam'),[25,1,4,4],[93,-54,2,4]],
+   ['Answer key','The key is separate from the tickets so the teacher can check a decision after the pupil explains it.',87,109,3,'#deeaff',img(pageURL('scam-key')),[0,0,-47],[118,61,2,-7]]];
+  if(n===3)return [
+   ['Holder','The orange holder keeps the activity together. Drawing a card without seeing the picture is what makes the choice a surprise.',135,118,86,'#ed6736','<b>03</b>',[0,35,0],[-100,56,0]],
+   ['Creative works','The cards show examples of creative work. This macaw drawing belongs to Joel. Sasha needs to ask before using it on a poster.',102,110,12,'#fffaf3',card('mystery'),[0,-25,10],[-59,-75,39,-7]],
+   ['Card sheets','The printed sheets group the pictures for cutting into individual cards. Each example starts a conversation about permission and credit.',108,151,4,'#ffffee',deck,[0,-35,-19],[88,-1,-8,7]]];
+  return [
+   ['Statement sheets','Printed sheets provide statements about rights and responsibilities. After cutting, the cards can be shuffled for each round.',139,185,5,'#fff7ed',deck,[0,0,-12],[-99,-6,0]],
+   ['Statement card','Read the statement first. This one says to check whether a picture is real before sharing it.',126,89,9,'#ffffed',card('true-false'),[0,0,0,4],[76,-57,22,-5]],
+   ['True','This statement is true. Checking a picture helps us avoid spreading false information.',78,45,4,'#73efc8','<strong>TRUE</strong>',[-33,62,11,-4],[21,59,16,6]],
+   ['False','If a statement is false, pupils correct it. Asking for the correction helps the teacher hear their reasoning.',78,45,4,'#ff9888','<strong>FALSE</strong>',[41,63,15,5],[111,68,0,-8]]]
+ }
+ function flip(){
+  model.style.transform='translate(-50%,-50%) scale3d(var(--s),var(--s),var(--s)) rotateX('+rx+'deg) rotateY('+ry+'deg)'
+ }
+ function reset(){rx=files?(pick>=0?0:6):-9;ry=files?0:-15;flip()}
+ function scale(){model.style.setProperty('--s',Math.min(plane.clientWidth/422,plane.clientHeight/307,2.4)||1)}
+ const ob=new ResizeObserver(scale);ob.observe(plane);
+ const ids=()=>['plan-'+n,n===4?'review-4':'handout-'+n,exhibits[n-1][3],'slides-'+n];
+ const chosen=()=>ids()[Math.max(0,pick)];
+ function setup(){
+  spread=false;pick=-1;page=1;model.replaceChildren();
+  for(const i of lessons)get('[data-nx=lesson'+i+']').setAttribute('aria-pressed',i===n);
+  if(files){
+   diagram=ids().map((id,i)=>{
+    const w=cl(174*doc(id).ratio,97,173);
+    return [doc(id).title,'',w,w/doc(id).ratio,3,'#fff',img(pageURL(id)),[0,0,4*i],[(i%2?1:-1)*89,(i<2?-1:1)*63,i*3,[-10,6,-4,10][i]]]
+   });
+   model.innerHTML='<div class="nx-folder"></div><button class="nx-cover" type="button" data-nx="spread">Lesson '+n+'<small>Open folder</small></button>'
+  }else diagram=kit();
+  diagram.forEach((item,i)=>solid(i,item));scale();reset();render()
+ }
+ function render(){
+  hushStudio();spoken='';
+  if(files){get('.nx-cover').disabled=spread;get('.nx-cover').tabIndex=spread?-1:0}
+  model.classList.toggle('nx-open',spread);model.classList.toggle('nx-out',files&&pick>=0);
+  const active=pick>=0,header='<h2>'+esc(exhibits[n-1][1])+'</h2>';
+  qa('.nx-solid',model).forEach((e,i)=>{
+   const item=diagram[i],sel=i===pick;
+   const a=files&&active?(sel?[0,0,24]:[0,74,-32-i*5]):item[spread?8:7];
+   draw(e,a);e.style.scale=files?active?sel?'1.45':'.47':spread?'.74':'1':'1';
+   e.classList.toggle('nx-picked',sel);e.disabled=files&&(!spread||active&&!sel);
+   if(files)e.querySelector('img').setAttribute('src',pageURL(ids()[i],sel?page:1))
+  });
+  const list='<div class="nx-parts">'+diagram.map(([l],i)=>ctl('piece'+i,esc(l),'aria-pressed="'+(pick===i)+'"')).join('')+'</div>';
+  if(files&&active){
+   const id=chosen(),pages=doc(id).pages;
+   info.innerHTML='<h2>'+esc(doc(id).title)+'</h2><div class="nx-pages">'+ctl('prev','←','aria-label="Previous page" '+(page===1?'disabled':''))+'<span>Page '+page+' of '+pages+'</span>'+ctl('next','→','aria-label="Next page" '+(page===pages?'disabled':''))+'</div>'+docBtn(id,page,'Read full size')+ctl('back','Put back')+ctl('close','Close folder')
+  }else if(files){
+   info.innerHTML=header+(spread?list:'<p>Pull out the plan, the classroom handout or review, the activity sheets and the slides.</p>')+ctl('spread',spread?'Close folder':'Open folder','class="nx-main"')
+  }else{
+   info.innerHTML=header+ctl('spread',spread?'Reassemble':'Take apart','class="nx-main"')+list+'<p aria-live="polite">'+(active?esc(diagram[pick][1]):'Drag to rotate. Select a part to hear KelloBot explain how it works.')+'</p>'+(active?ctl('hear','Listen again'):'')
+  }
+ }
+ function change(d){
+  const i=pick;if(page+d<1||page+d>doc(chosen()).pages)return;
+  const sheet=get('.nx-picked span'),old=sheet.firstElementChild.cloneNode();page+=d;render();
+  if(!reducedMotion.matches){
+   old.className='nx-leaf';sheet.append(old);
+   const a=old.animate([{transform:'rotateY(0deg)'},{transform:'rotateY('+(-108*d)+'deg)',opacity:.3}],{duration:415,easing:'ease-in-out'});a.onfinish=()=>old.remove()
+  }
+ }
+ work.onclick=e=>{
+  const target=e.target.closest('[data-nx]');if(!target||target.disabled)return;
+  if(dragged&&plane.contains(target)&&e.detail)return;
+  const a=target.dataset.nx;
+  if(a.startsWith('lesson')){n=+a.slice(-1);setup();return}
+  if(a==='left'||a==='right'){ry+=a==='left'?-35:35;flip();return}
+  if(a==='zero')return reset();
+  if(a==='next'||a==='prev')return change(a==='next'?1:-1);
+  if(a==='hear'){muted=stageMuted=false;voiceUI();speak('@'+diagram[pick][1]);return}
+  if(a==='spread'||a==='close'||a==='back'){pick=-1;page=1;spread=a==='back'||a==='spread'&&!spread;reset();render()}
+  if(a.startsWith('piece')){
+   if(files&&pick>=0){get('.nx-info [data-do]')?.click();return}
+   pick=+a.slice(5);spread=true;page=1;if(files)reset();render();
+   if(!files)speak('@'+diagram[pick][1])
+  }
+  if(!target.isConnected)get('[data-nx="'+a+'"]')?.focus({preventScroll:true})
+ };
+ plane.onpointerdown=e=>{if(!e.isPrimary)return;dragged=false;hold=[e.clientX,e.clientY,rx,ry,e.pointerId]};
+ plane.onpointermove=e=>{
+  if(!hold||e.pointerId!==hold[4])return;
+  const dx=e.clientX-hold[0],dy=e.clientY-hold[1];
+  if(!dragged&&Math.hypot(dx,dy)<5)return;
+  dragged=true;plane.setPointerCapture(e.pointerId);model.classList.add('nx-grip');
+  rx=cl(hold[2]-dy*.53,-78,78);ry=hold[3]+dx*.65;flip()
+ };
+ plane.onpointerup=plane.onpointercancel=plane.onpointerleave=()=>{hold=null;model.classList.remove('nx-grip')};
+ setup();
+ if(files&&direct){
+  const index=ids().indexOf(direct);
+  if(index>=0)requestAnimationFrame(()=>requestAnimationFrame(()=>{
+   if(!dispose&&pick===-1&&!spread&&ids()[index]===direct){pick=index;spread=true;page=1;reset();render()}
+  }))
+ }
+ return ()=>{dispose=true;ob.disconnect();work.onclick=plane.onpointerdown=plane.onpointermove=plane.onpointerup=plane.onpointerleave=plane.onpointercancel=null}
+}
+
+function apartmentView(){
+ const spots=['Workstation','Lesson plans','Charging dock','Repairs'];
+ const hints=['I’m checking the colour wheel. A quick flick should keep it spinning longer than a gentle one.','I keep the four lesson plans here. Pick a souvenir on the shelf to see its plan.','Just a quick recharge. I still have five chapters to climb.','The hinge on my wrist takes a beating every time I catch a ledge.'];
+ const pos=[27,52,84,70],height=[92,90,91,93];
+ // Night skyline through the apartment window. Separate from the frosted exhibition windows.
+ const city=Array.from({length:12},(_,i)=>'<rect x="'+(312+i*17)+'" y="'+(139+Math.sin(3.4*i)*24+(i%4)*9)+'" width="18" height="95" fill="url(#nxCity)"/>').join('');
+ const lights=Array.from({length:34},(_,i)=>'<circle cx="'+(318+(61*i)%185)+'" cy="'+(57+17*i%82)+'" r="'+(.58+i%3*.34)+'" fill="#e2eeff"/>').join('');
+ const scene='<svg viewBox="0 0 800 440" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">'+
+ '<defs><linearGradient id="nxWall" x2="0" y2="1"><stop stop-color="#161c3a"/><stop offset="1" stop-color="#394a7b"/></linearGradient><linearGradient id="nxSky" x2="0" y2="1"><stop stop-color="#2e337a"/><stop offset=".73" stop-color="#a36daf"/><stop offset="1" stop-color="#ffb899"/></linearGradient><pattern id="nxCity" patternUnits="userSpaceOnUse" width="9" height="12"><rect width="9" height="12" fill="#242757"/><rect width="3" height="5" x="4" y="3" fill="#d0ac95"/></pattern><pattern id="nxGrate" patternUnits="userSpaceOnUse" width="13" height="13"><rect width="13" height="13" fill="#1d2748"/><circle cx="5" cy="4" r="2.1" fill="#4b5c88"/></pattern></defs>'+
+ '<rect width="800" height="440" fill="url(#nxWall)"/><path d="M0 0h800l-57 29H57zM0 360l49-40h704l47 40v80H0z" fill="#101633"/><path d="M0 0l50 29v290L0 360M800 0l-50 29v290l50 41" fill="#27305a"/><path d="M41 26h713M0 352l52-40h697l51 40" stroke="#76ecf7" stroke-width="3" fill="none"/>'+
+ '<rect x="303" y="45" width="225" height="180" rx="15" fill="#0e1331"/><rect x="312" y="54" width="207" height="160" rx="8" fill="url(#nxSky)"/>'+lights+'<circle cx="456" cy="101" r="26" fill="#fff6dc"/>'+city+'<path d="M380 52v167m85 0V52M304 218h226" stroke="#151e40" stroke-width="8"/>'+
+ '<rect x="54" y="51" width="236" height="106" rx="8" fill="#111830"/><path d="M55 147h232" stroke="#e9a773" stroke-width="10"/><path d="M60 155h222" stroke="#ffc697" stroke-width="3"/>'+
+ '<rect x="564" y="50" width="173" height="149" rx="16" fill="url(#nxGrate)"/><path d="M593 133l42-42 30 30 43-43" fill="none" stroke="#7effea" stroke-width="6"/><text x="651" y="174" fill="#c4f6ff" text-anchor="middle" font-size="23" font-weight="800">KB · 07</text>'+
+ '<ellipse cx="427" cy="385" rx="182" ry="37" fill="#293157" stroke="#7365af" stroke-width="4"/><rect x="42" y="258" width="47" height="99" rx="5" fill="#151831"/><rect x="233" y="258" width="20" height="99" fill="#131a34"/><rect x="36" y="248" width="226" height="19" rx="5" fill="#bf7457"/><path d="M35 248l25-12h185l16 12" fill="#f1b68c"/>'+
+ '<rect x="63" y="174" width="130" height="61" rx="6" fill="#13213b" stroke="#081127" stroke-width="6"/><path class="nx-lines" d="M75 186h55m-44 9h82m-82 9h41m-52 9h89m-89 9h35" stroke="#8df3ff" stroke-width="4"/><path d="M126 237v8" stroke="#10203a" stroke-width="13"/>'+
+ '<rect x="316" y="260" width="197" height="92" rx="17" fill="#71538b"/><rect x="325" y="267" width="178" height="34" rx="14" fill="#a977a2"/><rect x="316" y="306" width="197" height="31" rx="11" fill="#c287a2"/><rect x="325" y="279" width="47" height="35" rx="8" fill="#ffca87" transform="rotate(-9 350 300)"/>'+
+ '<rect x="612" y="214" width="124" height="157" rx="19" fill="#182c49" stroke="#56b9c7" stroke-width="6"/><ellipse cx="672" cy="371" rx="83" ry="20" fill="#16374a" stroke="#67ffdf" stroke-width="4"/><path d="M545 316v-63h31v63" fill="#344567" stroke="#0e1930" stroke-width="6"/><path d="M536 251h50" stroke="#f1a768" stroke-width="9"/></svg>';
+ const props=['<svg viewBox="0 0 40 40"><rect x="2" y="2" width="36" height="36" rx="7" fill="#fae0a3"/><path d="M10 10h.1M20 20h.1M30 30h.1" stroke="#35294c" stroke-width="7" stroke-linecap="round"/></svg>','<i class="nx-mini-wheel"></i>','<i class="nx-crate"></i>','<i class="nx-tf">T/F</i>'];
+ show(wrap('<div class="nx-title">'+tag('After hours  /  KB')+'<h2>KelloBot’s apartment</h2></div><div class="nx-apt"><div class="nx-home">'+scene+'<div class="nx-shelf">'+props.map((a,i)=>button(a,'shelf:'+i,'',exhibits[i][1]+' · Lesson '+(i+1))).join('')+'</div><div class="nx-battery"></div>'+actorBox('nx-tenant')+'<span class="nx-tool" hidden><svg viewBox="0 0 32 32"><path fill="#aae4fa" stroke="#23324c" d="M2 25 17 12Q13 2 24 1l-5 6 5 5 6-6q0 12-10 10L7 30Q1 31 2 25Z"/></svg></span></div><div class="nx-routine"><div class="xs-row">'+spots.map((a,i)=>chip(a,'place:'+i,!i)).join('')+'</div><div class="nx-note" aria-live="polite"></div></div></div>'));
+ const tenant=q('.nx-tenant'),house=q('.nx-home'),note=q('.nx-note'),tool=q('.nx-tool');
+ let local=0,from=27,to=27,level=92,goal=0,stamp=0,span=0,selected=0,next=9,seen=0;
+ function choose(i,item=-1,manual=true){
+  from=local||27;level=parseFloat(tenant.style.top)||92;goal=i;to=pos[i];stamp=seen;
+  span=reducedMotion.matches?0:Math.abs(to-from)/32;next=seen+span+(manual?22:9);
+  selected=Math.max(0,item);house.dataset.spot=i;
+  qa('[data-do^="place:"]').forEach((b,j)=>b.setAttribute('aria-pressed',i===j));
+  qa('[data-do^="shelf:"]').forEach((b,j)=>b.setAttribute('aria-pressed',item===j));
+  const line=item>=0?['This dot die goes with the zero or six die in Roll and Decide.','I use the wheel to pick a container for Spin the Scam.','The macaw drawing is one of the works in the Mystery Bag.','When a statement is false, the pupil has to correct it.'][item]:hints[i];
+  note.innerHTML='<p>'+esc(line)+'</p>'+(item>=0?docBtn('plan-'+(item+1),1,'Open Lesson '+(item+1)+' plan'):i===0?button('Open game lab','open:lab','xs-link'):i===1?docBtn('plan-1',1,'Open Lesson 1 plan'):'');
+  if(manual)speak('@'+line);else{hushStudio();spoken='@'+line}
+ }
+ handle=(a,k)=>{if(a==='place')choose(+k);if(a==='shelf')choose(1,+k)};
+ choose(0,-1,false);
+ step=t=>{
+  seen=t;if(t>=next&&!reducedMotion.matches&&!source)choose((goal+1)%4,-1,false);
+  const p=span?cl((t-stamp)/span):1,f=smooth(p),walk=p<1,d=walk?Math.sign(to-from):goal===0?-1:1;
+  local=from+(to-from)*f;
+  tenant.style.left=local+'%';tenant.style.top=(level+(height[goal]-level)*f)+'%';
+  const phase=(t/2.85)%1;
+  actor({action:walk?'Walk':['Interact','Read','Sleep','Interact'][goal],stepCycle:t*1.35,phase,dir:d,turn:walk?d*1.22:goal===0?-1.03:goal===3?.59:.12,trick:kb.hands65(goal===3?'repair':'bar',phase,d),strength:1,lookY:.18},(dir,x,y)=>{
+   if(!walk&&goal===3&&dir===1){tool.style.left=(50+x*100)+'%';tool.style.top=(50+y*100)+'%';tool.style.transform='translate(-8%,-75%) rotate('+Math.sin(t*6)*15+'deg)'}
+  });tool.hidden=walk||goal!==3
+ };
+ tenant.append(tool)
+}
+
+for(const id of ['games-1','games-2']){
+ const target=el(id);if(!target)continue;
+ target.insertAdjacentHTML('beforeend',`<button class="studio-start nx-launch" type="button" data-studio="lab" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m7 6-6 6 6 6M17 6l6 6-6 6M14 3l-4 18"/></svg>Open game lab</button>`)
+}
+
 window.portfolioStudio={get open(){return box.open},project,command,signal,page,observeGame};
 
 })();

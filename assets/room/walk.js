@@ -189,6 +189,62 @@ function emit(geom,x,y,z,w,h,d,c,yaw=0,rx=0,rz=0,gain=1){
  secondUV(b,geom,c);
  if(geom.index)for(const i of geom.index.array)b.f.push(start+i);else for(let i=0;i<p.count;i++)b.f.push(start+i)
 }
+const defaults65={night:false,lights:true,rain:false,fanSpeed:2};
+const mood65={...defaults65},env65={value:new T.Vector4(0,1,0,0)};
+let wet65=-100,ceiling65;
+function tint65(mat,t){
+ const prior=mat.onBeforeCompile,cache=mat.customProgramCacheKey(),glass=t===mint,floor=t===terrazzo;
+ mat.customProgramCacheKey=()=>cache+'|65';
+ mat.onBeforeCompile=function(s,r){
+  prior.call(this,s,r);s.uniforms.nxLight=env65;
+  s.vertexShader='varying vec3 nxWorld;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nnxWorld=(modelMatrix*vec4(position,1.)).xyz;');
+  const body=[
+   'vec3 nxP=nxWorld;',
+   'float nxDark=nxLight.x, nxLamp=nxLight.y, nxRain=nxLight.z;',
+   'if(nxDark+nxRain>0.001||nxLamp<0.999){',
+   'vec3 nxDay=vec3(.60,.69,.79)-vec3(.14,.13,.11)*nxRain;',
+   'vec3 nxLit=mix(nxDay,vec3(.065,.093,.18),nxDark);',
+   'nxLit=mix(nxLit,mix(vec3(1.)-.09*nxRain,vec3(.85,.787,.718),nxDark),nxLamp);',
+   'float nxMix=1.-nxLamp*(1.-nxDark);',
+   'vec3 nxV=(nxP-vec3(-.97,2.05,.06))*vec3(.85,.94,1.22);',
+   'vec3 nxM=(nxP-vec3(-.24,1.1,4.08))*vec3(1.52,1.42,1.47);',
+   'nxLit+=nxMix*(vec3(.58,.68,.824)/(1.+dot(nxV,nxV))+vec3(.31,.29,.72)/(1.+dot(nxM,nxM)));',
+   glass?'nxLit=mix(vec3(1.-.32*nxRain),vec3(.077,.124,.25)+.058*nxLamp,nxDark);':'',
+   'outgoingLight*=nxLit;',
+   t===tubeBloom?'diffuseColor.a*=nxLamp;':'',
+   'if(nxP.y>3.35&&nxP.y<3.392)outgoingLight*=.24+.76*nxLamp;',
+   floor?'vec3 nxDir=nxP-cameraPosition;vec2 nxRef=nxP.xz+nxDir.xz*(1.1/max(.1,-nxDir.y))-vec2(-.24,4.08);nxRef*=vec2(2.2,1.15);outgoingLight+=vec3(.041,.035,.11)*nxMix*exp(-dot(nxRef,nxRef));':'',
+   glass?'if(nxRain>.01){vec2 nxUV=vec2(nxP.z-nxP.x,nxP.y)*vec2(59.,3.65);float nxSeed=fract(sin(floor(nxUV.x)*45.36)*4162.2);nxUV.y+=nxLight.w*(.6+nxSeed)*.75+nxSeed*45.;vec2 nxD=fract(nxUV)-.5;nxD.x+=.086*sin(nxUV.y*5.+nxSeed);nxD*=vec2(6.,4.6);outgoingLight+=nxRain*.118*step(.42,nxSeed)*exp(-dot(nxD,nxD));}':'',
+   '}','#include <opaque_fragment>'
+  ];s.fragmentShader='varying vec3 nxWorld;uniform vec4 nxLight;\n'+s.fragmentShader.replace('#include <opaque_fragment>',body.join('\n'))
+ }
+}
+function ceilingFan65(){
+ const hub=new T.Group();hub.position.set(-3.92,3.086,4.05);
+ const color=new T.MeshBasicMaterial({color:0x494958});
+ materials.add(color);
+ function part(g,x,y,angle=0){
+  geos.add(g);const m=new T.Mesh(g,color);m.position.set(Math.cos(angle)*x,y,Math.sin(angle)*x);m.rotation.y=-angle;hub.add(m);return m
+ }
+ part(new T.CylinderGeometry(.115,.12,.091,20),0,0);
+ part(new T.CylinderGeometry(.024,.024,.32,10),0,.2);
+ part(new T.CylinderGeometry(.092,.059,.066,16),0,.32);
+ for(let i=0;i<3;i++)part(new T.BoxGeometry(.535,.017,.119),.348,0,2*pi*i/3).rotation.x=.095;
+ scene.add(hub);return hub
+}
+function weatherTick65(dt,t){
+ const v=env65.value,d=api.reduced()?1:1-Math.exp(-dt*7);
+ for(const [a,k] of [['x','night'],['y','lights'],['z','rain']]){
+  const diff=Number(mood65[k])-v[a];if(!diff)continue;
+  v[a]+=Math.abs(diff)<.002?diff:diff*d;dirty=true
+ }
+ if(mood65.rain&&!api.reduced()&&t-wet65>65){wet65=t;v.w=t*.001;dirty=true}
+ if(fan&&!api.reduced()&&(!api.busy()||api.moving?.())){
+  ceiling65.rotation.y-=dt*2.24*mood65.fanSpeed;
+  if(eye.tilt>-.04||overhead)dirty=true
+ }
+}
+
 function finishBatch(root,batch){
  for(const [t,b] of batch){
   const g=new T.BufferGeometry();geos.add(g);
@@ -212,7 +268,7 @@ function finishBatch(root,batch){
      'float shine=1.-smoothstep(.01,1.23,col*col+row*row*1.6);',
      'vec2 side=tilePoint.yz+vec2(-r.y,r.z)*(7.8+tilePoint.x)/max(.03,-r.x);',
      'float green=(1.-smoothstep(.27,1.21,abs(side.x-1.72)))*(1.-smoothstep(3.25,4.08,abs(side.y-3.9)));',
-     'outgoingLight*=1.+.066*shine+vec3(.048,.087,.073)*green;',
+     'outgoingLight*=1.+.066*shine*nxLight.y+vec3(.048,.087,.073)*green;',
      '#include <opaque_fragment>'
     ].join('\n'))
    }
@@ -224,6 +280,7 @@ function finishBatch(root,batch){
       'diffuseColor *= texture2D(map, vMapUv, -0.42);')
    }
   }
+  tint65(mat,t);
   if(root!==scene)g.translate(-root.position.x,-root.position.y,-root.position.z);
   g.userData.sights=b.sights;
   root.add(new T.Mesh(g,mat))
@@ -1083,7 +1140,7 @@ subject='door';
  shadow(-.716,hallEnd-.17,1.58,.39);shadow(-.50,D+.05,1.8,.49);
  face=sequence
 }
-commit();
+commit();ceiling65=ceilingFan65();
 // Small moving parts share the scene camera and the same world units as their mats.
 const diceGroup=[],faceVector=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
 const numberSets=[[2,5,6,1,3,4],[0,6,6,0,6,0]],dieTexture=new Map();
@@ -1463,13 +1520,13 @@ function photoFov(){
  return Math.min(126,2*Math.atan(Math.tan(p.fov*pi/360)*Math.max(1,p.ratio/cam.aspect))*180/pi)
 }
 function transitionFov(normal){
- if(angleId)return photoFov();
+ if(glide65)return glide65.fov+(normal-glide65.fov)*glide65.mix; if(angleId)return photoFov();
  if(!blendLens||api.reduced())return normal;
  const u=clamp((performance.now()-blendStart)/520,0,1),f=blendLens+(normal-blendLens)*u*u*(3-2*u);
  if(u>=1)blendLens=0;return f
 }
 function resetScene(){
- movieLens=false;filmFit=0;blendLens=0;angleId=0;driftX=driftY=0;lens=1;hiddenActor=false;direction=null;padParts[0].visible=true;
+ movieLens=false;filmFit=0;blendLens=0;glide65=null;angleId=0;driftX=driftY=0;lens=1;hiddenActor=false;direction=null;padParts[0].visible=true;
  for(const o of loose)o.rotation.set(0,0,0);
  dirty=true
 }
@@ -1501,6 +1558,7 @@ const conePoints=[-.921,.968,2.697,-1.8,1.59,.026,-.1,1.59,.026,-.1,2.53,.026,-1
 hazeGeo.setAttribute('position',new T.Float32BufferAttribute(conePoints,3));hazeGeo.setIndex([0,1,2,0,2,3,0,3,4,0,4,1]);geos.add(hazeGeo);materials.add(hazeMat);
 const beam=new T.Mesh(hazeGeo,hazeMat);beam.renderOrder=2;scene.add(beam);
 function atmosphere(dt,t){
+ weatherTick65(dt,t);
  if(blendLens)dirty=true;
  // Ease into and out of the caption-safe composition, including after Take control.
  const goal=movieLens?1:0;
@@ -1549,7 +1607,44 @@ function frameImage(video,index){
  }
  return photo
 }
+// Move from the photographer's measured lens to the entrance. No duplicate renderer.
+let glide65=null;
+function enterDoor(p){
+ if(!glide65){
+  sceneTools.match(1);
+  const start={...eye},end=pose(points.threshold),fov=photoFov();
+  const path=[[eye.x,eye.z],...route([eye.x,eye.z],points.threshold)];
+  if(path.length<2)path.push([end.x,end.z]);
+  let total=0;
+  const meters=path.map((a,i)=>i?(total+=dist(a,path[i-1])):0);
+  glide65={start,end,fov,path,meters,total};
+  friend?.reset()
+ }
+ const {start,end,path,meters,total,fov}=glide65;
+ const t=clamp((p-.16)/.84,0,1),u=t*t*(3-2*t),d=u*total;
+ let n=1;while(n<meters.length-1&&d>meters[n])n++;
+ glide65.mix=u;
+ const a=path[n-1],b=path[n],v=(d-meters[n-1])/(meters[n]-meters[n-1]||1);
+ eye.x=a[0]+(b[0]-a[0])*v;eye.z=a[1]+(b[1]-a[1])*v;
+ eye.y=start.y+(end.y-start.y)*u+.09*Math.sin(Math.PI*u);stand=eye.y;
+ eye.yaw=start.yaw+wrap(end.yaw-start.yaw)*u;eye.tilt=start.tilt+(end.tilt-start.tilt)*u;
+ angleId=0;blendLens=0;
+ const h=clamp((p-.68)/.28,0,1);
+ hiddenActor=p<.68;
+ if(friend&&!hiddenActor){
+  if(!direction)friend.direct({action:'Leap',smile:true});
+  direction.up=.56*4*h*(1-h);direction.frame=h
+ }
+ if(p>=1){
+  hiddenActor=false;glide65=null;direction=null;friend?.reset();eye=end;stand=end.y;zoom=scale=1
+ }
+ dirty=true
+}
+
 const sceneTools={
+ enterDoor,
+ weather:()=>({...mood65,fanSpeed:fan?mood65.fanSpeed:0}),
+ setWeather(k,v){if(k==='fanSpeed'){fan=!!v;if(!fan)v=mood65.fanSpeed}mood65[k]=v;dirty=true},
  pageImage(src){
   const loaded=displayPages.get(src);
   if(loaded&&(!loaded.complete||loaded.naturalWidth))return loaded;
@@ -1674,11 +1769,11 @@ function loop(t){
  atmosphere(dt,t);
  const next=zoom-scale;if(Math.abs(next)>.0004){scale+=next*(1-Math.exp(-dt*13));dirty=true}
  const cone=Math.atan(Math.tan(cam.fov*pi/360)*cam.aspect);
- if((!api.busy()||api.moving?.())&&!api.reduced()&&Math.abs(wrap(eye.yaw-Math.atan2(eye.x+7.397,eye.z-2.976)))<cone+Math.atan2(.52,Math.hypot(eye.x+7.397,eye.z-2.976))){
-  secondBlade.rotation.z+=dt*3.15;dirty=true
+ if((!api.busy()||api.moving?.())&&fan&&!api.reduced()&&Math.abs(wrap(eye.yaw-Math.atan2(eye.x+7.397,eye.z-2.976)))<cone+Math.atan2(.52,Math.hypot(eye.x+7.397,eye.z-2.976))){
+  secondBlade.rotation.z+=dt*1.575*mood65.fanSpeed;dirty=true
  }
  if((!api.busy()||api.moving?.())&&fan&&!api.reduced()&&Math.abs(wrap(eye.yaw-Math.atan2(eye.x+.346,eye.z-2.79)))<cone+Math.atan2(.52,Math.hypot(eye.x+.346,eye.z-2.79))){
-  spin-=dt*4.05;blade.rotation.z=spin;dirty=true
+  spin-=dt*2.025*mood65.fanSpeed;blade.rotation.z=spin;dirty=true
  }
  tv(-2);
  projection(currentSlide());
@@ -1953,7 +2048,7 @@ function park(passive){
  // A fresh entrance resets props as well as the camera. Photo visits use suspend/resume instead.
  settle();friend?.reset();journey=null;eye=pose(points.threshold);stand=eye.y;overhead=crouch=hold=false;
  wave=bob=age=flash=spin=last=covered=foot=fast=slow=activeTime=0;
- zoom=scale=quality=1;fan=true;drawing=false;reel=-2;
+ zoom=scale=quality=1;fan=true;Object.assign(mood65,defaults65);env65.value.set(0,1,0,0);drawing=false;reel=-2;
  blade.rotation.z=secondBlade.rotation.z=0;
  for(const lid of lids){lid.position.copy(lid.userData.rest);lid.rotation.set(0,0,0)}
  for(const card of [...flips,...samples])card.visible=true;
