@@ -512,7 +512,7 @@ const set67=(()=>{
    }
   }
   const start=batches.map(b=>b.count);
-  let state={},prior='',last=-1;
+  let state={},prior='',last=-1,layout69='';
   const pupilPose=(p,t)=>{
    const {x,z,skin,style,i}=p,hair=['#211c24','#2b2221','#191522','#372731','#181b24'][style],sel=state.current===i;
    const idle=state.idle?.includes(i),hand=state.hands?.includes(i),sheet=state.given?.includes(i);
@@ -549,19 +549,23 @@ const set67=(()=>{
    if(hand||sel)box(sel?'#fff782':'#49f5d9',x,.835,z+.792,1.058,.039,.027)
   };
   function draw(t){
-   if(t-last>.071||last<0){
+   if(t-last>.039||last<0){
     last=t;batches.forEach((b,i)=>b.count=start[i]);
     for(const p of pupils)pupilPose(p,t);
     for(const b of batches){b.instanceMatrix.needsUpdate=true;b.instanceColor.needsUpdate=true}
    }
+   const size=width+'x'+height+'x'+state.pad+'x'+!!state.show;
+   if(size!==layout69){
+   layout69=size;
    lens.aspect=width/height;
    const high=height<435?1.12:1;const s=Math.max(1,1.68/lens.aspect)*high;
-   lens.position.set(0,4.12*s,7.83*s);
-   lens.lookAt(0,1.03,.26);lens.fov=49/high;lens.updateProjectionMatrix();lens.projectionMatrix.elements[9]=-Math.min(.279,Math.max(.151,(state.pad||.25)*.71));
+   lens.position.set(0,(state.show?7.34:4.12)*s,(state.show?6.14:7.83)*s);
+   lens.lookAt(0,state.show?1.19:1.03,state.show?.08:.26);lens.fov=49/high;lens.updateProjectionMatrix();lens.projectionMatrix.elements[9]=state.show?-.16:-Math.min(.279,Math.max(.151,(state.pad||.25)*.71));
    lens.updateMatrixWorld(true);
    for(const p of pupils){
     pt.set(p.x,1.368,p.z).project(lens);
-    p.u=(pt.x+1)*.5;p.v=(1-pt.y)*.5
+    p.u=(pt.x+1)*.5;p.v=(1-pt.y)*.5;state.show?.(p.i,p.u,p.v)
+   }
    }
    renderer.render(root,lens)
   }
@@ -570,12 +574,12 @@ const set67=(()=>{
    for(const p of pupils){const d=Math.hypot((p.u-x)*lens.aspect,p.v-y);if(d<best){id=p.i;best=d}}
    return id
   }
-  return {display:true,draw,pick,set(v){state=v;last=-1},dispose(){batches.forEach(b=>b.dispose())}}
+  return {display:true,draw,pick,set(v){state=v;last=-1;layout69=''},dispose(){batches.forEach(b=>b.dispose())}}
  }
  function pupils68(data){
   start();grade68??=gradeRoom68();grade68.display=true;grade68.set(data);dirty=true
  }
- function wake68(dt){if(grade68?.display&&(!api.reduced()&&age-(grade68.lastDraw||0)>.066)){dirty=true;grade68.lastDraw=age}}
+ function wake68(dt){if(grade68?.display&&(!api.reduced()&&age-(grade68.lastDraw||0)>.04)){dirty=true;grade68.lastDraw=age}}
 
  // Project a soft articulated visitor shadow from the overhead fixtures.
  function visitor68(dt){
@@ -2425,7 +2429,7 @@ function loop(t){
  shownAt=0;
  animateProp(t);
  const turning=!!(pendingX||pendingY||turnRate);
- if(!dirty&&!api.moving?.()&&!turning&&!journey&&!keys.size&&!joy[0]&&!joy[1]&&Math.abs(forward)+Math.abs(strafe)<.035&&Math.abs(zoom-scale)<.001&&Math.abs(stand-eye.y)<.001&&t-last<(friend?.body.visible&&!api.reduced()&&!api.busy()?14:55))return;
+ if(!dirty&&!api.moving?.()&&!turning&&!journey&&!keys.size&&!joy[0]&&!joy[1]&&Math.abs(forward)+Math.abs(strafe)<.035&&Math.abs(zoom-scale)<.001&&Math.abs(stand-eye.y)<.001&&t-last<(friend?.body.visible&&!api.reduced()&&!api.busy()?14:set67.classroom&&!api.reduced()?40:55))return;
  const moving=!!(api.moving?.()||turning||journey||drag?.moved||pinch||keys.size||joy[0]||joy[1]||Math.abs(zoom-scale)>.005||Math.hypot(forward,strafe)>.05);
  if(moving){
   if(!drawing&&overruns>=3)quality=.56;
@@ -2459,6 +2463,10 @@ function loop(t){
   if(covered>stride){covered%=stride;api.step(++foot%2,crouch,soft)}
  }
  api.motion?.(dt,t,eye,journey);if(!set67.isolated&&friend?.tick(dt,t))dirty=true;set67.update(dt);
+ if(set67.classroom){
+  if(dirty){set67.classroom.draw(age);shownAt=t;dirty=false}
+  return
+ }
  atmosphere(dt,t);
  const next=zoom-scale;if(Math.abs(next)>.0004){scale+=next*(1-Math.exp(-dt*13));dirty=true}
  const cone=Math.atan(Math.tan(cam.fov*pi/360)*cam.aspect);

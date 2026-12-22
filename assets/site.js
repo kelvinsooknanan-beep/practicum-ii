@@ -1379,19 +1379,45 @@ player.addEventListener('close',()=>{if(opener?.isConnected&&!opener.closest('[h
 function stopExternal(keep){
  for(const details of $$('.external-recording[open]'))if(details!==keep){details.open=false;$('[data-youtube]',details).replaceChildren()}
 }
+// Commit the decoded photo, its caption and the 3D entry point together.
+let galleryRequest69=0;
 function showPhoto(index) {
-  siteSound.cue('tap',index<photoIndex?-1:1,.68);
+  const dir=index<photoIndex?-1:1;
+  siteSound.cue('tap',dir,.68);
   photoIndex = (index + photoLinks.length) % photoLinks.length;
-  const link = photoLinks[photoIndex];
-  const thumbnail = link.querySelector('img');
-  const caption = link.parentElement.querySelector('figcaption').textContent;
-  const image = photoViewer.querySelector('.kit-viewer-image');
-  image.onload=()=>sweep(image,1,100);
-  image.src = link.href;
-  image.alt = thumbnail.alt;
-  photoViewer.querySelector('h2').textContent = caption;
-  photoViewer.querySelector('.photo-count').textContent = `${photoIndex + 1} / ${photoLinks.length}`;
-  photoViewer.querySelector('.original-link').href = link.href;
+  const link = photoLinks[photoIndex], token=++galleryRequest69;
+  const thumbnail=link.querySelector('img'),current=photoViewer.querySelector('.kit-viewer-image');
+  const next=new Image();
+  next.className=current.className;
+  next.alt=thumbnail.alt;
+  next.decoding='sync';
+  const apply=()=>{
+    if(token!==galleryRequest69 || !current.isConnected)return;
+    photoViewer.removeAttribute('aria-busy');
+    current.replaceWith(next);
+    photoViewer.querySelector('h2').textContent=link.parentElement.querySelector('figcaption').textContent;
+    photoViewer.querySelector('.photo-count').textContent=(photoIndex+1)+' / '+photoLinks.length;
+    photoViewer.querySelector('.original-link').href=link.href;
+    if(next.naturalWidth)sweep(next,dir,44);
+  };
+  const fail=()=>{
+    next.alt='Could not load this photo. Choose Open original to retry. '+thumbnail.alt;
+    apply();
+  };
+  if(!photoViewer.open){
+    photoViewer.querySelector('h2').textContent='Opening photograph…';
+    current.removeAttribute('src');current.alt='';
+    photoViewer.querySelector('.photo-count').textContent='';
+    photoViewer.querySelector('.original-link').href=link.href;
+  }
+  photoViewer.dataset.selected=link.href;
+  photoViewer.setAttribute('aria-busy','true');
+  if(next.decode){
+    next.src=link.href;
+    next.decode().then(apply,()=>next.naturalWidth?apply():fail())
+  }else{
+    next.onload=apply;next.onerror=fail;next.src=link.href
+  }
 }
 
 if (photoViewer?.showModal) {

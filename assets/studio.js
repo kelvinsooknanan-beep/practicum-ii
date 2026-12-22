@@ -14,15 +14,20 @@ const gameBtn=(id,title)=>button(iconSVG('play')+(title||esc(gameById(id).title)
 const goto=(id,name)=>button(name+' ↗','go:'+id,'xs-link'),pic=(src,alt,cls='')=>'<img draggable="false" class="'+cls+'" alt="'+esc(alt)+'" src="'+esc(src)+'">';
 // The album opens with a wide view. Keep the page's editorial layout and
 // use the very same image, caption and alt text in the album and projector.
-const gallery=qa('#miscellaneous .kit-photo',document).map(figure=>({
+const album69=qa('#miscellaneous .kit-photo',document).map((figure,position)=>({position,
  order:Number(figure.dataset.albumOrder),
  url:q('a',figure).getAttribute('href'),
  name:q('figcaption',figure).textContent.trim(),
  alt:q('img',figure).alt
-})).sort((a,b)=>a.order-b.order);
+}));
+const gallery=album69.slice().sort((a,b)=>a.order-b.order);
+function stepPhoto69(index,dir){
+ const position=(gallery[index].position+dir+album69.length)%album69.length;
+ return gallery.indexOf(album69[position])
+}
 qa('[data-visit]',document).forEach(b=>b.addEventListener('click',()=>opening('room',{launchMode:b.dataset.visit})));
 document.getElementById('ke-step')?.addEventListener('click',()=>{
- const url=photoViewer.querySelector('.kit-viewer-image').src;
+ const url=photoViewer.dataset.selected||photoViewer.querySelector('.kit-viewer-image').src;
  const i=gallery.findIndex(g=>new URL(g.url,document.baseURI).href===url)+1;
  photoViewer.close();opening('room',{launchMode:'match'+(i||1)})
 });
@@ -460,7 +465,7 @@ function releaseWalk(){
 const pendingAssets=new Map();
 function fetchRoomScript(name){
  if(pendingAssets.has(name))return pendingAssets.get(name);
- const path=name==='cards'?'assets/games/card-sets.js?v=48':'assets/room/'+name+'.js?v='+(name==='walk'?68:49);
+ const path=name==='cards'?'assets/games/card-sets.js?v=48':'assets/room/'+name+'.js?v='+(name==='walk'?69:49);
  const load=window.loadPortfolioScript(path).finally(()=>pendingAssets.delete(name));
  pendingAssets.set(name,load);return load
 }
@@ -508,7 +513,7 @@ window.addEventListener('pagehide',stopWarm);
 window.addEventListener('pageshow',e=>{if(e.persisted)planRoom()});
 
 const journal68='ks.exhibition.room.68';
-let retry68=-Infinity,temporary68=null;
+let retry68=-Infinity,temporary68=null,volatile69=false;
 function wipe68(){temporary68=null;try{localStorage.removeItem(journal68)}catch{}}
 function load68(){
  if(field67.disabled())return null;
@@ -532,7 +537,7 @@ function hand68(d=1){
 
 function walkView(overview=false,launchMode='',restoring=false){
  let visit=null;
- const rest68=!overview&&!launchMode&&!roomMemory&&load68();
+ const rest68=load68();
  let progress68=[],live68=false,resumed68=false,elapsed68=0,snap68=null,ink68='',inkVersion68=-1,step68=0;
  function recover68(){
   const k=room.visit.kit,s=rest68;
@@ -541,10 +546,16 @@ function walkView(overview=false,launchMode='',restoring=false){
   snap68=s.snap;room.restore(snap68);
   const v=room.visit;
   for(const key of ['door','seat','tv','feed'])if(typeof s.power?.[key]==='boolean')k.set(key,s.power[key]);
-  if(s.weather)for(const key of ['lights','night','rain','fanSpeed']){const x=Number(s.weather[key]);if(Number.isInteger(x)&&x>=0&&x<=(key==='fanSpeed'?3:1))v.setWeather(key,key==='fanSpeed'?x:!!x)}
-  if(Array.isArray(s.placed))progress68=[...new Set(s.placed.filter(i=>Number.isInteger(i)&&i>=0&&i<=11))];
+  if(s.weather&&typeof s.weather==='object')for(const key of ['lights','night','rain','fanSpeed']){const x=Number(s.weather[key]);if(Number.isInteger(x)&&x>=0&&x<=(key==='fanSpeed'?3:1))v.setWeather(key,key==='fanSpeed'?x:!!x)}
+  if(Array.isArray(s.placed)){
+   const stages=[0,1,1,2,2,2,2,3,4,4,5,6];
+   for(const i of s.placed.slice(0,12)){
+    if(!Number.isInteger(i)||i<0||i>=stages.length||progress68.includes(i)||stages[i]!==stages[progress68.length])break;
+    progress68.push(i)
+   }
+  }
   if(typeof s.board==='string'&&s.board.startsWith('data:image/png;base64,')&&s.board.length<2200000){
-   ink68=s.board;const im=new Image(),version=k.inkVersion;
+   ink68=s.board;inkVersion68=k.inkVersion;const im=new Image(),version=k.inkVersion;
    im.onload=()=>{if(active&&k.inkVersion===version){k.art().getContext('2d').drawImage(im,0,0);k.chalk();inkVersion68=k.inkVersion}};
    im.src=s.board
   }
@@ -562,9 +573,9 @@ function walkView(overview=false,launchMode='',restoring=false){
   const power=k.permanent||k.knobs;
   const checkpoint={snap:snap68,power:Object.fromEntries(Object.entries(power).map(([k,v])=>[k,!!v])),placed:progress68.slice(),weather:room.visit.weather(),board:ink68};
   const stamp=JSON.stringify({...checkpoint,snap:{...snap68,spin:0,age:0,reel:Math.floor(snap68.reel/10)},board:inkVersion68});
-  if(!force&&step68===stamp)return;step68=stamp;
+  if(step68===stamp&&(!force||!volatile69))return;step68=stamp;
   temporary68=checkpoint;
-  try{localStorage.setItem(journal68,JSON.stringify(checkpoint))}catch{}
+  try{localStorage.setItem(journal68,JSON.stringify(checkpoint));volatile69=false}catch{volatile69=true}
  }
  on(window,'pagehide',()=>checkpoint68(0,true));
  on(document,'visibilitychange',()=>{if(document.hidden)checkpoint68(0,true)});
@@ -1589,7 +1600,7 @@ function walkView(overview=false,launchMode='',restoring=false){
   })[k];
   if(k==='feed'&&!v)history68('unplug');if(k==='feed'&&v)history68('reconnect');
   if(k==='clear')field67.resetNote('sketch');
-  lastThing68=k;pending68=reply||'';if(reply)speak68(reply);return reply
+  lastThing68=k;pending68=reply||'';checkpoint68(0,true);if(reply)speak68(reply);return reply
  }
  function heartbeat68(dt,eye){
   if(!turning&&!document.hidden&&!exitPrompt.open)tickExtra68?.(dt);checkpoint68(dt);
@@ -1606,7 +1617,10 @@ function walkView(overview=false,launchMode='',restoring=false){
   const key=(id,text,hot=false)=>'<button type="button" class="'+(hot?'v67-hot':'')+'" data-lab="'+id+'">'+esc(text)+'</button>';
   const stage=(heading,text,actions)=>{
    line.innerHTML='<strong>'+esc(heading)+'</strong> '+esc(text);
+   const hasFocus=controls.contains(document.activeElement);
    controls.innerHTML=actions;
+   el('.v67-console').scrollTop=0;
+   if(hasFocus)controls.querySelector('button')?.focus({preventScroll:true});
   };
   const end=()=>{controller.abort();tickExtra68=null;world67.finish();stageSilent67=false;room.redraw()};
   stageSilent67=true;releaseExtra=end;
@@ -1621,11 +1635,29 @@ function walkView(overview=false,launchMode='',restoring=false){
    ['True or False','I can post a photo of my friend without asking. True or false?','True. My friend let me take the picture.','False. Taking a picture and sharing it are different. I should ask first.','Did your friend agree to having it shared?','Connect privacy rights with responsible sharing.']
   ];
   const pupils=Array.from({length:22},(_,i)=>i);
-  let lesson=0,current=-1,phase=0,given=[],hands=[],idle=[],heard=new Set(),log=[],audio=false,whole=false,required=0,explanation='',answered=false;
+  const group69=['“No. Keep your password private.”','“The words ‘Click now’ are a warning sign.”','“Ask the artist first.”','“False. You need permission to share it.”'];
+  const answer69=['No. A friend could use the password to sign in as you.','“Click now” puts pressure on you to act without checking who sent the message.','Ask the artist for permission and give credit if they agree.','False. Agreeing to a picture being taken is different from agreeing to a post.'];
+  let picking69=false;
+  const seats69=document.createElement('div');seats69.className='kb69-seats';seats69.hidden=true;
+  const pins69=pupils.map(i=>{
+   const b=document.createElement('button');b.type='button';b.textContent=i+1;b.setAttribute('aria-label','Invite pupil '+(i+1));
+   b.onclick=()=>{if(picking69&&phase===3){hushStudio();answer(i)}};
+   seats69.append(b);return b
+  });
+  layer.append(seats69);
+  const seat69=(i,x,y)=>{
+   if(!picking69)return;
+   const e=pins69[i],a=(100*x).toFixed(3)+'%',b=(100*y).toFixed(3)+'%';
+   if(e.style.left!==a)e.style.left=a;
+   if(e.style.top!==b)e.style.top=b
+  };
+  let lesson=0,current=-1,phase=0,given=[],hands=[],idle=[],log=[],audio=false,whole=false,required=0,explanation='',answered=false;
   const keyrow=()=>lessons.map((l,i)=>key('lesson'+i,'L'+(i+1)+' · '+l[0],i===lesson)).join('');
   const draw=()=>{
    const pad=el('.v67-console').offsetHeight/layer.clientHeight;
-   world67.pupils({current,given,hands,idle,pad});
+   if(phase!==3)picking69=false;
+   seats69.hidden=!picking69;
+   world67.pupils({current,given,hands,idle,pad,show:picking69?seat69:null});
   };
   const choose=()=>{
    current=-1;given=[];hands=[];idle=[];phase=0;audio=whole=answered=false;
@@ -1636,12 +1668,12 @@ function walkView(overview=false,launchMode='',restoring=false){
    stage('Lesson '+(lesson+1),lessons[i][5],key('pass','Hand out materials',true)+key('choose','Change lesson'));draw()
   };
   function question(){
-   phase=3;idle=audio?[]:[required,17];hands=pupils.filter(i=>(i+lesson)%4===0&&i!==required);
+   phase=3;picking69=false;idle=audio?[]:[required,17];hands=pupils.filter(i=>(i+lesson)%4===0&&!idle.includes(i)&&i!==required);
    stage('L'+(lesson+1)+' · Choose a pupil',lessons[lesson][1],key('support','Invite pupil '+(required+1),true)+key('team','Ask the team')+key('listen',audio?'Read again':'Read aloud')+key('select','Choose a seat'));
    draw()
   }
   function answer(i){
-   current=i;heard.add(i);hands=[];idle=idle.filter(j=>j!==i);phase=4;
+   current=i;hands=[];idle=idle.filter(j=>j!==i);phase=4;
    const reply=i===required&&!audio?'Can you read the question for me?':i%3===0&&!audio?'I was waiting for my team to answer.':lessons[lesson][2];
    const help=i===required&&!audio;
    stage('Pupil '+(i+1),'“'+reply+'”',key(help?'assist':'probe',help?'Read it to the pupil':'Ask for a reason',true)+key('tell','Give the answer')+key('partner','Let a teammate answer'));
@@ -1649,19 +1681,20 @@ function walkView(overview=false,launchMode='',restoring=false){
   }
   function finish(why,individual){
    answered=individual;phase=6;hands=[];idle=individual?[]:[required,17];explanation=why;
-   stage('Debrief',why,key('next',lesson===3?'Review lesson choices':'Next lesson',true)+key('retry','Try another approach')+key('record','Teaching record')+key('back','Finish'));
+   stage('Debrief',why,key('next',lesson===3?'Review lesson choices':'Next lesson',true)+key('retry','Retry lesson')+key('record','Teaching record')+key('back','Finish'));
    draw()
   }
   function collect(){
-   log[lesson]={number:lesson+1,why:explanation,heard:answered};
+   log[lesson]={number:lesson+1,why:explanation,heard:answered,pupil:current};
    history68('classroom')
   }
   function record(){
    phase=7;current=-1;idle=[];hands=[];
    const tried=log.filter(Boolean),count=tried.filter(r=>r.heard).length;
-   stage('Teaching record',count+' of '+tried.length+' lessons ended with an individual explanation. '+heard.size+' different pupils had a turn.',key('choose','Teach another lesson',true)+key('reflection','Chapter 4 reflections')+key('back','Back to room'));
+   const invited=new Set(tried.filter(r=>r.pupil>=0).map(r=>r.pupil)).size;
+   stage('Teaching record','Individual explanations in '+count+' of '+tried.length+(tried.length===1?' lesson. ':' lessons. ')+(!invited?'Only the team was asked.':invited===1?'One pupil was invited to answer.':invited+' different pupils were invited.'),key('choose','Teach another lesson',true)+key('reflection','Chapter 4 reflections')+key('back','Back to room'));
    const list=document.createElement('div');list.className='b68-log';
-   list.innerHTML=tried.map(r=>'<p><b>Lesson '+r.number+'</b>  '+esc(r.why)+'</p>').join('');
+   list.innerHTML=tried.map(r=>'<p class="kb69-reflect"><button type="button" data-lab="lesson'+(r.number-1)+'" aria-label="Retry lesson '+r.number+'">L'+r.number+' ↻</button><span>'+esc(r.why)+'</span></p>').join('');
    line.append(list);draw()
   }
   const run=k=>{
@@ -1678,22 +1711,27 @@ function walkView(overview=false,launchMode='',restoring=false){
    }
    if(k==='all'){tickExtra68=null;given=pupils.slice();question();return}
    if(k==='listen'||k==='assist'){
-    audio=true;speak68(lessons[lesson][1]);if(k==='listen')question();else{
-     stage('Reading together',lessons[lesson][1],key('try','Let the pupil answer',true)+key('assist','Read again'));idle=[];draw()
+    audio=true;
+    const sayIt=!muted&&kb.volume()>0;
+    if(sayIt)speak68(lessons[lesson][1]);
+    if(k==='listen'&&sayIt)question();else{
+     stage(sayIt?'Reading together':'Read aloud to the class',lessons[lesson][1],k==='listen'?key('text69','I’ve read it',true):key('try','Let the pupil answer',true)+(sayIt?key('assist','Read again'):''));
+     idle=[];phase=4;hands=[];draw()
     }return
    }
+   if(k==='text69')return question();
    if(k==='try')return answer(current);
    if(k==='support')return answer(required);
    if(k==='select'){
-    stage('Choose a pupil','Tap a pupil or pick a seat number.',key('cancel','Back'));
+    picking69=true;stage('Choose a pupil','Choose a number in the room or from the list.',key('cancel','Back'));
     const select=document.createElement('select');select.setAttribute('aria-label','Choose pupil');
     select.innerHTML='<option value="">Seat number</option>'+pupils.map(i=>'<option value="'+i+'">Pupil '+(i+1)+'</option>').join('');
-    select.onchange=()=>{if(select.value!=='')answer(+select.value)};controls.prepend(select);return
+    select.onchange=()=>{if(select.value!=='')answer(+select.value)};controls.prepend(select);draw();return
    }
    if(k==='cancel')return question();
    if(k==='team'){
-    whole=true;phase=4;hands=[1,2,3,4,5,6];idle=[required];
-    stage('Three voices at once','The team answers together. Who can explain the choice?',key('support','Ask pupil '+(required+1),true)+key('accept','Accept the team answer'));draw();return
+    whole=true;phase=4;hands=[1,6,11];idle=[required];
+    stage('Three pupils answer',group69[lesson]+' Who can explain the choice?',key('support','Ask pupil '+(required+1),true)+key('accept','Accept the team answer'));draw();return
    }
    if(k==='probe'){
     phase=5;stage('Follow up',lessons[lesson][4],key('wait','Give thinking time',true)+key('tell','Explain it yourself'));draw();return
@@ -1703,8 +1741,8 @@ function walkView(overview=false,launchMode='',restoring=false){
     stage('Pupil '+(current+1),'“'+text+'”',key('review','Reflect',true));draw();return
    }
    if(k==='review')return finish((audio?'Reading aloud kept the decision with the pupil. ':whole?'You followed a group answer with an individual turn. ':'')+'Pupil '+(current+1)+' explained the reason in their own words.',true);
-   if(k==='partner'||k==='accept')return finish('You heard a team response. You still need to check what the individual pupil understood.',false);
-   if(k==='tell')return finish('The class heard the correct answer. Asking the pupil to explain it would show what they understood.',false);
+   if(k==='partner'||k==='accept')return finish((k==='partner'?'A teammate answered instead. '+group69[lesson]:'You accepted the group answer.')+' Check what each pupil understood before moving on.',false);
+   if(k==='tell')return finish(answer69[lesson]+' You supplied the answer. Ask for the pupil’s reason next time.',false);
    if(k==='next'||k==='record'){collect();if(k==='record'||lesson===3)return record();begin(lesson+1)}
   };
   layer.addEventListener('click',e=>{
@@ -1733,7 +1771,7 @@ function walkView(overview=false,launchMode='',restoring=false){
   function topicMenu(){
    tickExtra68=null;exitBoard();world67.select('blackboard68');ctx.putImageData(original,0,0);world67.chalk();
    if(coming){tickExtra68=dt=>{if(coming(dt)){coming=null;tickExtra68=null}};tickExtra68(0)}
-   stage('What should we look at?','Choose a board lesson.',topics68.map((t,i)=>key('lesson'+i,t.name,i===0)).join(''))
+   stage('Chalkboard','Choose a board lesson.',topics68.map((t,i)=>key('lesson'+i,t.name,i===0)).join(''))
   }
   function write(p){
    const t=topics68[idx],g=ctx,c='#fff8e0',a='#82fff0',b='#ffda79';
@@ -1800,7 +1838,7 @@ function walkView(overview=false,launchMode='',restoring=false){
  }
  function resetMenu68(){
   const {signal,key,stage}=shell68('Room save');
-  function status(){stage(field67.disabled()?'Memory off':'On this device',field67.disabled()?'Enable memory under My visits to resume after reloading.':progress68.length+' of 12 setup steps complete. Your view, room settings and chalk marks carry over to the next visit.',key('continue','Resume',true)+key('setup','Continue setup')+key('ask','Reset room'))}
+  function status(){stage(field67.disabled()?'Memory off':volatile69?'Session only':'On this device',field67.disabled()?'Enable memory under My visits to resume after reloading.':volatile69?'This browser could not save the room. Keep this tab open to retain your progress.':progress68.length+' of 12 setup steps complete. Your view, room settings and chalk marks carry over to the next visit.',key('continue','Resume',true)+key('setup','Continue setup')+key('ask','Reset room'))}
   layer.addEventListener('click',e=>{
    const k=e.target.closest('[data-lab]')?.dataset.lab;
    if(k==='continue')leaveMode();
@@ -1808,7 +1846,7 @@ function walkView(overview=false,launchMode='',restoring=false){
    if(k==='ask')stage('Reset this room?','This clears the board and setup progress. Collected cards and visits will stay.',key('yes','Reset room')+key('no','Cancel',true));
    if(k==='no')status();
    if(k==='yes'){
-    wipe68();progress68=[];ink68='';snap68=null;world67.clearNote();field67.resetNote('sketch');pending68='';
+    volatile69=false;wipe68();progress68=[];ink68='';snap68=null;world67.clearNote();field67.resetNote('sketch');pending68='';
     for(const [k,v] of Object.entries({tv:true,feed:true,door:1,seat:0}))world67.set(k,v);
     for(const [k,v] of Object.entries({rain:false,lights:true,night:false,fanSpeed:2}))V.setWeather(k,v);
     leaveMode();room.focus('threshold',true);room.project(-2);checkpoint68(0,true);toast('Room reset',2400)
@@ -1817,43 +1855,66 @@ function walkView(overview=false,launchMode='',restoring=false){
  }
 
  function command68(x){
-  if(x==='repair68'){start('machine67','repair68');return true}
+  if(x==='repair68'){if(V.kit.knobs.feed){post('The video lead is already connected.');return true}start('machine67','repair68');return true}
   if(x==='plug68'){V.kit.set('feed',true);start('machine67');return true}
   if(x==='power68'){V.kit.set('tv',true);start('machine67');return true}
   if(x==='bulb68'){V.setWeather('lights',true);start('weather');return true}
-  if(x==='fan68'){V.setWeather('fanSpeed',2);start('weather');return true}
-  if(x==='pass68'){start('machine67','seat67');return true}
+  if(x==='fan68'){if(!V.weather().fanSpeed)V.setWeather('fanSpeed',2);start('weather');return true}
+  if(x==='pass68'||x==='pull69'||x==='push69'){if((x==='pull69'&&V.kit.knobs.seat)||(x==='push69'&&!V.kit.knobs.seat)){post('The chair is already in that position.');return true}start('machine67','seat67');return true}
   if(x==='teachClass68'||x.startsWith('board68-')){start(x==='teachClass68'?'class68':'board68',x.split('-')[1]);return true}
   return false
  }
  function understand68(raw){
   const t=raw.toLowerCase().replace(/proj(?:ecter|eter|etor|ector)/g,'projector').replace(/\s+/g,' '),m=V.weather(),v=V.kit.knobs;
-  const ask=(text,a,label)=>{post(text,a?btn(a,label,'play'):'');talkReply('@'+text);return true};
+  const ask=(text,a,label,title='In the room')=>{
+   el('h2').textContent=title;
+   post(text,a?btn(a,label,'play'):'');talkReply('@'+text);return true
+  };
+  const other=/\b(?:chandra(?:dat|dath)?|narine|sun ?flowers?|spreadsheets?|yellow table|floral|other teacher|other projector|other display)/.test(t);
+  const followOther=/^sun/.test(named||'')&&!/\bkelvin|arcade|monitor|montage|my display/.test(t)&&!/\b(?:fix|repair|reconnect|blank|broken|unplug|turn on|not working|on the wall|black)\b/.test(t);
+  if((other||followOther)&&/\b(?:projectors?|projections?|projected|projecting)\b/.test(t)){
+   spot(/show|playing|projecting|projection|projected|image|displaying/.test(t)?'sunImage':'sunProjector');return true
+  }
+  if(other&&/\b(?:laptop|computer|mouse|cables?|leads?|wires?|speakers?|folders?|files?|tray|stand|boxes?|fan)\b/.test(t)){
+   const what=/laptop|computer/.test(t)?'sunLaptop':/mouse/.test(t)?'sunMouse':/cables?|leads?|wires?/.test(t)?'sunWires':/speaker/.test(t)?'sunSpeakers':/folders|files/.test(t)?'sunFiles':/tray/.test(t)?'sunTray':/fan/.test(t)?'sunFan':'sunStand';
+   spot(what);return true
+  }
+  if(/\b(monitor|arcade|tv)\b/.test(t)&&/\b(projector|projection|screen on the wall)\b/.test(t)&&/both|same|different|why|linked|separate|difference|connected/.test(t)){
+   return ask('Kit Arcade runs on a separate monitor. '+(v.tv?'The monitor is on. ':'The monitor is off. ')+(v.feed?'The projector mirrors the laptop on Kelvin’s desk.':'The video cable from Kelvin’s laptop to the projector is unplugged.'),'machine67','Inspect equipment','Two displays')
+  }
+  if(/(?:what(?:s|’s| is| happens| was| do i see)|describe|tell me about|how long).*\b(movie|montage|film|video on the wall)\b/.test(t)&&!/lesson [1-4]|(?:who|why) made/.test(t)){
+   if(/\b(film|movie)\b/.test(t)&&!/class|montage|project|wall/.test(t))return ask('The exhibition film follows KelloBot around the room. He introduces the four activities and the equipment used at Kelvin’s display. The projector plays a separate classroom montage.','film','Watch the film','Exhibition film');
+   return ask('The ten-minute classroom montage shows Kelvin’s Digital Literacy materials and activities across four lessons. The laptop supplies the picture for the projector.',v.feed?'project':'repair68',v.feed?'Play montage':'Reconnect video','Classroom montage')
+  }
+  if(/\bwhy\b.*\b(?:include|add|put)\b.*\b(?:photos|photographs|display)\b/.test(t)&&!other)return ask('Kelvin included the photographs to show how his four lessons came together at the Individual Study Kit Display. The portfolio guidelines did not require the gallery.',null,null,'Individual Study Kit Display');
+
   const namedGame=[[/\bcyber\s*town\b/,'cybertown-design',1],[/\bhall\s*way\s*dash\b/,'hallway-design',2],[/\bcredit\s*detec(?:tive|tiv|ive)\b/,'credit-design',3],[/\bknock\s*knock\b/,'knock-design',4],[/\bclass\s*quest\b/,'passage-79',0]].filter(([re])=>re.test(t));
   if(namedGame.length===1&&/\b(why|how|what|explain|purpose|describe|about|role|used|develop|made|designed|built)\b/.test(t)&&!/\b(objectives?|results?|assess\w*|evaluat\w*|lesson plan|take me|launch|open the|monitor|fix|broken|blank|screen)\b/.test(t)){
    const [,ref,n]=namedGame[0],line=document.getElementById(ref)?.textContent?.trim();
    if(line){
     const text=line.split(/(?<=[.!?])\s+/).slice(0,3).join(' ');
-    if(n){number=n;context=String(n)}
-    post(text,btn('pad','Take a seat','pad')+ (isSafe(ref)?goto(ref,'Source'):''));
+    const g=gameById(n?['','cybertown','hallway-dash','credit-detective','knock-knock-game'][n]:'classquest-game');
+    if(n){number=n;context=String(n)}else context='tv';
+    named=context;lastSpot='';el('h2').textContent=g.title;
+    post(text,gameBtn(g.id)+(isSafe(ref)?goto(ref,'Source'):''));
     talkReply('@'+text);return true
    }
   }
   const teach=topic68(t);
-  if(/chalk|board|draw|teach me|show me how|demonstrate|explain/.test(t)&&teach!=null&&!/objective|lesson [1-4]|why did|material|pupils|grade 7/.test(t))return ask('Let’s work through '+topics68[teach].name.toLowerCase()+' at the board. You can add your own marks.','board68-'+teach,'Go to the board');
-  if(/teach (?:grade|class|7a)|my students|simulate (?:a |the )?class/.test(t))return ask('Would you like to lead a short lesson with 22 pupils?','teachClass68','Teach Grade 7A');
-  if(/\b(?:what do you (?:know|remember) about me|know me|remember me|my favou?rite|how often (?:do|have) i|how many times have i|which lesson (?:have i|do i).*(?:most|often))\b/.test(t))return ask(field67.greeting());
+  if(/\b(?:chalk|chalkboard|board|draw|teach me|show me how|demonstrate|explain)\b/.test(t)&&teach!=null&&!/objective|lesson [1-4]|why did|material|pupils|grade 7/.test(t))return ask('Let’s work through '+topics68[teach].name.toLowerCase()+' at the board. You can add your own marks.','board68-'+teach,'Go to the board',topics68[teach].name);
+  if(/^(?:(?:please|can i|let me|i want to|help me|can we|how do i|can you) )?(?:teach (?:grade|class|7a)|simulate (?:a |the )?class|open (?:the )?practice class)/.test(t))return ask('Would you like to lead a short lesson with 22 pupils?','teachClass68','Teach Grade 7A');
+  if(/^do you know me[?! .]*$/.test(t))return ask(field67.greeting());
   const urgent=/\b(fix|repair|connect|reconnect|turn (it )?on|help me|plug it|sort it)\b/.test(t);
   const tv=/\b(monitor|arcade|controller|tv)\b/.test(t);
   const wrong=/blank|off|broken|unplug|not (?:playing|working|showing)|no (?:picture|video|sound)|can.?t see|black|isn.?t|what.?s wrong|wrong with|why|fix/.test(t);
   if(/lights?|dark|dim|brightness/.test(t)&&(!m.lights||/\blights?\b/.test(t)))return ask(m.lights?'The ceiling lights are on. '+(m.night?'It’s night outside.':'There’s daylight through the louvres too.'):'The ceiling lights are off. '+(m.night?'It’s night outside too.':'There’s still daylight coming in.'),m.lights?'weather':'bulb68',m.lights?'Room controls':'Switch on lights');
   if(/fan(s)?\b|breeze/.test(t)&&/fan|off|slow|speed/.test(t))return ask(m.fanSpeed?'The fans are on '+['off','low','medium','high'][m.fanSpeed]+'. The wall sockets sit beneath them.':'The fans are switched off.',m.fanSpeed?'weather':'fan68',m.fanSpeed?'Room controls':'Turn fans on');
-  if(/(?:seat|chair|aisle)/.test(t)&&/mov|push|pull|block|path|way|out/.test(t))return ask(v.seat?'One tablet chair is pulled into the aisle. I have to walk around it.':'The movable chair is tucked back in.', 'pass68',v.seat?'Push chair in':'Pull chair out');
+  if(/(?:seat|chair|aisle)/.test(t)&&/mov|push|pull|block|path|way|out/.test(t))return ask(v.seat?'One tablet chair is pulled into the aisle. I have to walk around it.':'The movable chair is tucked back in.', v.seat?'push69':'pull69',v.seat?'Push chair in':'Pull chair out');
   if(/\bdoor\b/.test(t)&&/opened?|shut|clos|where/.test(t))return ask('The door beside the chalkboard is '+(v.door?'open.':'closed.'),'machine67','Door controls');
   if(tv&&(wrong||urgent||!v.tv)||!v.tv&&!/project|slide/.test(t)&&/screen|fix it/.test(t)&&!(!v.feed&&lastThing68==='feed'))return ask(v.tv?'Kit Arcade is on. It uses the monitor beside Kelvin’s laptop.':'The arcade monitor is switched off. Its power is independent of the projector.',v.tv?'pad':'power68',v.tv?'Take a seat':'Switch on');
-  if(!v.feed&&(/plug|screen|project|laptop|cable|wire|no (picture|video)|blank|image on (?:the )?wall|what.?s wrong|why isn.?t it working/.test(t)||urgent&&/\b(it|this|that|video|picture)\b/.test(t)))return ask('The laptop still has a picture, but its video lead is unplugged at the projector. I can reconnect it for you.','repair68','Watch KelloBot fix it');
-  if(/projector|projection|video cable|(?:the|that) screen/.test(t)&&(urgent||wrong||/connected/.test(t)))return ask('The video cable is connected. The wall mirrors the laptop. '+(muted?'KelloBot’s voice is muted.':'You can open the montage to check playback.'),'machine67','Inspect equipment');
-  if(/(?:how.*(?:get|come)|where.*(?:get|come)|where are).*(power|outlet|wire|socket)|where.*(?:plug|cable)/.test(t))return ask('The outlets are under the two wall fans. The lead on the sunflower table runs around the box.','machine67','Inspect equipment');
+  if(!v.feed&&(/\b(?:plug|screen|projector|projection|projected|laptop|video cable|video lead|wire|no (?:picture|video)|blank|image on (?:the )?wall|what.?s wrong|why isn.?t it working)\b/.test(t)||urgent&&/\b(it|this|that|video|picture)\b/.test(t)))return ask('The laptop still has a picture, but its video lead is unplugged at the projector. I can reconnect it for you.','repair68','Watch KelloBot fix it','Kelvin’s projector');
+  if(/projector|projection|video cable|(?:the|that) screen/.test(t)&&(urgent||wrong||/connected/.test(t)))return ask('The video cable is connected. The wall mirrors the laptop. '+(muted?'KelloBot’s voice is muted.':'You can open the montage to check playback.'),'machine67','Inspect equipment','Kelvin’s projector');
+  if(/(?:how.*(?:get|come)|where.*(?:get|come)|where are).*(power|outlet|wire|socket)|where.*(?:plug|cable)/.test(t))return ask('The outlets are under the two wall fans. The lead on the sunflower table runs around the box.','machine67','Inspect equipment','Power outlets');
   if(urgent&&/fix it|fix this|turn it on/.test(t)&&!m.lights)return ask('The lights are off. Shall I switch them back on?','bulb68','Turn on lights');
   return false
  }
@@ -1924,7 +1985,7 @@ function walkView(overview=false,launchMode='',restoring=false){
    if(!running)return;
    if(chapter===seq.length-1){
     running=false;scene(1);
-    if(kind==='machine67'){history68('repair');pending68='';world.set('feed',true);stageSilent67=false;machine('wire','Video reconnected.');return}
+    if(kind==='machine67'){history68('repair');pending68='';world.set('feed',true);stageSilent67=false;checkpoint68(0,true);machine('light','Video reconnected. The wall and laptop are in sync.');return}
     history68(kind==='life67'?'caught':'trip');field67.mark(kind==='life67'?'life1':'trip1');
     if(kind==='trip67')status('Back through the doorway','Stay in the room or follow him to the portfolio.');
     buttons();return
@@ -2059,14 +2120,24 @@ function walkView(overview=false,launchMode='',restoring=false){
    if(k==='cancel68')cancel68();
    if(k==='help68'&&part>=0){assist=true;b.disabled=true;if(reducedMotion.matches)scrub68(1)}
    if(k==='undo'){placed.pop();build()}
-   if(k==='reset'){placed.length=0;build()}
+   if(k==='reset'){
+    if(!placed.length)return;
+    status('Start over?','This removes the '+placed.length+' completed setup '+(placed.length===1?'step.':'steps.'));
+    controlsFor(key('resume69','Keep building',true)+key('erase69','Clear setup'))
+   }
+   if(k==='resume69')build();
+   if(k==='erase69'){placed.length=0;build()}
    if(k.startsWith('set'))place(+k.slice(3));
    if(['feed','seat','door','tv'].includes(k))operate(k);
    if(k==='fix')play([['repair',6.58,'KelloBot’s workshop','Checking the video plug…']]);
    if(k==='chalk'){erase=false;chalk()}
    if(k==='clear'){const art=world.art();const drawing=art.getContext('2d').getImageData(0,0,art.width,art.height).data.some(x=>x);if(drawing)status('KelloBot',notice68('clear',1));world.clearNote()}
    if(k==='pen'||k==='eraser'){erase=k==='eraser';pad.querySelectorAll('button').forEach(x=>x.classList.toggle('v67-hot',x===b))}
-   if(k==='done'){closePen();machine('chalk','Your writing is on the board.')}
+   if(k==='done'){
+    closePen();const ink=world.art(),g=ink.getContext('2d'),nonempty=g.getImageData(0,0,ink.width,ink.height).data.some(v=>v);
+    if(!nonempty){world.clearNote();field67.resetNote('sketch')}
+    checkpoint68(0,true);machine('chalk',nonempty?'Your writing is on the board.':'The board is clear.')
+   }
   },{signal});
   if(kind==='trip67')play(film);
   if(kind==='life67'){
@@ -2106,6 +2177,7 @@ function walkView(overview=false,launchMode='',restoring=false){
  function start(k,option=''){
   if(!room||!active||parked||player.open||entering||activity)return;
   if(!state){checkpoint68(0,true);lastActivity68=V.kit.action()}
+  if(k!=='more'){pending68='';lastMoment68=0}
   if(k==='souvenir'){k='camera';option='Wave'}
   if(k==='ask'){
    pending68='';context=inspectView(selected)
@@ -2126,8 +2198,14 @@ function walkView(overview=false,launchMode='',restoring=false){
   if(k==='weather'){releaseExtra=weatherPanel65(layer,V,exit,notice68);return}
   if(k==='bench'||k==='papers'){silence();if(k==='papers'&&option)number=+option.slice(-1);
    releaseExtra=table65(layer,k,cl(number,1,4),exit,option);return}
-  if(k==='pad'||k==='film')world67.set('tv',true);
-  if(k==='film'||k==='shadow')world67.set('feed',true);
+  if(k==='pad')world67.set('tv',true);
+  if(k==='film'||k==='shadow'){
+   const before={...world67.knobs};
+   world67.permanent=before;
+   if(k==='film')world67.set('tv',true);
+   world67.set('feed',true);
+   releaseExtra=()=>{world67.set('feed',before.feed);world67.set('tv',before.tv);world67.permanent=null}
+  }
   if(k==='more')drawMenu();
   else if(k==='photo'){portal=room.snapshot();compare()}
   else if(k==='ask')chat();
@@ -2161,7 +2239,7 @@ function walkView(overview=false,launchMode='',restoring=false){
  }
  function compare(){
   const item=gallery[photo-1];V.match(photo);let key=++job;
-  layer.innerHTML=exit+'<div class="ke-frame"><img draggable="false" alt="'+esc(item.alt)+'"><i></i><em>Photograph</em><em>3D room</em></div><div class="ke-dock ke-compare">'+prev+'<div><label for="ke-wipe">'+photo+' / 7 &nbsp; '+esc(item.name)+'</label><input id="ke-wipe" aria-label="Original photograph coverage" type="range" min="0" max="100" value="100"></div>'+next+btn('enter','Walk here','walk','ke-hot')+'</div>';
+  layer.innerHTML=exit+'<div class="ke-frame"><img draggable="false" alt="'+esc(item.alt)+'"><i></i><em>Photograph</em><em>3D room</em></div><div class="ke-dock ke-compare">'+prev+'<div><label for="ke-wipe">'+(item.position+1)+' / '+album69.length+' &nbsp; '+esc(item.name)+'</label><input id="ke-wipe" aria-label="Original photograph coverage" type="range" min="0" max="100" value="100"></div>'+next+btn('enter','Walk here','walk','ke-hot')+'</div>';
   const range=el('input'),frame=el('.ke-frame'),img=el('img');
   const wipe=v=>{frame.style.setProperty('--cut',v+'%');range.value=v};
   function play(){
@@ -2472,11 +2550,27 @@ function walkView(overview=false,launchMode='',restoring=false){
 
  function ask(){
   const input=el('input'),value=input.value.trim();if(!value)return;input.value='';lastQuestion=value;post(value,'',true);
+
+  const f=kb.portfolioAnswer69(value);
+  const short69=value.toLowerCase().replace(/[!?.,]+$/,'').trim();
+  const cont69=/^(?:and |what about |how about |now |and what about )?(?:lesson )?(one|two|three|four|[1-4])$/.test(short69);
+  if(!cont69)lastIntent='';
+  if(f){
+   context=f.n?String(f.n):'banner';named=context;lastSpot='';if(f.n)number=f.n;
+   el('h2').textContent=f.title;
+   post(f.text,(f.media?gameBtn(f.media):'')+(isSafe(f.ref)?goto(f.ref,'Source'):''));
+   if(f.n)lastIntent='games69';
+   talkReply('@'+f.text);return
+  }
+  if(cont69&&lastIntent==='games69'){
+   const g=kb.portfolioAnswer69('Which activities were used in lesson '+short69.split(' ').at(-1));
+   if(g){number=g.n;context=named=String(number);lastSpot='';el('h2').textContent=g.title;post(g.text,gameBtn(g.media)+goto(g.ref,'Source'));talkReply('@'+g.text);return}
+  }
   if(understand68(value))return;
   const answer67=field67.reply(value)||(/\b(?:wire|cable|outlet|socket|plug)s?\b/i.test(value)?'Both power runs start below the wall fans. The lead on the sunflower table goes around the side of the projector stand. You can disconnect Kelvin’s video lead under Chalk & equipment.':'');
-  if(answer67){post(answer67);talkReply('@'+answer67);return}
+  if(answer67){el('h2').textContent=/wire|plug|cable|outlet|socket/i.test(value)?'Equipment':'My visits';post(answer67);talkReply('@'+answer67);return}
   const social=kb.personalReply(value);
-  if(social){const reply=notes[social][1];post(reply);talkReply('@'+reply);return}
+  if(social){el('h2').textContent='KelloBot';const reply=notes[social][1];post(reply);talkReply('@'+reply);return}
   let t=clean(value);
   const prior=lastIntent;
   if(/objective|aim|goals?/.test(t))lastIntent='objective';
@@ -2490,7 +2584,7 @@ function walkView(overview=false,launchMode='',restoring=false){
   if(/^(?:(?:take|snap|shoot|capture|get|make)\b.{0,40}\b(?:photo|picture|selfie|pic|photograph)s?\b|(?:open|use|launch|start) (?:the |your )?(?:souvenir )?camera\b|(?:photobomb|pose|selfie)(?:$| (?:please|with|for|me|now)\b))/.test(request)&&!/\bpicture board\b/.test(t))
    return start('camera',/bomb/.test(t)?'Bomb':'Wave');
   if(requestedCard(request))return;
-  const here=questionAboutView(value);
+  const here=another&&prior?'':questionAboutView(value);
   if(here)return spot(here);
   const requestedTopic=resolve(t);
   if(requestedTopic){context=requestedTopic;lastSpot='';named=context}
@@ -2831,7 +2925,7 @@ function walkView(overview=false,launchMode='',restoring=false){
    const dir=a==='prev'?-1:1;
    if(series.length)return shot(sceneNo+dir);
    if(state==='pad'&&!waiting)return chooseGame(dir);
-   if(state==='photo'){photo=((photo-1+dir+7)%7)+1;return compare()}
+   if(state==='photo'){photo=stepPhoto69(photo-1,dir)+1;return compare()}
    if(state==='route'){
     if(stepNo===5&&dir>0){leaveMode();return arriveStation(number)}
     stepNo=cl(stepNo+dir,0,5);return journeyPage()
@@ -2952,7 +3046,7 @@ function walkView(overview=false,launchMode='',restoring=false){
   if(a==='visit'&&room){blank();room.focus(k);canvas.focus({preventScroll:true});return}
   if(a!=='walk')return;
   if(k==='photos'){
-   const photo=({1:1,2:1,3:1,4:1,laptop:2,tv:2,screen:4})[selected]||0;
+   const photo=({1:1,2:1,3:1,4:1,laptop:4,tv:2,screen:4})[selected]||0;
    roomMemory=room?.snapshot();
    if(room){
     visit?.silence();room.freeze();room.suspend();parked=true;host.remove();
@@ -2998,7 +3092,7 @@ function walkView(overview=false,launchMode='',restoring=false){
 function roomView({photo=-1,unavailable=false,pick='',overview=false,launchMode='',restoring=false}={}){
  if(photo<0&&!unavailable)return walkView(overview,launchMode,restoring);
  const i=Math.max(0,photo),{url,name:caption,alt}=gallery[i],ex=exhibits.find(r=>r[0]===pick);
- const galleryLinks=gallery.map(({url,name},j)=>chip(pic(url,'')+esc(name),'photo:'+j,j===i)).join('');
+ const galleryLinks=album69.map(item=>chip(pic(item.url,'')+esc(item.name),'photo:'+gallery.indexOf(item),item===gallery[i])).join('');
  const shortcuts=exhibits.map(([key,title],j)=>chip('<small>0'+(j+1)+'</small>'+title,'pick:'+key,key===pick)).join('');
  let details='';
  if(ex){
@@ -3011,7 +3105,7 @@ function roomView({photo=-1,unavailable=false,pick='',overview=false,launchMode=
  const nav=button(iconSVG('back'),'prev','xs-tool','Previous photograph')+button(iconSVG('back'),'next','xs-tool xs-right','Next photograph');
  const controls='<label>Zoom <input type="range" min="100" max="300" value="100" id="xs-zoom"></label>'+tool('redo','reset','Reset view');
  const ret=unavailable?button('Retry 3D','open:room','xs-link'):button('Overview','overview','xs-link')+button(roomMemory?'Return to room':'Walk inside','open:room','xs-primary');
- show('<div class="xs-room xs-album"><section class="xs-area">'+feature('Photograph '+(i+1)+' of '+gallery.length,caption)+
+ show('<div class="xs-room xs-album"><section class="xs-area">'+feature('Photograph '+(gallery[i].position+1)+' of '+gallery.length,caption)+
  '<div class="xs-cam">'+pic(url,alt,'xs-gallery')+'</div><div class="xs-controls">'+nav+controls+(unavailable?'':button('Step into 3D','match:'+(i+1),'xs-primary'))+ret+'</div></section>'+
  '<aside class="xs-side"><div class="xs-caption">'+actorBox()+tag('Individual Study Kit Display')+'<h3>'+(ex?ex[1]:'Exhibition photographs')+'</h3>'+
  (unavailable?'<p>3D is unavailable in this browser. You can still explore the photographs and lesson materials here.</p>':'')+details+'</div>'+
@@ -3036,8 +3130,8 @@ function roomView({photo=-1,unavailable=false,pick='',overview=false,launchMode=
  on(cam,'lostpointercapture',()=>drag=null);
  handle=(a,k)=>{
   if(a==='match')return opening('room',{launchMode:'match'+k});
-  if(a==='pick')opening('room',{unavailable,pick:k,photo:({dice:1,wheel:1,bag:1,truth:1,boards:0,screen:4,laptop:2})[k]});
-  if(a==='photo'||a==='prev'||a==='next')opening('room',{unavailable,photo:a==='photo'?+k:(i+(a==='prev'?-1:1)+gallery.length)%gallery.length});
+  if(a==='pick')opening('room',{unavailable,pick:k,photo:({dice:1,wheel:1,bag:1,truth:1,boards:0,screen:4,laptop:4})[k]});
+  if(a==='photo'||a==='prev'||a==='next')opening('room',{unavailable,photo:a==='photo'?+k:stepPhoto69(i,a==='prev'?-1:1)});
   if(a==='overview')opening('room',{overview:true});
   if(a==='reset'){mag=1;x=y=0;slider.value=100;pan()}
  };
@@ -3302,7 +3396,19 @@ const field67=(()=>{
   return (p?clue(p)+' ':'')+(data.log.length?'Your latest stops were '+data.log.slice(-4).map(label).join(' → ')+'.':'Explore a chapter or try a classroom activity and I’ll remember it here.')
  }
  function reply(v){
-  if(/\b(remember me|my favou?rite|how (often|many (visits|times))|what do you know about me)\b/i.test(v))return greeting();
+  const t=v.toLowerCase().replace(/[^a-z0-9 ]+/g,' ').replace(/\s+/g,' ').trim();
+  if(/\b(?:my favou?rite|my most visited|which lesson (?:have i|do i).*(?:most|often)|(?:how many|which|what) (?:different )?lessons (?:did|have|do) i (?:visit|explor|open|play|tried|try))/.test(t)){
+   if(data.off)return 'Visit memory is off. You can enable it under My visits in Chapter 3.';
+   const history=profile(),ls=[1,2,3,4].filter(i=>history['lesson'+i]);
+   if(!ls.length)return 'I haven’t recorded a lesson activity on this device yet.';
+   const counts=ls.map(i=>history['lesson'+i]),most=ls.filter(i=>history['lesson'+i]===Math.max(...counts));
+   if(/favou?rite|most|often/.test(t)){
+    if(most.length>1)return 'Lessons '+most.join(' and ')+' are tied for the most activity visits on this device.';
+    return 'You’ve opened activities from Lesson '+most[0]+' most often here. I can’t tell which lesson you like best from visits alone.'
+   }
+   return 'You’ve explored activities from '+ls.length+' of the four lessons on this device. '+ls.map(i=>'Lesson '+i+' · '+name(i)).join(', ')+'.'
+  }
+  if(/\b(remember me|what do you know about me|how (often|many times) (do|did|have) i (?:visit|return|come|enter|open)(?:ed)?(?: (?:the |this )?(?:room|exhibition|display))?$|how many visits (?:do i have|have i made))\b/.test(t))return greeting();
   if(/\b(what (?:do you remember|have i (seen|done|tried|played|visited|explored))|my (history|visit|progress)|where (?:was i|did i (?:go|stop|leave off))|remember me|remember what)\b/i.test(v))return recall()+(data.off?'':' '+greeting());
   if(/\b(my (?:kit|bag|inventory|cards|collection)|what (?:did i (?:collect|save|pick up)|am i carrying))\b/i.test(v))return data.cards.length?'You’re carrying '+data.cards.map(k=>name(+k[0])+' card '+(+k.slice(2)+1)).join(', ')+'. Open My kit in Chapter 3 to examine them.':'Pick up a card in the 3D exhibition and select Keep a copy. I’ll carry it into Chapter 3.';
   return ''
@@ -3332,14 +3438,14 @@ const field67=(()=>{
   const k=b.dataset.keep;toggle(k);b.textContent=data.cards.includes(k)?'✓ In my kit · Return':'+ Keep a copy';b.setAttribute('aria-pressed',data.cards.includes(k))
  }
  box.addEventListener('click',keepClick);
- function pocket({item,tab='kit',confirm=false}={}){
+ function pocket({item,tab='kit',confirm=false,disable=false}={}){
   const log=tab==='visits',k=data.cards.includes(item)?item:data.cards.at(-1),it=k&&card(k),n=k?+k[0]:1;
   const tabs=chip('My kit  ·  '+data.cards.length,'switch:kit',!log)+chip('My visits','switch:visits',log);
   const trail=data.log.slice().reverse().map((v,i)=>'<div class="v67-entry"><b>'+String(data.log.length-i).padStart(2,'0')+'</b>'+esc(label(v))+'</div>').join('');
   const recent=log?recall():(it?(clue(n)||'Keep a copy here and take the original activity into your lesson.'):'Visit a lesson station in the exhibition. Pick up a card, then select “Keep a copy”.');
   const info='<aside class="v67-host">'+actorBox()+'<p>'+esc(recent)+'</p>'+button('Listen','recall','xs-link')+'</aside>';
-  const reset=confirm?'<p>Clear the record of places visited on this browser? Room progress, chalk marks and personal preferences will also be cleared. Your saved cards will stay.</p>'+button('Clear visits','erase','xs-primary')+button('Cancel','switch:visits','xs-link'):button('Clear visits','confirm','xs-link');
-  let panel=log?'<h3>On this device</h3><p>'+esc(greeting())+'</p><p>'+(!local?'Storage is unavailable. Changes last for this page only.':'KelloBot remembers visits, your saved room and chalk marks here. Your chat and answers stay out of this history.')+'</p><div class="xs-row">'+button(data.off?'Enable memory':'Turn memory off','privacy','xs-primary')+reset+'</div>'+trail:
+  const reset=disable?'<p>Turning off memory will clear your room, chalk marks, visit history and personal preferences. Your saved cards will stay.</p>'+button('Turn off and clear','disable69','xs-primary')+button('Cancel','switch:visits','xs-link'):confirm?'<p>Clear the record of places visited on this browser? Room progress, chalk marks and personal preferences will also be cleared. Your saved cards will stay.</p>'+button('Clear visits','erase','xs-primary')+button('Cancel','switch:visits','xs-link'):button('Clear visits','confirm','xs-link');
+  let panel=log?'<h3>On this device</h3><p>'+esc(greeting())+'</p><p>'+(data.off?'Visits and room changes are not being saved. You can still keep copies of cards.':!local?'Storage is unavailable. Changes last for this page only.':'KelloBot remembers visits, your saved room and chalk marks here. Your chat and answers stay out of this history.')+'</p><div class="xs-row">'+(confirm||disable?'':button(data.off?'Enable memory':'Turn memory off','privacy','xs-primary'))+reset+'</div>'+trail:
   it?'<div class="v67-selected">'+pic('assets/games/'+it.image,it.work||it.prompt)+'<section>'+tag('Lesson '+n+'  /  '+name(n))+'<h3>'+esc(it.prompt)+'</h3><details><summary>Check the answer</summary><p>'+esc(it.answer)+' · '+esc(it.response)+'</p></details><div class="xs-row">'+gameBtn(partners[n],'Try '+gameNames[n])+docBtn('plan-'+n,1,'Lesson plan')+button('Return copy','drop:'+k,'xs-link')+'</div></section></div><div class="v67-strip">'+data.cards.map(id=>chip('L'+id[0]+' · '+(+id.slice(2)+1),'item:'+id,id===k)).join('')+'</div>':'<h3>'+(k?'Opening the kit…':'Your kit is empty')+'</h3><p>Keep a picture, a ticket, a piece of creative work or a True or False statement. Your collection stays on this device.</p>'+goto('miscellaneous','Find the exhibition');
   show(wrap('<div class="v67-shell">'+tag('KelloBot  /  Field notes')+'<h2>My kit & visits</h2><div class="xs-row">'+tabs+'</div><div class="v67-pair">'+info+'<section class="v67-pane">'+panel+'</section></div></div>'));
   if(k&&!it&&!log){const here=q('.v67-shell');requestDeck().then(()=>{if(here.isConnected){data.cards=data.cards.filter(card);opening('pocket')}}).catch(()=>{if(here.isConnected)q('.v67-pane h3').textContent='The card files could not load. Reopen My kit to try again.'})}
@@ -3349,7 +3455,8 @@ const field67=(()=>{
    if(a==='item')opening('pocket',{item:v});
    if(a==='drop'){toggle(v);opening('pocket')}
    if(a==='confirm')opening('pocket',{tab,confirm:true});
-   if(a==='privacy'||a==='erase'){if(a==='privacy')data.off=!data.off;data.log=[];data.personal={};wipe68();save();opening('pocket',{tab})}
+   if(a==='privacy'&&!data.off)return opening('pocket',{tab,disable:true});
+   if(a==='privacy'||a==='disable69'||a==='erase'){if(a!=='erase')data.off=a==='disable69';data.log=[];data.personal={};wipe68();save();opening('pocket',{tab})}
   };
   step=t=>actor({action:source?'Talk':t<2?'Wave':'Read'})
  }
@@ -3660,6 +3767,7 @@ function weatherPanel65(layer,V,exit,notice){
  function sync(){const v=V.weather();qa('[data-w]',group).forEach(b=>b.setAttribute('aria-pressed',+v[b.dataset.w]===+b.dataset.index))}
  sync();group.onclick=e=>{
   const b=e.target.closest('[data-w]');if(!b)return;
+  if(b.getAttribute('aria-pressed')==='true')return;
   const k=b.dataset.w;V.setWeather(k,k==='fanSpeed'?+b.dataset.index:!!+b.dataset.index);sync();
   const reply=notice(k,+b.dataset.index);
   if(reply){let e=group.querySelector('.b68-weather');if(!e){e=document.createElement('p');e.className='b68-weather';group.append(e)}e.textContent=reply}

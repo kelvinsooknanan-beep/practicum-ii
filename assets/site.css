@@ -2348,3 +2348,19 @@ html[data-motion=less] :is(.nx-field,.nx-aura){display:none}
 #study-studio .nx-picked .b68-grip.b68-left{left:-17%;right:auto;transform:translateZ(6px) scaleX(-1)}
 #study-studio .ke-layer[data-mode=class68] .b68-title{display:none}
 
+
+#study-studio .kb69-seats{position:absolute;inset:0;pointer-events:none}
+#study-studio .kb69-seats[hidden]{display:none}
+#study-studio .kb69-seats button{position:absolute;transform:translate(-50%,-50%);display:grid;place-content:center;pointer-events:auto;cursor:pointer;
+ width:clamp(22px,6.8cqh,40px);height:clamp(22px,6.8cqh,40px);padding:0;border-radius:50%;border:1.5px solid #71eee3;color:#f9fffd;background:#0b2038f5;box-shadow:0 2px 9px #0a122f78;font:750 clamp(11px,2.9cqh,16px)/1 system-ui}
+#study-studio .kb69-seats button:is(:hover,:focus-visible){background:#99ffe7;color:#0b182d;outline:2px solid white;z-index:1}
+#study-studio .kb69-reflect{display:flex;align-items:center;gap:9px}
+#study-studio .kb69-reflect button{border-radius:8px;border:1px solid #a2fff045;padding:6px 9px;white-space:nowrap;background:#16314c;color:#abfff3;font:700 .92em system-ui;cursor:pointer}
+#study-studio .kb69-reflect button:hover{background:#205b68}
+@container(max-height:500px){#study-studio .b68-log p.kb69-reflect{font-size:12px;line-height:1.35}#study-studio .ke-layer[data-mode=class68] .b68-steps:has(.b68-log){max-height:84%;bottom:6%}#study-studio .kb69-reflect button{padding:4px 7px}}
+#study-studio .ke-layer .kb69-seats button{min-height:0;min-width:0;aspect-ratio:1/1;box-sizing:border-box;line-height:1;width:clamp(22px,7.25cqh,40px);height:clamp(22px,7.25cqh,40px);padding:0;touch-action:manipulation}
+#study-studio .ke-layer .kb69-seats button:active{background:#abfff3;color:#092c3d}
+#study-studio .b68-steps .v67-controls :focus-visible{outline:2px solid #fcd889;outline-offset:2px}
+@container(max-width:665px){#study-studio .ke-layer .kb69-seats button{height:24px;width:24px;font-size:11px}}
+
+#study-studio .ke-layer .kb69-seats button{transform:translate(-50%,calc(-50% - clamp(10px,4.8cqh,27px)))}

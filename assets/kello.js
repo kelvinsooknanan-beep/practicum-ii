@@ -197,6 +197,42 @@ const roomNotes={"feeling":["","I’m doing well, thanks for asking! How’s you
 // Address KelloBot directly before spelling correction or document retrieval.
 // Keep the whole utterance anchored so a question about a student feeling safe
 // still reaches the lessons, even when the message starts with a greeting.
+// Shared answers for the visitor chat and the exhibition chat.
+// Keep navigation and specific objectives in their existing handlers.
+function portfolioAnswer69(raw){
+ const t=norm(raw).replace(/\bc p c e\b/g,'cpce').replace(/\b(?:leson|lessson|lessn|lesn)\b/g,'lesson');
+ if(!t||/^(?:please )?(?:go |take me|show me|open |launch |visit |play |start |watch |jump |navigate |read |bring |tell me a joke|quiz )/.test(t)||/\b(?:objectives?|evaluation|difficulties|limitation|challenges|marks|grade 7b|scores?|results?|cost|won|exact date|which year)\b/.test(t))return;
+ const result=(title,text,ref,n=0,media='')=>({title,text,ref,n,media});
+ if(/^(?:what (?:is|does|s)|whats|what do you mean by|what do the letters) (?:the )?cpce(?: stand for| refer to| mean)?$/.test(t)||/^(?:meaning of|define) cpce$/.test(t))
+  return result('CPCE','CPCE stands for Cyril Potter College of Education. It’s where Kelvin presented his teaching materials at the Individual Study Kit Display.','miscellaneous');
+ if(/\b(?:who is|who was|whos|name|tell me about)\b.*\b(?:other (?:teacher|candidate)|chandradat(?: narine)?|chandradath|narine)\b/.test(t)&&!/\b(table|desk|screen|projector|poster|laptop|equipment|monitor)\b/.test(t))
+  return result('Chandradat Narine',roomNotes.sunOwner[1],'miscellaneous');
+ if(/(?:how (?:many|much) (?:times|lessons|sessions|classes|periods)|number of lessons)\b/.test(t)&&/\b(?:kelvin (?:teach|taught|deliver\w*|conduct\w*|give|gave)|taught|study|deliver\w*|lessons were there)\b/.test(t)&&!/\b(?:how many times did (?:the )?(?:pupils|students)|play|present|visit|replay|student participation|attend|each|per week|every|school year)\b/.test(t)&&!/(?:teach|taught) (?:lesson |the same lesson)/.test(t))
+  return result('Four Digital Literacy lessons','Kelvin taught four lessons, each lasting 70 minutes. The four lessons are in Chapter 3.','purpose');
+ if(/^(?:who (?:did kelvin teach|were the (?:students|pupils|participants|learners)|was in (?:the )?study|took part|participated|was (?:the )?target group)|(?:which|what) (?:students|pupils|learners|class|grade|age group) (?:were|was|did|took|participated)|how (?:old were (?:the )?(?:children|students|pupils|learners)|many (?:children|pupils|students|learners|participants) (?:were (?:there|in)|did kelvin teach|took part|participated|are in|was in))|(?:what|who) (?:is|was|were) (?:the )?target (?:group|class|population))\b/.test(t)&&!/\b(?:passed|absent|failed|game|lesson [1-4]|simulation|simulated|practise|practice|present on|girls?|boys?|names?|individual scores?)\b/.test(t))
+  return result('Grade 7A','Kelvin worked with 22 students in Grade 7A at Skeldon High School. They were 11 to 12 years old, with different levels of reading ability.','target-group');
+ if(/^(?:what was the purpose|what is the purpose|whats the purpose|purpose|what was the aim|what is the aim|what was the reason) (?:of|for) (?:the |this |his |kelvins )?(?:study|research|individual study)$/.test(t)||/^(?:why did kelvin (?:carry out|conduct|do|choose) (?:the|this|his) study|what (?:is|was) (?:the|this|his) study about)$/.test(t))
+  return result('Purpose of the study','Kelvin designed and used interactive materials in four Digital Literacy lessons to find out how well they helped Grade 7A understand digital citizenship and online safety. He wanted students to recognise a risk, choose a safe action and explain their reasoning.','purpose');
+ if(/\b(?:miscellaneous|exhibition|individual study kit display|display at (?:the )?cpce)\b/.test(t)&&!/\b(?:montage|movie|film|3d|projector|desk|monitor|objectives|game|cables?|screens?)\b/.test(t)){
+  if(/(?:why|purpose|require|compulsory|optional|guideline|include|mandatory)/.test(t))
+   return result('Individual Study Kit Display','Cyril Potter College of Education held the Individual Study Kit Display. Each teacher candidate had to set up and present the materials used across all four lessons. Kelvin chose to add the photographs to Miscellaneous so visitors could see how the printed activities and digital games fitted together. The portfolio guidelines didn’t require that section.','miscellaneous');
+  if(/^(?:where (?:can i|do i|to) (?:find|see|locate|access)|which (?:section|page)|how (?:can|do) i (?:find|see|access|reach))/.test(t))
+   return result('Miscellaneous','Open Miscellaneous to see Kelvin’s Individual Study Kit Display. The photographs come first. Below them you can enter the 3D exhibition or watch the film.','miscellaneous');
+  if(/^(?:where (?:was|did|is)|at which college|what college)/.test(t))return result('Individual Study Kit Display','The Individual Study Kit Display took place at Cyril Potter College of Education (CPCE).','miscellaneous');
+  if(/^(?:what (?:is|was|happened at)|whats|tell me about|describe|explain) (?:the |his |this |that |kelvins )?(?:individual study kit display|exhibition|miscellaneous(?: section)?)$/.test(t))
+   return result('Individual Study Kit Display','At Cyril Potter College of Education, Kelvin presented the teaching materials he used in four Grade 7A Digital Literacy lessons. The photographs in Miscellaneous show how the activities, handouts, objectives and equipment fitted together.','miscellaneous');
+ }
+ if(/^(?:what (?:is|was)|whats|how (?:does|did)|tell me about|why (?:use|did kelvin use)) (?:the )?(?:digital |colour |color )?(?:wheel|spinner|spin the wheel)(?: work| for| used for| in lesson 2)?$/.test(t))
+  return result('Colour wheel','In Lesson 2, the colour wheel selected one of four matching containers in Spin the Scam. A pupil drew a message from that container and decided how to respond. Hallway Dash was the digital game for that lesson.','making-spin',2,'colour-wheel');
+ const lm=t.match(/\blesson (one|two|three|four|[1-4])\b/);
+ if(lm&&/\b(?:games?|activities)\b/.test(t)&&/^(?:what|which|name|list|tell me)\b/.test(t)&&!/\b(?:how|why|made|developed|created|benefits?|change|improved|example|question|answer|card|play|audio|accessibility|non readers?|difficult|assessment|evaluat\w*)\b/.test(t)){
+  const n=Number(lm[1])||['','one','two','three','four'].indexOf(lm[1]);
+  const pairs=[null,['Roll and Decide','CyberTown','Pupils identified safe and unsafe actions and gave advice to characters in the town.','cybertown'],['Spin the Scam','Hallway Dash','A colour wheel selected the container for each printed message. In the digital game, pupils investigated suspicious messages.','hallway-dash'],['Mystery Bag','Credit Detective','Pupils considered permission and used clues to identify the creator and choose a suitable credit line.','credit-detective'],['True or False','Knock Knock','Pupils judged statements about digital rights and decided how to respond to visitors at a door.','knock-knock-game']][n];
+  return result('Lesson '+n+' activities','The digital game was '+pairs[1]+'. Kelvin paired it with '+pairs[0]+'. '+pairs[2],'lesson-'+n,n,pairs[3]);
+ }
+}
+
+
 function personalReply(raw){
  const q=raw.toLowerCase().normalize('NFKC').replace(/[’']/g,'').replace(/[^a-z0-9 ]/g,' ')
   .replace(/\b(?:u|ya|yew)\b/g,'you').replace(/\b(?:r|ar)\b/g,'are').replace(/\b(?:ur|yr)\b/g,'your')
@@ -350,6 +386,23 @@ async function makeSpeech(s,ctx){
    try{
     const res=await fetch(audioURL(key));if(res.ok)buf=await ctx.decodeAudioData(await res.arrayBuffer())
    }catch{}
+  }
+ }
+ if(!buf&&slot==null&&s.length<=950){
+  const parts=partsToRead(s);
+  if(parts.length>1&&parts.length<=12&&parts.every(x=>x!==s&&Object.prototype.hasOwnProperty.call(bankMap,x))){
+   const segments=await Promise.all(parts.map(x=>voiceAudio(x,ctx).then(o=>o.buf)));
+   if(segments.every(a=>a.sampleRate===ctx.sampleRate)){
+    const samples=segments.map((b,i)=>{
+     const a=b.getChannelData(0),edge=Math.round(.038*b.sampleRate);let first=0,last=a.length;
+     while(first<a.length&&Math.abs(a[first])<.0016)first++;
+     while(last>first&&Math.abs(a[last-1])<.0016)last--;
+     return a.subarray(i?Math.max(0,first-edge):0,i===segments.length-1?a.length:Math.min(a.length,last+edge))
+    });
+    const gaps=parts.map((x,i)=>i===parts.length-1?0:Math.round(ctx.sampleRate*(/[.!?]$/.test(x)?.126:.012)));
+    buf=ctx.createBuffer(1,samples.reduce((n,a,i)=>n+a.length+gaps[i],0),ctx.sampleRate);
+    let at=0;samples.forEach((a,i)=>{buf.copyToChannel(a,0,at);at+=a.length+gaps[i]})
+   }
   }
  }
  if(!buf){
@@ -3389,6 +3442,11 @@ function send(raw){
  raw=raw.trim();if(!raw)return;
  cancelSearch();clearTimeout(confirmTimer);entry(raw,[],true);hush();
  if(pref.voice&&!globalMute()&&pref.volume)try{chatOutput()}catch{}
+ const known69=portfolioAnswer69(raw);
+ if(known69&&!quiz){
+  visitorText=raw;
+  return fact(known69.text,[known69.ref,...(known69.media?[known69.media]:[])],{kind:known69.n?'lesson':known69.ref==='miscellaneous'?'display':'study',n:known69.n})
+ }
  const reply67=window.portfolioStudio?.memory67?.(raw);if(reply67)return answer(reply67,[],'Talk',false);
  const chatKey=personalReply(raw);
  if(chatKey&&quiz?.set.options.some(x=>norm(x)===norm(raw)))return checkQuiz(raw);
@@ -3724,7 +3782,7 @@ function fx65(t,cx,cy){
 }
 
 window.studioGuide={
- roomNotes,personalReply,cross65,hands65,
+ roomNotes,personalReply,portfolioAnswer69,understandQuestion,cross65,hands65,
  canvas,rig,context:chatOutput,contact,voiceAudio,go,openChat,voice:()=>pref.voice,
  volume:()=>globalMute()?0:clamp(pref.volume/100*Number(el('site-level').value)/80),
  busy:()=>!!(tour||manual||!panel.hidden||player.open||settings.open||photoViewer.open||media()),
