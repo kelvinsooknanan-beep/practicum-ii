@@ -2319,7 +2319,9 @@ function buildTour(){
  start.classList.add('kb-start-selection');
  const notice=document.createElement('span');
  notice.className='kb-pick-status';notice.setAttribute('role','status');notice.setAttribute('aria-atomic','true');
- group.append(notice);
+ const grid=document.createElement('div');
+ grid.className='kb-stop-grid';grid.append(...stops);group.prepend(grid);group.append(notice);
+ log.scrollTop=log.scrollHeight;
  function update(){
   stops.forEach((button,i)=>{
    const n=list.indexOf(i),name=routes.full[i][2];
