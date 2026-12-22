@@ -1081,7 +1081,7 @@ class KelloRig{
  let stride=0,step=0,knee=0,hip=0,arm=.088+.015*w,swing=0,elbow=.15,roll=0,raise=0,fold=0,prop='',flame=false,flat=false;
  let mouth=.83,open=0,blink=sm(1-abs(((t+.8) % 4.63)-.23)/.115),brow=0,skew=0,joy=0,wink=0,wide=0,sleepy=0,gaze=0,eyex=0;
   const a=cl(strength),vibe=(.73+.27*amp)*a;
- const isRun = action==='Run',onFoot=isRun||action==='Walk';
+ const isRun = action==='Run',onFoot=isRun||action==='Walk'||action==='Carry68';
  const sideRead=action==='Side Read',reading=sideRead||action==='Read';
  const sitting=reading||['Perch','Game','Sleep'].includes(action);
  const seatTurn=dir*1.404,ledgeY=.818;
@@ -1456,6 +1456,7 @@ class KelloRig{
    break;
   case 'Tidy':aim(.245-.105*sin(pi*p),1.7-.42*p,.37,[.05,-.89,.3],[.01,0,-1],.28);break;
   case 'Catch':if(active)aim(.56,1.5+.5*sin(pi*p),.34,[.64,.12,.4],[0,1,0],p<.54?.12:.51);break;
+  case 'Carry68':aim(.52,1.345+.043*sin(7*f),.656,[.01,.05,1],[-1,.32,0],.45);break;
   case 'Walk':elev=.141;break;
   case 'Run':elev=.17;break;
   case 'Idle':armPitch+=.024*d*sin(2.32*f);break;

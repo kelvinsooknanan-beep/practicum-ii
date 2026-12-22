@@ -802,9 +802,15 @@ const siteSound=(()=>{
   }
   const src=ctx.createBufferSource(),g=ctx.createGain();
   src.buffer=kitNoise;src.playbackRate.value=((left?.955:1.035)+Math.random()*.04)*(mat?.79:1);
-  g.gain.value=(low?.052:.091)*(mat?.68:1);src.connect(g);
-  if(mat){const filter=ctx.createBiquadFilter();filter.frequency.value=495;g.connect(filter);filter.connect(fxBus)}
-  else g.connect(fxBus);
+  g.gain.value=(low?.052:.091)*(mat?.61:1);src.connect(g);
+  if(mat){const filter=ctx.createBiquadFilter();filter.frequency.value=414;g.connect(filter);filter.connect(fxBus)}
+  else {
+   g.connect(fxBus);
+   const echo=ctx.createDelay(.1),wall=ctx.createGain();
+   echo.delayTime.value=left?.034:.039;wall.gain.value=.145;
+   g.connect(echo);echo.connect(wall);wall.connect(fxBus);
+   setTimeout(()=>{echo.disconnect();wall.disconnect()},340)
+  }
   src.onended=()=>{src.disconnect();g.disconnect()};src.start()
  }
 

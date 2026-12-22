@@ -460,7 +460,7 @@ function releaseWalk(){
 const pendingAssets=new Map();
 function fetchRoomScript(name){
  if(pendingAssets.has(name))return pendingAssets.get(name);
- const path=name==='cards'?'assets/games/card-sets.js?v=48':'assets/room/'+name+'.js?v='+(name==='walk'?67:49);
+ const path=name==='cards'?'assets/games/card-sets.js?v=48':'assets/room/'+name+'.js?v='+(name==='walk'?68:49);
  const load=window.loadPortfolioScript(path).finally(()=>pendingAssets.delete(name));
  pendingAssets.set(name,load);return load
 }
@@ -507,8 +507,68 @@ document.addEventListener('visibilitychange',planRoom);
 window.addEventListener('pagehide',stopWarm);
 window.addEventListener('pageshow',e=>{if(e.persisted)planRoom()});
 
-function walkView(overview=false,launchMode=''){
+const journal68='ks.exhibition.room.68';
+let retry68=-Infinity,temporary68=null;
+function wipe68(){temporary68=null;try{localStorage.removeItem(journal68)}catch{}}
+function load68(){
+ if(field67.disabled())return null;
+ let old=temporary68;
+ try{old=old||JSON.parse(localStorage.getItem(journal68))}catch{}
+ const p=old?.snap?.pose;
+ if(!p||![p.x,p.y,p.z,p.yaw,p.tilt,old.snap.zoom,old.snap.scale,old.snap.stand,old.snap.age,old.snap.spin,old.snap.reel].every(Number.isFinite)||p.y<.15||p.y>4.6||old.snap.zoom<.98||old.snap.zoom>2.8)return null;
+ return old
+}
+
+// The palm and fingertips behind the card and the opposing thumb share its 3D transform.
+let handId68=0;
+function hand68(d=1){
+ const id='kbhand'+(++handId68),skin='url(#'+id+')';
+ return '<i class="b68-grip '+(d<0?'b68-left':'')+'" aria-hidden="true"><svg class="b68-palm" viewBox="0 0 120 180" fill="'+skin+'"><defs><linearGradient id="'+id+'" x1="0" y1=".2" x2="1" y2=".5"><stop stop-color="#9f593d"/><stop offset=".53" stop-color="#d6875e"/><stop offset=".76" stop-color="#e8a97f"/><stop offset="1" stop-color="#b3684d"/></linearGradient></defs>'+
+ '<path fill="'+skin+'" d="M42 20Q52 8 59 19L83 61Q94 77 95 102L124 155L78 180L56 126Q28 113 20 94L13 71Z"/>'+
+ [[4,8,35],[2,24,40],[5,41,43],[11,58,44]].map(([x,y,a])=>'<rect fill="'+skin+'" width="'+(a+23)+'" height="17" rx="8.5" x="'+x+'" y="'+y+'" transform="rotate(26 '+x+' '+y+')" stroke="#99563b" stroke-width=".7"/>').join('')+
+ '<path fill="#ecf4ff" d="M53 126L100 104L110 122L61 144Z"/><path fill="#22345a" d="M51 138L112 111L151 184L74 187Z"/><path fill="#17233e" d="M51 138L62 133L85 184H69Z"/></svg>'+
+ '<svg viewBox="0 0 120 180" class="b68-thumb" fill="'+skin+'"><path fill="'+skin+'" d="M91 99C94 84 90 67 81 58L62 40Q50 27 43 35C36 42 43 55 52 65L57 75L60 87Q65 104 75 108Q84 112 91 99Z"/><path fill="#f0b695" stroke="#b97556" stroke-width=".7" d="M47 47L43 40Q43 35 49 35Q55 37 60 44L57 50Z"/><path d="M56 65Q60 60 68 59" fill="none" stroke="#a96042"/></svg></i>'
+}
+
+function walkView(overview=false,launchMode='',restoring=false){
  let visit=null;
+ const rest68=!overview&&!launchMode&&!roomMemory&&load68();
+ let progress68=[],live68=false,resumed68=false,elapsed68=0,snap68=null,ink68='',inkVersion68=-1,step68=0;
+ function recover68(){
+  const k=room.visit.kit,s=rest68;
+  k.clearNote();
+  if(!s)return;
+  snap68=s.snap;room.restore(snap68);
+  const v=room.visit;
+  for(const key of ['door','seat','tv','feed'])if(typeof s.power?.[key]==='boolean')k.set(key,s.power[key]);
+  if(s.weather)for(const key of ['lights','night','rain','fanSpeed']){const x=Number(s.weather[key]);if(Number.isInteger(x)&&x>=0&&x<=(key==='fanSpeed'?3:1))v.setWeather(key,key==='fanSpeed'?x:!!x)}
+  if(Array.isArray(s.placed))progress68=[...new Set(s.placed.filter(i=>Number.isInteger(i)&&i>=0&&i<=11))];
+  if(typeof s.board==='string'&&s.board.startsWith('data:image/png;base64,')&&s.board.length<2200000){
+   ink68=s.board;const im=new Image(),version=k.inkVersion;
+   im.onload=()=>{if(active&&k.inkVersion===version){k.art().getContext('2d').drawImage(im,0,0);k.chalk();inkVersion68=k.inkVersion}};
+   im.src=s.board
+  }
+  resumed68=true
+ }
+ function checkpoint68(dt,force=false){
+  if(!live68||!active||!room||field67.disabled())return;
+  elapsed68+=dt;if(!force&&elapsed68<1.15)return;
+  elapsed68=0;const k=room.visit.kit;
+  if(!visit?.busy()&&!player.open&&!entering&&!parked&&!turning||!snap68&&!k.isolated)snap68=room.snapshot();
+  if(!snap68)return;
+  if(inkVersion68!==k.inkVersion&&k.inkVersion>0&&!(host.querySelector('.ke-layer')?.dataset.mode==='board68')){
+   inkVersion68=k.inkVersion;try{ink68=k.inked?k.art().toDataURL():''}catch{ink68=''}
+  }
+  const power=k.permanent||k.knobs;
+  const checkpoint={snap:snap68,power:Object.fromEntries(Object.entries(power).map(([k,v])=>[k,!!v])),placed:progress68.slice(),weather:room.visit.weather(),board:ink68};
+  const stamp=JSON.stringify({...checkpoint,snap:{...snap68,spin:0,age:0,reel:Math.floor(snap68.reel/10)},board:inkVersion68});
+  if(!force&&step68===stamp)return;step68=stamp;
+  temporary68=checkpoint;
+  try{localStorage.setItem(journal68,JSON.stringify(checkpoint))}catch{}
+ }
+ on(window,'pagehide',()=>checkpoint68(0,true));
+ on(document,'visibilitychange',()=>{if(document.hidden)checkpoint68(0,true)});
+
  const shapes={book:'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5Q17 3 12 6v14',pin:'M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0ZM9 10a3 3 0 1 0 6 0 3 3 0 1 0-6 0',
  down:'m6 9 6 6 6-6',grid:'M3 7l9-4 9 4-9 4zM3 12l9 4 9-4M3 17l9 4 9-4',photos:'M3 4h18v16H3zM3 16l6-6 5 5 3-3 4 4M15 8h.1',
  zoom:'M16 16l5 5M3 10a7 7 0 1 0 14 0 7 7 0 1 0-14 0M10 7v6M7 10h6',stand:'M8 20v-7h8l-3-5h-3L6 11M16 4a1.8 1.8 0 1 0 .1 0M3 20h18M17 9l4 4',
@@ -554,7 +614,7 @@ function walkView(overview=false,launchMode=''){
  // Keep the fullscreen entry gesture synchronous. The 3D rig takes over from the site rig.
  let passage=null,seenDoor=false,doorFrame=0,photoDeadline=0;
  const porter=document.createElement('div'),print=new Image(),skip=document.createElement('button');
- const fullDoor=!roomMemory&&!launchMode&&!overview&&!reducedMotion.matches;
+ const fullDoor=!rest68&&!roomMemory&&!launchMode&&!overview&&!reducedMotion.matches;
  porter.className='xs-bot nx-porter';
  print.className='nx-print';print.alt='';print.decoding='async';
  skip.type='button';skip.className='nx-skip';skip.textContent='Skip intro';
@@ -627,7 +687,9 @@ function walkView(overview=false,launchMode=''){
   if(!pop&&!info.hidden&&info.textContent==='Preparing the display…'){
    toast(touch?'Drag to look  ·  Tap the floor to walk':'Drag to look  ·  WASD to walk  ·  Select an object',6200)
   }
-  if(launchMode){introduce=false;visit.start(launchMode);launchMode=''}else if(introduce){introduce=false;speak('room')}
+  if(!restoring)field67.note('visits');live68=true;checkpoint68(0,true);
+  if(launchMode){introduce=false;visit.start(launchMode);launchMode=''}else if(restoring){toast(resumed68?'Room restored':'Back in the room',2800);introduce=false}else if(resumed68){toast('KelloBot · '+field67.greeting()+'  ·  Explore to reset the room.',6700);introduce=false}
+  else if(introduce){introduce=false;speak('room')}
   if(document.activeElement===body||document.activeElement===box)canvas.focus({preventScroll:true});
   room?.redraw()
  }
@@ -883,7 +945,7 @@ function walkView(overview=false,launchMode=''){
    '<div class="kr-layout"><div class="kr-artzone"><div class="kr-stock"><div class="kr-paper">'+
     '<img draggable="false" class="kr-face" alt="'+esc(item.work||item.prompt)+'" src="assets/games/'+esc(item.image)+'">'+
     (n===4?'<img draggable="false" alt="" class="kr-reverse" src="assets/games/cards/truth-13.png">':'')+
-   '</div></div></div><section tabindex="-1" aria-label="Classroom activity" class="kr-question"></section></div>';
+   hand68(-1)+hand68(1)+'</div></div></div><section tabindex="-1" aria-label="Classroom activity" class="kr-question"></section></div>';
   report(a);q('.kr-question',inspect).inert=true;
   if(!muted&&kb.volume()&&listenEnabled&&canQueue())warmRead(a);
   q('.kr-return',inspect).focus({preventScroll:true});
@@ -1088,8 +1150,10 @@ function walkView(overview=false,launchMode=''){
   if(n&&!hasCards())watchDeck(n);
   if(line&&!quiet)speak(line);else {hushStudio();spoken=line||''}
  }
+ let lost68=false;
  const failure=()=>{
-  if(!active||fallback)return;fallback=true;
+  if(!active||fallback)return;checkpoint68(0,true);fallback=true;
+  if(!parked&&live68&&performance.now()-retry68>15000){retry68=performance.now();lost68=true;setTimeout(()=>{if(active&&lost68&&box.open)opening('room',{restoring:true})},140);return}
   if(parked){releaseWalk();return}
   opening('room',{overview:true,unavailable:true})
  };
@@ -1467,7 +1531,7 @@ function walkView(overview=false,launchMode=''){
  }
  const layer=document.createElement('div');
  layer.className='ke-layer';layer.hidden=true;layer.tabIndex=-1;host.append(layer);
- const icons={weather:'M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0ZM12 1v2M12 21v2M1 12h2M21 12h2M4 4l2 2M18 18l2 2M4 20l2-2M18 6l2-2',bench:'M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5',papers:'M2 6h8l2 2h10v13H2zM6 3h13v4',more:'M10 3 8 9l-6 2 6 2 2 7 2-7 6-2-6-2z M19 2v6m-3-3h6M19 16v6m-3-3h6',
+ const icons={school68:'M3 7L12 3L21 7L12 11Z M6 9V15Q12 21 18 15V9 M21 7V16',chalk68:'M3 4H21V17H3Z M9 21H15 M12 17V21 M7 12L10 9L13 12L17 8',weather:'M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0ZM12 1v2M12 21v2M1 12h2M21 12h2M4 4l2 2M18 18l2 2M4 20l2-2M18 6l2-2',bench:'M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5',papers:'M2 6h8l2 2h10v13H2zM6 3h13v4',more:'M10 3 8 9l-6 2 6 2 2 7 2-7 6-2-6-2z M19 2v6m-3-3h6M19 16v6m-3-3h6',
  ask:'M3 5q0-2 2-2h14q2 0 2 2v10q0 2-2 2h-7l-6 4v-4H5q-2 0-2-2z M7 9h.3m4.5 0h.3m4.5 0h.3',
  photo:'M3 4h18v16H3z M3 16l6-6 6 6 3-3 3 3M15 8h.1',camera:'M2 7h5l2-3h6l2 3h5v13H2z M16 13a4 4 0 1 1-8 0 4 4 0 0 1 8 0',
  pad:'M8 5h8q4 0 5 8t-6 3H9q-7 5-6-3t5-8zM6 11h5m-2.5-2.5v5M15 12h.2M17 10h.2',
@@ -1488,6 +1552,8 @@ function walkView(overview=false,launchMode=''){
  }
  let state='',context='',lastQuestion='',lastIntent='',chatGesture=0,number=1,photo=1,stepNo=0,game=0,job=0,paused=false,waiting=false,latch='',saved=null,sceneNo=0,series=[],elapsed=0,clock=0,cue='',lineAt=0,shotReady=false,countdown=0,snapURL='',camKind='',camDelay=0,auto=false,ambience=null,airTime=-1;
  const menu=[
+ ['class68','Teach Grade 7A','Lead a short lesson with 22 simulated pupils'],
+ ['board68','At the chalkboard','Learn and draw with KelloBot'],
  ['trip67','Between screens','Follow KelloBot from the arcade to the wall'],
  ['setup67','Set up the display','Unpack all four lessons and connect the projector'],
  ['machine67','Chalk & equipment','Chalk, chair, door, monitor and video cable'],
@@ -1505,6 +1571,293 @@ function walkView(overview=false,launchMode=''){
  // Hands-on experiences share the active renderer, lighting, video and modal lifecycle.
  let tick67=null;
  const world67=V.kit;
+ let lastActivity68='',pending68='',lastThing68='',tickExtra68=null,lastInk68='',lastMoment68=0;
+ const history68=(id)=>field67.note(id);
+ function speak68(s){if(!muted&&kb.volume())speak('@'+s)}
+ function notice68(k,v){
+  const before=lastActivity68,vis=field67.profile(),w=V.weather();
+  const reply=({
+   feed:v?'There’s the picture again. The laptop and the wall are back in sync.':vis.unplug?'That cable again? I know exactly where it goes this time.':'The laptop is still playing. Look at the loose video plug beside it.',
+   tv:v?'Kit Arcade is back. I saved you a seat.':before==='Game'||vis.arcade?'I was just getting to the good part!':'That turns off the arcade. The projector has its own laptop.',
+   seat:v?'You’ve moved my chair. I’ll take the long way round.':'Thanks. I’ve got room to pass again.',
+   door:v?'There’s the corridor.':'The door’s shut. We can still leave using the close button.',
+   clear:vis.sketch?'My chalk portrait! I’ll have to sign the board again.':'A clean board. Your turn to teach.',
+   lights:v?'I can read the cards again.':before==='Read'?'Hang on, I was reading that page!':w.night?'There go the lights. The projector is much easier to see now.':'Good thing we still have daylight through the louvres.',
+   rain:v?'Listen to the rain against the glass.':'The rain has stopped.',
+   fanSpeed:v===3?'Those fans are working overtime.':!v?'It’s quiet with the fans off.':'That breeze feels better.',
+   night:v?'It’s getting late. Have you caught me after hours yet?':'Morning again. Let’s get the kit ready.'
+  })[k];
+  if(k==='feed'&&!v)history68('unplug');if(k==='feed'&&v)history68('reconnect');
+  if(k==='clear')field67.resetNote('sketch');
+  lastThing68=k;pending68=reply||'';if(reply)speak68(reply);return reply
+ }
+ function heartbeat68(dt,eye){
+  if(!turning&&!document.hidden&&!exitPrompt.open)tickExtra68?.(dt);checkpoint68(dt);
+  if(!state&&pending68&&!pop&&!activity&&!turning&&!player.open){
+   const a=pending68;pending68='';lastMoment68=2.1;
+   V.stage({action:lastThing68==='seat'?'Balance':lastThing68==='clear'?'Surprise':'Talk',smile:true});toast('KelloBot · '+a,4400)
+  }
+  if(!state&&lastMoment68>0){lastMoment68-=dt;if(lastMoment68<=0)V.stage(null)}
+ }
+ function shell68(name){
+  const controller=new AbortController(),signal=controller.signal;
+  layer.innerHTML=exit+'<button class="v67-back" data-ke="more" type="button">‹ Explore</button><small class="b68-title">'+esc(name)+'</small><section class="v67-console b68-steps"><div class="v67-line" aria-live="polite"></div><div class="v67-controls"></div></section>';
+  const line=el('.v67-line'),controls=el('.v67-controls');
+  const key=(id,text,hot=false)=>'<button type="button" class="'+(hot?'v67-hot':'')+'" data-lab="'+id+'">'+esc(text)+'</button>';
+  const stage=(heading,text,actions)=>{
+   line.innerHTML='<strong>'+esc(heading)+'</strong> '+esc(text);
+   controls.innerHTML=actions;
+  };
+  const end=()=>{controller.abort();tickExtra68=null;world67.finish();stageSilent67=false;room.redraw()};
+  stageSilent67=true;releaseExtra=end;
+  return {signal,key,stage,line,controls,end}
+ }
+ function teachRoom68(){
+  const {signal,key,stage,line,controls}=shell68('Grade 7A   /   Practice class');
+  const lessons=[
+   ['Roll and Decide','Is it safe to tell a friend your password?','I trust my friend, so I thought it was fine.','Even a friend could sign in and send a message as me.','What could a friend do with your password?','Explain why a password should stay private.'],
+   ['Spin the Scam','A message says “You won! Click now.” Which words make you suspicious?','It says I won. I would click.','“Click now” makes me rush before I check who sent it.','Why does the sender want you to hurry?','Name a warning sign in a suspicious message.'],
+   ['Mystery Bag','Can you use a classmate’s drawing in a poster without asking?','It’s just for school, so I thought I could use it.','I need permission first. I’ll name the artist on the poster.','Who decides how the drawing is used?','Ask permission and give the creator credit.'],
+   ['True or False','I can post a photo of my friend without asking. True or false?','True. My friend let me take the picture.','False. Taking a picture and sharing it are different. I should ask first.','Did your friend agree to having it shared?','Connect privacy rights with responsible sharing.']
+  ];
+  const pupils=Array.from({length:22},(_,i)=>i);
+  let lesson=0,current=-1,phase=0,given=[],hands=[],idle=[],heard=new Set(),log=[],audio=false,whole=false,required=0,explanation='',answered=false;
+  const keyrow=()=>lessons.map((l,i)=>key('lesson'+i,'L'+(i+1)+' · '+l[0],i===lesson)).join('');
+  const draw=()=>{
+   const pad=el('.v67-console').offsetHeight/layer.clientHeight;
+   world67.pupils({current,given,hands,idle,pad});
+  };
+  const choose=()=>{
+   current=-1;given=[];hands=[];idle=[];phase=0;audio=whole=answered=false;
+   stage('22 pupils', 'Choose a lesson. The pupils and their responses are fictional.',keyrow());draw()
+  };
+  const begin=i=>{
+   lesson=i;phase=1;required=[7,3,15,19][i];current=-1;hands=[];idle=[2,9,13,19];given=[];whole=audio=answered=false;
+   stage('Lesson '+(lesson+1),lessons[i][5],key('pass','Hand out materials',true)+key('choose','Change lesson'));draw()
+  };
+  function question(){
+   phase=3;idle=audio?[]:[required,17];hands=pupils.filter(i=>(i+lesson)%4===0&&i!==required);
+   stage('L'+(lesson+1)+' · Choose a pupil',lessons[lesson][1],key('support','Invite pupil '+(required+1),true)+key('team','Ask the team')+key('listen',audio?'Read again':'Read aloud')+key('select','Choose a seat'));
+   draw()
+  }
+  function answer(i){
+   current=i;heard.add(i);hands=[];idle=idle.filter(j=>j!==i);phase=4;
+   const reply=i===required&&!audio?'Can you read the question for me?':i%3===0&&!audio?'I was waiting for my team to answer.':lessons[lesson][2];
+   const help=i===required&&!audio;
+   stage('Pupil '+(i+1),'“'+reply+'”',key(help?'assist':'probe',help?'Read it to the pupil':'Ask for a reason',true)+key('tell','Give the answer')+key('partner','Let a teammate answer'));
+   draw()
+  }
+  function finish(why,individual){
+   answered=individual;phase=6;hands=[];idle=individual?[]:[required,17];explanation=why;
+   stage('Debrief',why,key('next',lesson===3?'Review lesson choices':'Next lesson',true)+key('retry','Try another approach')+key('record','Teaching record')+key('back','Finish'));
+   draw()
+  }
+  function collect(){
+   log[lesson]={number:lesson+1,why:explanation,heard:answered};
+   history68('classroom')
+  }
+  function record(){
+   phase=7;current=-1;idle=[];hands=[];
+   const tried=log.filter(Boolean),count=tried.filter(r=>r.heard).length;
+   stage('Teaching record',count+' of '+tried.length+' lessons ended with an individual explanation. '+heard.size+' different pupils had a turn.',key('choose','Teach another lesson',true)+key('reflection','Chapter 4 reflections')+key('back','Back to room'));
+   const list=document.createElement('div');list.className='b68-log';
+   list.innerHTML=tried.map(r=>'<p><b>Lesson '+r.number+'</b>  '+esc(r.why)+'</p>').join('');
+   line.append(list);draw()
+  }
+  const run=k=>{
+   hushStudio();spoken='';siteSound.cue('tap',1,.3);
+   if(k.startsWith('lesson'))return begin(+k.slice(-1));
+   if(k==='choose')return choose();
+   if(k==='back')return leaveMode();
+   if(k==='reflection')return leave('reflection-'+(lesson+1));
+   if(k==='retry')return begin(lesson);
+   if(k==='pass'){
+    phase=2;stage('Handing out materials','Each pupil receives a copy.',key('all','Finish handing out'));
+    let t=0;tickExtra68=dt=>{t+=dt;const size=Math.min(22,Math.ceil(t*14));if(size!==given.length){given=pupils.slice(0,size);draw()}if(size===22){tickExtra68=null;question()}};
+    if(reducedMotion.matches)run('all');return
+   }
+   if(k==='all'){tickExtra68=null;given=pupils.slice();question();return}
+   if(k==='listen'||k==='assist'){
+    audio=true;speak68(lessons[lesson][1]);if(k==='listen')question();else{
+     stage('Reading together',lessons[lesson][1],key('try','Let the pupil answer',true)+key('assist','Read again'));idle=[];draw()
+    }return
+   }
+   if(k==='try')return answer(current);
+   if(k==='support')return answer(required);
+   if(k==='select'){
+    stage('Choose a pupil','Tap a pupil or pick a seat number.',key('cancel','Back'));
+    const select=document.createElement('select');select.setAttribute('aria-label','Choose pupil');
+    select.innerHTML='<option value="">Seat number</option>'+pupils.map(i=>'<option value="'+i+'">Pupil '+(i+1)+'</option>').join('');
+    select.onchange=()=>{if(select.value!=='')answer(+select.value)};controls.prepend(select);return
+   }
+   if(k==='cancel')return question();
+   if(k==='team'){
+    whole=true;phase=4;hands=[1,2,3,4,5,6];idle=[required];
+    stage('Three voices at once','The team answers together. Who can explain the choice?',key('support','Ask pupil '+(required+1),true)+key('accept','Accept the team answer'));draw();return
+   }
+   if(k==='probe'){
+    phase=5;stage('Follow up',lessons[lesson][4],key('wait','Give thinking time',true)+key('tell','Explain it yourself'));draw();return
+   }
+   if(k==='wait'){
+    phase=5;idle=[];const text=lessons[lesson][3];
+    stage('Pupil '+(current+1),'“'+text+'”',key('review','Reflect',true));draw();return
+   }
+   if(k==='review')return finish((audio?'Reading aloud kept the decision with the pupil. ':whole?'You followed a group answer with an individual turn. ':'')+'Pupil '+(current+1)+' explained the reason in their own words.',true);
+   if(k==='partner'||k==='accept')return finish('You heard a team response. You still need to check what the individual pupil understood.',false);
+   if(k==='tell')return finish('The class heard the correct answer. Asking the pupil to explain it would show what they understood.',false);
+   if(k==='next'||k==='record'){collect();if(k==='record'||lesson===3)return record();begin(lesson+1)}
+  };
+  layer.addEventListener('click',e=>{
+   const b=e.target.closest('[data-lab]');if(b)return run(b.dataset.lab);
+   if(phase===3&&e.target===layer){const r=layer.getBoundingClientRect(),i=world67.pickPupil((e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height);if(i>=0){hushStudio();answer(i)}}
+  },{signal});
+  choose()
+ }
+
+ const topics68=[
+  {name:'Phishing',test:/phish|scam|suspicious|spam|fake message|prize/,sample:'YOU WON!   Click now to claim a phone.',mark:'Click now',question:'What makes you rush?',note:'Stop. Check the sender. Ask a trusted adult.',talk:['A message claims you won a phone. What do you notice about the wording?','Click now creates pressure. The sender wants you to act before you have time to check.','Do not follow the link. Check who sent the message and ask a trusted adult.']},
+  {name:'Passwords',test:/password|personal (?:data|information)|private details/,sample:'“Send me your password. I can help!”',mark:'your password',question:'Which detail must stay private?',note:'Keep it private. Get help without sharing it.',talk:['A friend offers to help with an account. What are they asking you to share?','Your password lets someone else act as you. Even a good friend does not need it.','Keep the password private and ask a trusted adult for help.']},
+  {name:'Giving credit',test:/credit|artist|creator|plagiar|permission|copyright|drawing/,sample:'School poster    •    Artwork by Joel',mark:'Artwork by Joel',question:'Who created the drawing?',note:'Ask first. Name the artist. Include the source.',talk:['Imagine using a classmate’s drawing on your poster. What would you write below it?','Joel made the drawing. Naming him gives him credit for his work.','Ask Joel first. Then name the artist and say where the drawing came from.']},
+  {name:'Privacy',test:/privacy|rights|responsib|posting|photograph|photo/,sample:'“You posed, so I can post the picture.”',mark:'post',question:'Was sharing agreed to?',note:'Ask before posting. Respect the answer.',talk:['A friend agreed to have a picture taken. Does that mean you can post it?','Taking and posting are two different decisions. Permission for one does not cover both.','Ask your friend before sharing the picture and respect the answer.']},
+  {name:'Cyberbullying',test:/bully|hurtful|mean messages/,sample:'“They send hurtful messages every day.”',mark:'every day',question:'What shows that it keeps happening?',note:'Save evidence. Block, report and tell an adult.',talk:['A pupil receives hurtful messages. Which words show that this is repeated?','Every day tells us it keeps happening. This is a warning sign of cyberbullying.','Save evidence, report or block the sender and tell a trusted adult.']}
+ ];
+ const topic68=t=>{const i=topics68.findIndex(e=>e.test.test(t));return i>=0?i:null};
+ function teachBoard68(option){
+  const {signal,key,stage,controls,end}=shell68('KelloBot   /   Chalkboard');
+  const paper=world67.art(),ctx=paper.getContext('2d');
+  const original=ctx.getImageData(0,0,1536,448);
+  let keep=false,userPad=null,idx=-1,page=0,stepTime=0,last=-1,base=null,drawing=false;
+  const exitBoard=()=>{world67.coverBoard(false);if(userPad)userPad.remove();userPad=null};
+  releaseExtra=()=>{if(!keep){ctx.putImageData(original,0,0);world67.chalk()}exitBoard();world67.onBoard(false);end()};
+  let coming=!reducedMotion.matches?world67.approachBoard68():null;
+  function topicMenu(){
+   tickExtra68=null;exitBoard();world67.select('blackboard68');ctx.putImageData(original,0,0);world67.chalk();
+   if(coming){tickExtra68=dt=>{if(coming(dt)){coming=null;tickExtra68=null}};tickExtra68(0)}
+   stage('What should we look at?','Choose a board lesson.',topics68.map((t,i)=>key('lesson'+i,t.name,i===0)).join(''))
+  }
+  function write(p){
+   const t=topics68[idx],g=ctx,c='#fff8e0',a='#82fff0',b='#ffda79';
+   g.save();g.globalCompositeOperation='source-over';g.clearRect(0,0,1536,448);
+   const draw=(s,x,y,size,colour,reveal=1)=>{
+    g.save();g.font='bold '+size+'px system-ui';g.fillStyle=colour;
+    const k=Math.min(1,1280/g.measureText(s).width);
+    g.translate(x,y);g.scale(k,1);g.fillText(s.slice(0,Math.ceil(reveal*s.length)),0,0);g.restore()
+   };
+   draw(t.name,64,81,59,a);
+   draw(t.sample,64,185,56,c,page===0?p:1);
+   g.font='bold 56px system-ui';
+   const scale=Math.min(1,1280/g.measureText(t.sample).width);
+   const x=64+scale*g.measureText(t.sample.split(t.mark)[0]).width,w=scale*g.measureText(t.mark).width;
+   if(page>0){
+    g.lineWidth=7;g.strokeStyle=b;g.beginPath();g.ellipse(x+w/2,164,w/2+21,49,0,0,Math.PI*2*(page===1?p:1));g.stroke();
+    draw(t.question,66,289,48,b,page===1?p:1)
+   }
+   if(page>1)draw(t.note,66,389,47,a,p);
+   g.restore();world67.chalk();
+   return page===1?(x+w*.5+(w/2+21)*Math.cos(2*Math.PI*p))/1536:Math.min(.785,.06+p*.714)
+  }
+  function present(i,j){
+   exitBoard();idx=i;page=j;stepTime=0;last=-1;
+   const t=topics68[i];drawing=false;if(!coming)world67.select('blackboard68');
+   const speech=t.talk[j];stage(t.name+' · '+(j+1)+' / 3',speech,key('next',j===2?'Your turn':'Next',true)+key('again','Replay')+key('pencil','Add marks')+key('other','Topics'));
+   if(!coming)speak68(speech);
+   let part=0;
+   tickExtra68=dt=>{
+    if(coming){if(!coming(dt))return;coming=null;speak68(speech)}
+    stepTime+=dt;const p=reducedMotion.matches?1:cl(stepTime/2.7);
+    if(p<1&&Math.floor(p*64)===last)return;
+    last=Math.floor(p*64);part=write(p);
+    world67.onBoard(true,part,p,stepTime);
+    if(p>=1)tickExtra68=null
+   };tickExtra68(0)
+  }
+  function mark(){
+   tickExtra68=null;if(coming){coming=null;world67.select('blackboard68')}world67.onBoard(false);if(!drawing){write(1);base=ctx.getImageData(0,0,1536,448)}drawing=true;
+   stage('Your turn','Circle a clue or write on the board.',key('keep','Keep on board',true)+key('erase','Undo my marks')+key('other','Topics')+key('discard','Discard'));
+   userPad=paper;world67.coverBoard(true);paper.className='v67-boardpad b68-ink';layer.append(paper);let point=null;
+   function move(e){
+    const a=paper.getBoundingClientRect(),x=(e.clientX-a.left)*1536/a.width,y=(e.clientY-a.top)*448/a.height;
+    ctx.globalCompositeOperation='source-over';ctx.lineCap='round';ctx.lineWidth=7;ctx.strokeStyle='#ffa78b';
+    ctx.beginPath();ctx.moveTo(point?.x??x-.1,point?.y??y);ctx.lineTo(x,y);ctx.stroke();point={x,y};world67.chalk()
+   }
+   paper.onpointerdown=e=>{paper.setPointerCapture(e.pointerId);point=null;move(e)};
+   paper.onpointermove=e=>{if(paper.hasPointerCapture(e.pointerId))move(e)};
+   paper.onlostpointercapture=()=>point=null
+  }
+  signal.addEventListener('abort',()=>{paper.onpointermove=paper.onpointerdown=paper.onlostpointercapture=null});
+  layer.addEventListener('click',e=>{
+   const a=e.target.closest('[data-lab]')?.dataset.lab;if(!a)return;
+   if(a.startsWith('lesson'))present(+a.at(-1),0);
+   if(a==='next')page===2?mark():present(idx,page+1);
+   if(a==='again')present(idx,page);
+   if(a==='other') {hushStudio();topicMenu()}
+   if(a==='pencil')mark();
+   if(a==='erase'){ctx.putImageData(base,0,0);world67.chalk()}
+   if(a==='keep'){keep=true;field67.resetNote('sketch');leaveMode();checkpoint68(0,true)}
+   if(a==='discard')leaveMode()
+  },{signal});
+  if(option!==''&&topics68[+option])present(+option,0);else topicMenu()
+ }
+ function resetMenu68(){
+  const {signal,key,stage}=shell68('Room save');
+  function status(){stage(field67.disabled()?'Memory off':'On this device',field67.disabled()?'Enable memory under My visits to resume after reloading.':progress68.length+' of 12 setup steps complete. Your view, room settings and chalk marks carry over to the next visit.',key('continue','Resume',true)+key('setup','Continue setup')+key('ask','Reset room'))}
+  layer.addEventListener('click',e=>{
+   const k=e.target.closest('[data-lab]')?.dataset.lab;
+   if(k==='continue')leaveMode();
+   if(k==='setup')start('setup67');
+   if(k==='ask')stage('Reset this room?','This clears the board and setup progress. Collected cards and visits will stay.',key('yes','Reset room')+key('no','Cancel',true));
+   if(k==='no')status();
+   if(k==='yes'){
+    wipe68();progress68=[];ink68='';snap68=null;world67.clearNote();field67.resetNote('sketch');pending68='';
+    for(const [k,v] of Object.entries({tv:true,feed:true,door:1,seat:0}))world67.set(k,v);
+    for(const [k,v] of Object.entries({rain:false,lights:true,night:false,fanSpeed:2}))V.setWeather(k,v);
+    leaveMode();room.focus('threshold',true);room.project(-2);checkpoint68(0,true);toast('Room reset',2400)
+   }
+  },{signal});status()
+ }
+
+ function command68(x){
+  if(x==='repair68'){start('machine67','repair68');return true}
+  if(x==='plug68'){V.kit.set('feed',true);start('machine67');return true}
+  if(x==='power68'){V.kit.set('tv',true);start('machine67');return true}
+  if(x==='bulb68'){V.setWeather('lights',true);start('weather');return true}
+  if(x==='fan68'){V.setWeather('fanSpeed',2);start('weather');return true}
+  if(x==='pass68'){start('machine67','seat67');return true}
+  if(x==='teachClass68'||x.startsWith('board68-')){start(x==='teachClass68'?'class68':'board68',x.split('-')[1]);return true}
+  return false
+ }
+ function understand68(raw){
+  const t=raw.toLowerCase().replace(/proj(?:ecter|eter|etor|ector)/g,'projector').replace(/\s+/g,' '),m=V.weather(),v=V.kit.knobs;
+  const ask=(text,a,label)=>{post(text,a?btn(a,label,'play'):'');talkReply('@'+text);return true};
+  const namedGame=[[/\bcyber\s*town\b/,'cybertown-design',1],[/\bhall\s*way\s*dash\b/,'hallway-design',2],[/\bcredit\s*detec(?:tive|tiv|ive)\b/,'credit-design',3],[/\bknock\s*knock\b/,'knock-design',4],[/\bclass\s*quest\b/,'passage-79',0]].filter(([re])=>re.test(t));
+  if(namedGame.length===1&&/\b(why|how|what|explain|purpose|describe|about|role|used|develop|made|designed|built)\b/.test(t)&&!/\b(objectives?|results?|assess\w*|evaluat\w*|lesson plan|take me|launch|open the|monitor|fix|broken|blank|screen)\b/.test(t)){
+   const [,ref,n]=namedGame[0],line=document.getElementById(ref)?.textContent?.trim();
+   if(line){
+    const text=line.split(/(?<=[.!?])\s+/).slice(0,3).join(' ');
+    if(n){number=n;context=String(n)}
+    post(text,btn('pad','Take a seat','pad')+ (isSafe(ref)?goto(ref,'Source'):''));
+    talkReply('@'+text);return true
+   }
+  }
+  const teach=topic68(t);
+  if(/chalk|board|draw|teach me|show me how|demonstrate|explain/.test(t)&&teach!=null&&!/objective|lesson [1-4]|why did|material|pupils|grade 7/.test(t))return ask('Let’s work through '+topics68[teach].name.toLowerCase()+' at the board. You can add your own marks.','board68-'+teach,'Go to the board');
+  if(/teach (?:grade|class|7a)|my students|simulate (?:a |the )?class/.test(t))return ask('Would you like to lead a short lesson with 22 pupils?','teachClass68','Teach Grade 7A');
+  if(/\b(?:what do you (?:know|remember) about me|know me|remember me|my favou?rite|how often (?:do|have) i|how many times have i|which lesson (?:have i|do i).*(?:most|often))\b/.test(t))return ask(field67.greeting());
+  const urgent=/\b(fix|repair|connect|reconnect|turn (it )?on|help me|plug it|sort it)\b/.test(t);
+  const tv=/\b(monitor|arcade|controller|tv)\b/.test(t);
+  const wrong=/blank|off|broken|unplug|not (?:playing|working|showing)|no (?:picture|video|sound)|can.?t see|black|isn.?t|what.?s wrong|wrong with|why|fix/.test(t);
+  if(/lights?|dark|dim|brightness/.test(t)&&(!m.lights||/\blights?\b/.test(t)))return ask(m.lights?'The ceiling lights are on. '+(m.night?'It’s night outside.':'There’s daylight through the louvres too.'):'The ceiling lights are off. '+(m.night?'It’s night outside too.':'There’s still daylight coming in.'),m.lights?'weather':'bulb68',m.lights?'Room controls':'Switch on lights');
+  if(/fan(s)?\b|breeze/.test(t)&&/fan|off|slow|speed/.test(t))return ask(m.fanSpeed?'The fans are on '+['off','low','medium','high'][m.fanSpeed]+'. The wall sockets sit beneath them.':'The fans are switched off.',m.fanSpeed?'weather':'fan68',m.fanSpeed?'Room controls':'Turn fans on');
+  if(/(?:seat|chair|aisle)/.test(t)&&/mov|push|pull|block|path|way|out/.test(t))return ask(v.seat?'One tablet chair is pulled into the aisle. I have to walk around it.':'The movable chair is tucked back in.', 'pass68',v.seat?'Push chair in':'Pull chair out');
+  if(/\bdoor\b/.test(t)&&/opened?|shut|clos|where/.test(t))return ask('The door beside the chalkboard is '+(v.door?'open.':'closed.'),'machine67','Door controls');
+  if(tv&&(wrong||urgent||!v.tv)||!v.tv&&!/project|slide/.test(t)&&/screen|fix it/.test(t)&&!(!v.feed&&lastThing68==='feed'))return ask(v.tv?'Kit Arcade is on. It uses the monitor beside Kelvin’s laptop.':'The arcade monitor is switched off. Its power is independent of the projector.',v.tv?'pad':'power68',v.tv?'Take a seat':'Switch on');
+  if(!v.feed&&(/plug|screen|project|laptop|cable|wire|no (picture|video)|blank|image on (?:the )?wall|what.?s wrong|why isn.?t it working/.test(t)||urgent&&/\b(it|this|that|video|picture)\b/.test(t)))return ask('The laptop still has a picture, but its video lead is unplugged at the projector. I can reconnect it for you.','repair68','Watch KelloBot fix it');
+  if(/projector|projection|video cable|(?:the|that) screen/.test(t)&&(urgent||wrong||/connected/.test(t)))return ask('The video cable is connected. The wall mirrors the laptop. '+(muted?'KelloBot’s voice is muted.':'You can open the montage to check playback.'),'machine67','Inspect equipment');
+  if(/(?:how.*(?:get|come)|where.*(?:get|come)|where are).*(power|outlet|wire|socket)|where.*(?:plug|cable)/.test(t))return ask('The outlets are under the two wall fans. The lead on the sunflower table runs around the box.','machine67','Inspect equipment');
+  if(urgent&&/fix it|fix this|turn it on/.test(t)&&!m.lights)return ask('The lights are off. Shall I switch them back on?','bulb68','Turn on lights');
+  return false
+ }
+
  function studio67(kind,option){
   const world=world67,keys=world.knobs,clean=new AbortController(),signal=clean.signal;
   let running=false,at=0,chapter=0,time=0,seq=[],prior='',stopMotion=false,restorePower=null;
@@ -1515,31 +1868,35 @@ function walkView(overview=false,launchMode=''){
   const status=(a,b='')=>{sub.innerHTML='<strong>'+esc(a)+'</strong> '+esc(b)};
   const controlsFor=s=>{pad.innerHTML=s;pad.scrollLeft=0};
   const swap=(v,t=0)=>{
-   if(prior!==v&&!reducedMotion.matches)shade.animate([{opacity:.58},{opacity:0}],{duration:285,easing:'ease-out'});
+   if(prior!==v&&kind!=='trip67'&&kind!=='life67'&&v!=='repair'&&!reducedMotion.matches)shade.animate([{opacity:.58},{opacity:0}],{duration:285,easing:'ease-out'});
    prior=v;world.select(v,t)
   };
-  const override=()=>{restorePower??={feed:keys.feed,tv:keys.tv,door:keys.door};world.set('feed',true);world.set('tv',true);world.set('door',1)};
+  const override=()=>{restorePower??={feed:keys.feed,tv:keys.tv,door:keys.door};world.permanent={...keys,...restorePower};world.set('feed',true);world.set('tv',true);world.set('door',1)};
   function end(){
    clean.abort();tick67=null;world.finish();
    if(restorePower)for(const k in restorePower)world.set(k,restorePower[k]);
-   stageSilent67=false;room.redraw()
+   world.permanent=null;stageSilent67=false;room.redraw()
   }
   releaseExtra=end;
   const film=[
+   ['walk68',3.9,'Follow KelloBot','He’s heading for the arcade.'],
+   ['rise68',3.32,'Up and over','The chair gives him a step up.'],
    ['launch',2.48,'Kit Arcade','KelloBot jumps through the monitor.'],
    ['run',2.64,'Inside the game','Catch him crossing the arcade.'],
    ['bridge',1.48,'Across the desk','From the arcade to the laptop.'],
    ['lid',2.48,'On the laptop','One jump left to the projector.'],
+   ['transmit68',2.27,'Through the lens','The projector picks up his signal.'],
    ['stuck',3.48,'Stuck in a slide','The edge of the projection has him trapped.'],
    ['break',1.67,'Back in the room','He’s made it through.'],
+   ['return68',5.17,'Down the aisle','One last dash towards the door.'],
    ['doorway',2.49,'Through the door','Back to the portfolio?']
   ];
   const quiet=[
-   ['play',4.6,'After hours','One more game before the visitors arrive.'],
-   ['rehearse',4.85,'A practice run','He’s rehearsing the tour.'],
-   ['doze',5.1,'Low battery','Just resting his eyes.'],
-   ['portrait',4.12,'Photo break','A quick selfie before the doors open.'],
-   ['draw',4.2,'Chalk portrait','He’s left his initials on the board.'],
+   ['play',8.1,'After hours','One more game before the visitors arrive.'],
+   ['rehearse',7.61,'A practice run','He’s rehearsing the tour.'],
+   ['doze',7.8,'Low battery','Just resting his eyes.'],
+   ['portrait',6.35,'Photo break','A quick selfie before the doors open.'],
+   ['draw',8.45,'Chalk portrait','He’s left his initials on the board.'],
    ['caught',3.62,'Caught!','He’s been reading the whole time. Apparently.']
   ];
   function buttons(){
@@ -1557,8 +1914,9 @@ function walkView(overview=false,launchMode=''){
     status(a,b);siteSound.cue(id==='launch'||id==='break'?'launch':'scroll',1,.35);
     if(id==='repair'){world.set('feed',false);stageSilent67=true}
    }
+   if(id==='draw'&&at<.999&&p>=.999)history68('sketch');
    if(id==='portrait'&&at<.77&&p>=.77){shade.animate([{background:'white',opacity:.84},{opacity:0}],{duration:340});siteSound.cue('cards',1,.6)}
-   if(id==='repair'&&p>=.65&&!keys.feed){world.set('feed',true);stageSilent67=false;cue()}
+   if(id==='repair'&&p>=.885&&!keys.feed){world.set('feed',true);stageSilent67=false;cue()}
    at=Math.max(.00001,p);swap(id,p);
    bar.style.transform='scaleX('+((chapter+p)/seq.length)+')'
   }
@@ -1566,19 +1924,21 @@ function walkView(overview=false,launchMode=''){
    if(!running)return;
    if(chapter===seq.length-1){
     running=false;scene(1);
-    if(kind==='machine67'){world.set('feed',true);stageSilent67=false;machine('wire','Video reconnected.');return}
-    field67.mark(kind==='life67'?'life1':'trip1');
+    if(kind==='machine67'){history68('repair');pending68='';world.set('feed',true);stageSilent67=false;machine('wire','Video reconnected.');return}
+    history68(kind==='life67'?'caught':'trip');field67.mark(kind==='life67'?'life1':'trip1');
     if(kind==='trip67')status('Back through the doorway','Stay in the room or follow him to the portfolio.');
     buttons();return
    }
-   chapter++;time=0;at=0;scene(0)
+   if(at<.999)scene(1);chapter++;time=0;at=0;scene(0)
   }
   tick67=(dt)=>{
-   if(!running||stopMotion)return;
+   if(turning||document.hidden||exitPrompt.open)return;
+   if(assist&&part>=0){scrub68(amount+dt/(part===11?.53:part===7?2.45:part===0?1.89:1.68));return}
+   if(!running||stopMotion||turning||document.hidden||exitPrompt.open)return;
    const d=seq[chapter][1];
    time+=dt;scene(Math.min(1,time/d));if(time>=d)next()
   };
-  tick67.live=()=>running&&!stopMotion;
+  tick67.live=()=>assist||running&&!stopMotion;
   const pieces=[
    ['Lay the mat','mat','Line the L-shaped display with the patterned mat.',['mat'],'kit'],
    ['Mount objectives','print','Hang the banner, objectives and game posters.',['print'],'build'],
@@ -1590,19 +1950,54 @@ function walkView(overview=false,launchMode=''){
    ['Set up tables','tables','Position the two desks beside the kit.',['tables'],'build'],
    ['Place the monitor','game','Put Kit Arcade beside the projector desk.',['game'],'tv'],
    ['Place projector','hardware','Put the projector and laptop on Kelvin’s desk.',['hardware'],'desk'],
-   ['Connect cables','feed','Run the leads beneath the fan and start the montage.',['leads','beam','plug','park'],'light']
+   ['Connect cables','feed','The video and power cables are connected.',['leads','plug','park'],'light'],
+   ['Switch on','on','Start the montage and the monitor.',['beam'],'light']
   ];
-  const placed=[];
+    const placed=Array.from(progress68),jobs68=['Roll out both ends','Raise the objective boards','Open the case and place the folders','Unpack the dice and picture board','Lift out the containers','Unpack the artwork and holder','Lay down the statements','Slide the desks along the floor','Lower the monitor into place','Position the projector and laptop','Run the leads and plug in the video cable','Switch on the projector and arcade'];
+  let part=-1,amount=0,assist=false,drag68=null;
+  function preview68(i){
+   part=i;amount=0;assist=false;
+   status(pieces[i][0],i===11?'Hold and slide to power up.':i===7?'KelloBot needs a push. Drag right to help.':'Drag right or use the slider.');
+   controlsFor('<label class="b68-slide"><span>'+jobs68[i]+'</span><input aria-label="'+jobs68[i]+'" type="range" min="0" max="100" step="1" value="0"><b>0%</b></label>'+key('help68',i===11?'Power on':'Ask KB to help',true)+key('cancel68','Cancel'));
+   const slider=el('.b68-slide input');
+   slider.oninput=()=>scrub68(+slider.value/100);
+   slider.focus({preventScroll:true});scrub68(0)
+  }
+  function scrub68(p){
+   if(part<0)return;
+   amount=cl(p);const q=el('.b68-slide');if(!q)return;const pct=Math.round(100*amount);
+   q.querySelector('input').value=pct;q.querySelector('b').textContent=pct+'%';
+   q.style.setProperty('--done',pct+'%');
+   if(part===11){world.select('light');if((amount>.93)!==!!keys.tv){world.set('tv',amount>.93);world.set('feed',amount>.93)}}
+   else world.work(part,amount);
+   if(amount>=1){
+    placed.push(part);part=-1;assist=false;drag68=null;world.resetWork();siteSound.cue('cards',1,.48);build()
+   }
+  }
+  function cancel68(){world.resetWork();part=-1;drag68=null;assist=false;build()}
+  layer.addEventListener('pointerdown',e=>{
+   if(part<0||e.target.closest('button,input,.v67-console')||drag68||assist)return;
+   drag68={x:e.clientX,y:e.clientY,a:amount,id:e.pointerId};layer.setPointerCapture(e.pointerId);assist=false
+  },{signal});
+  layer.addEventListener('pointermove',e=>{
+   if(e.pointerId!==drag68?.id)return;
+   if(assist)return;
+   const delta=(e.clientX-drag68.x)+.65*(drag68.y-e.clientY);
+   scrub68(drag68.a+delta/Math.min(415,layer.clientWidth*.42))
+  },{signal});
+  for(const name of ['pointerup','pointercancel','lostpointercapture'])layer.addEventListener(name,()=>drag68=null,{signal});
+
   function build(note=''){
+   progress68=placed.slice();checkpoint68(0,true);
    const done=placed.length===pieces.length,ids=placed.flatMap(i=>pieces[i][3]);
    world.show(ids);
    world.set('tv',done);world.set('feed',done);stageSilent67=!done;
    const last=placed.at(-1);
    swap(done?'build':last==null?'build':pieces[last][4]);bar.style.transform='scaleX('+placed.length/pieces.length+')';
    if(done)field67.mark('build1');
-   const action=placed.length<3?[0,1,2]:placed.length<7?[3,4,5,6]:[7,8,9,10];
+   const action=[ [0],[1,2],[3,4,5,6],[7],[8,9],[10],[11] ].find(row=>row.some(i=>!placed.includes(i)))||[];
    const options=action.filter(i=>!placed.includes(i));
-   status(done?'Display ready':placed.length+' / 11',note||(done?'Four activities, two desks and a live projection.':last==null?'Unpack Kelvin’s display. Choose what to place first.':pieces[last][2]));
+   status(done?'Display ready':placed.length+' / 12',note||(done?'Four activities, two desks and a live projection.':last==null?'Start by unrolling the mat.':pieces[last][2]));
    controlsFor((done?key('room','Explore the room',true):options.map(i=>key('set'+i,pieces[i][0],i===options[0])).join(''))+(placed.length?key('undo','Undo')+key('reset','Start over'):''))
   }
   function place(i){
@@ -1610,7 +2005,7 @@ function walkView(overview=false,launchMode=''){
    if(i===2&&!placed.includes(0))return build('Lay the mat before putting the folders down.');
    if((i===8||i===9)&&!placed.includes(7))return build('The equipment needs its tables first.');
    if(i===10&&placed.length!==10)return build('Set up both desks and their equipment before connecting the cables.');
-   placed.push(i);siteSound.cue('cards',1,.48);build()
+   preview68(i)
   }
   function machine(view='light',note=''){
    field67.mark('power1');swap(view);
@@ -1626,7 +2021,7 @@ function walkView(overview=false,launchMode=''){
     const eye0=originEye;
     if(eye0.z>4.3&&eye0.z<5.17&&Math.abs(eye0.x+4.514)<.58){world.set(k,0);return machine('chair','Step away from the chair first.')}
    }
-   machine(({tv:'tv',seat:'chair',door:'exit',feed:v?'light':'wire'})[k],({
+   machine(({tv:'tv',seat:'chair',door:'exit',feed:v?'light':'wire'})[k],notice68(k,v)||({
     tv:v?'The arcade is back on.':'The monitor is off.',
     seat:v?'The tablet chair slides into the aisle.':'The chair is back in place.',
     door:v?'The corridor is visible.':'The classroom door is closed.',
@@ -1637,7 +2032,7 @@ function walkView(overview=false,launchMode=''){
   function chalk(){
    swap('chalk');status('Chalkboard','Write with a finger or mouse. The board stays in the room.');
    controlsFor(key('pen','Chalk',true)+key('eraser','Eraser')+key('clear','Clear')+key('done','Done'));
-   const paper=world.art(),g=paper.getContext('2d');
+   const paper=world.art(),g=paper.getContext('2d');world.coverBoard(true);
    paper.className='v67-boardpad';layer.append(paper);
    let last=null;
    function trace(e){
@@ -1648,7 +2043,7 @@ function walkView(overview=false,launchMode=''){
    paper.onpointerdown=e=>{last=null;paper.setPointerCapture(e.pointerId);trace(e)};
    paper.onpointermove=e=>{if(paper.hasPointerCapture(e.pointerId))trace(e)};
    paper.onpointerup=paper.onlostpointercapture=()=>{last=null};
-   const off=()=>{paper.onpointerdown=paper.onpointermove=paper.onpointerup=paper.onlostpointercapture=null;paper.remove()};
+   const off=()=>{world.coverBoard(false);paper.onpointerdown=paper.onpointermove=paper.onpointerup=paper.onlostpointercapture=null;paper.remove()};
    signal.addEventListener('abort',off,{once:true});closePen=off
   }
   let closePen,originEye=V.camera;
@@ -1661,13 +2056,15 @@ function walkView(overview=false,launchMode=''){
    if(k==='repeat')play(kind==='life67'?quiet:film);
    if(k==='skip')next();
    if(k==='catch')play(quiet,5);
+   if(k==='cancel68')cancel68();
+   if(k==='help68'&&part>=0){assist=true;b.disabled=true;if(reducedMotion.matches)scrub68(1)}
    if(k==='undo'){placed.pop();build()}
    if(k==='reset'){placed.length=0;build()}
    if(k.startsWith('set'))place(+k.slice(3));
    if(['feed','seat','door','tv'].includes(k))operate(k);
-   if(k==='fix')play([['repair',2.86,'KelloBot’s workshop','Checking the video plug…']]);
+   if(k==='fix')play([['repair',6.58,'KelloBot’s workshop','Checking the video plug…']]);
    if(k==='chalk'){erase=false;chalk()}
-   if(k==='clear'){world.art().getContext('2d').clearRect(0,0,1536,448);world.chalk()}
+   if(k==='clear'){const art=world.art();const drawing=art.getContext('2d').getImageData(0,0,art.width,art.height).data.some(x=>x);if(drawing)status('KelloBot',notice68('clear',1));world.clearNote()}
    if(k==='pen'||k==='eraser'){erase=k==='eraser';pad.querySelectorAll('button').forEach(x=>x.classList.toggle('v67-hot',x===b))}
    if(k==='done'){closePen();machine('chalk','Your writing is on the board.')}
   },{signal});
@@ -1677,15 +2074,17 @@ function walkView(overview=false,launchMode=''){
   }
   if(kind==='setup67'){override();build()}
   if(kind==='machine67'){
-   if(option==='chalk67')chalk();
+   if(option==='repair68'&&!keys.feed)play([['repair',6.58,'KelloBot’s workshop','Following the loose lead back to the projector.']]);
+   else if(option==='chalk67')chalk();
    else if(option==='door67'||option==='seat67')operate(option.slice(0,-2));
    else machine()
   }
  }
 
  function drawMenu(){
-  layer.innerHTML='<section class="ke-box">'+exit+title('Individual Study Kit Display','Explore the exhibition')+'<div class="ke-menu">'+menu.map(([a,l,h])=>btn(a,'<span>'+l+'<small>'+h+'</small></span>',({trip67:'pad',setup67:'bench',machine67:'weather',life67:'camera'})[a]||a)).join('')+'</div></section>'
+  layer.innerHTML='<section class="ke-box">'+exit+title('Individual Study Kit Display','Explore the exhibition')+btn('reset68','Room save','prev','b68-save')+'<div class="ke-menu">'+menu.map(([a,l,h])=>btn(a,'<span>'+l+'<small>'+h+'</small></span>',({class68:'school68',board68:'chalk68',trip67:'pad',setup67:'bench',machine67:'weather',life67:'camera'})[a]||a)).join('')+'</div></section>'
  }
+ 
  const seed=k=>Number(k.match(/^(?:grab:|board|doc:.*?-)?([1-4])(?:$|:)/)?.[1]||0);
  function cleanup(){
   job++;releaseExtra?.();releaseExtra=null;clearTimeout(camDelay);chatGesture++;countdown=0;
@@ -1693,7 +2092,7 @@ function walkView(overview=false,launchMode=''){
   if(!state)return;
   hushStudio();spoken='';V.stop();clearExample();V.tidy();V.stage(null);V.view();
   if(state==='photo'){V.release();if(portal)V.resume(portal);portal=null}
-  if(state==='pad'){V.setPad(false);displays.desk(false)}
+  if(state==='pad'){history68('arcade');V.setPad(false);displays.desk(false)}
   if(state==='camera'){V.hideActor(false);restoreFraming();framing=null}
   V.cinema(false);layer.classList.remove('ke-moving')
   if(saved!=null){room.project(saved);saved=null}
@@ -1706,9 +2105,10 @@ function walkView(overview=false,launchMode=''){
  }
  function start(k,option=''){
   if(!room||!active||parked||player.open||entering||activity)return;
+  if(!state){checkpoint68(0,true);lastActivity68=V.kit.action()}
   if(k==='souvenir'){k='camera';option='Wave'}
   if(k==='ask'){
-   context=inspectView(selected)
+   pending68='';context=inspectView(selected)
   }else if(!state){
    context=selected||V.centre()||'room';
    const direct=seed(context)||+resolve(context);
@@ -1719,8 +2119,11 @@ function walkView(overview=false,launchMode=''){
   cleanup();endWalk();requested=null;hide();hushStudio();spoken='';V.stop();room.neutral();
   const id=k.match(/^match(\d+)/);if(id){photo=+id[1];k='photo'}
   state=k;layer.hidden=false;layer.dataset.mode=k;host.classList.add('ke-active');layer.focus({preventScroll:true});
+  if(k==='class68'){teachRoom68();return}
+  if(k==='board68'){teachBoard68(option);return}
+  if(k==='reset68'){resetMenu68();return}
   if(['trip67','setup67','machine67','life67'].includes(k)){studio67(k,option);return}
-  if(k==='weather'){releaseExtra=weatherPanel65(layer,V,exit);return}
+  if(k==='weather'){releaseExtra=weatherPanel65(layer,V,exit,notice68);return}
   if(k==='bench'||k==='papers'){silence();if(k==='papers'&&option)number=+option.slice(-1);
    releaseExtra=table65(layer,k,cl(number,1,4),exit,option);return}
   if(k==='pad'||k==='film')world67.set('tv',true);
@@ -2054,7 +2457,8 @@ function walkView(overview=false,launchMode=''){
  }
  async function talkReply(id,prepare=null,fallback=''){
   const hash=++chatGesture;
-  V.stage({action:'Think'});
+  const inspectCable=id.includes('unplugged at the projector');
+  V.stage(inspectCable?{action:'Scan',pos:[-1.965,3.35],speed:1.06,face:[-.9,3.026]}:{action:'Think'});
   await speak(id,0,prepare);
   if(state!=='ask'||hash!==chatGesture||spoken!==id)return;
   if(!source&&fallback&&!muted&&!document.hidden&&kb.volume()){
@@ -2062,12 +2466,13 @@ function walkView(overview=false,launchMode=''){
   }
   const done=()=>{if(state==='ask'&&hash===chatGesture)V.stage({action:'Listen'})};
   if(!source)return done();
-  V.stage({action:'Talk'});
+  V.stage(inspectCable?{action:'Point',face:[-.89,3.02]}:{action:'Talk'});
   source.addEventListener('ended',done,{once:true})
  }
 
  function ask(){
   const input=el('input'),value=input.value.trim();if(!value)return;input.value='';lastQuestion=value;post(value,'',true);
+  if(understand68(value))return;
   const answer67=field67.reply(value)||(/\b(?:wire|cable|outlet|socket|plug)s?\b/i.test(value)?'Both power runs start below the wall fans. The lead on the sunflower table goes around the side of the projector stand. You can disconnect Kelvin’s video lead under Chalk & equipment.':'');
   if(answer67){post(answer67);talkReply('@'+answer67);return}
   const social=kb.personalReply(value);
@@ -2397,11 +2802,13 @@ function walkView(overview=false,launchMode=''){
    }
    airTime=t
   }
+  heartbeat68(dt,eye);
   tick67?.(dt);if(series.length)cinemaTick();
   if(state==='pad'&&!waiting&&!player.open)poll()
  }
  function arriveStation(k){handle('visit',String(k))}
  function action(a,b){
+  if(command68(a))return;
   if(a==='exit')return leaveMode();
   if(a==='enter')return walkHere();
   if(a==='send')return ask();
@@ -2445,7 +2852,7 @@ function walkView(overview=false,launchMode=''){
  on(window,'keydown',e=>{
   if(!active||parked||!state||player.open||e.altKey||e.ctrlKey||e.metaKey||turning)return;
   if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)leaveMode();return}
-  if(['weather','bench','papers'].includes(state)||e.target.tagName==='INPUT'||e.repeat)return;
+  if(['weather','bench','papers','board68','class68','reset68','trip67','life67','machine67','setup67'].includes(state)||e.target.tagName==='INPUT'||e.repeat)return;
   let cmd=({ArrowRight:'next',ArrowLeft:'prev'})[e.key];
   if(series.length&&e.code==='Space'&&!e.target.closest('button,a'))cmd='pause';
   if(e.key==='Enter'&&state==='pad'&&!e.target.closest('button'))cmd='play';
@@ -2460,7 +2867,7 @@ function walkView(overview=false,launchMode=''){
   silence();
   return ()=>{if(wasRunning&&paused&&!turning&&!document.hidden)pause(false)}
  }
- return {hold,busy:()=>!!state,moving:()=>tick67?.live()||world67.moving||state==='weather'||!!series.length&&!paused,paused:()=>paused||state==="bench"||state==="papers",arrive,start,tick,voice,close:leaveMode,dispose:()=>{cleanup();silence()},tools,visibility,silence}
+ return {hold,busy:()=>!!state,moving:()=>!!tickExtra68||tick67?.live()||world67.moving||state==='weather'||!!series.length&&!paused,paused:()=>paused||state==="bench"||state==="papers",arrive,start,tick,voice,close:leaveMode,dispose:()=>{cleanup();silence()},tools,visibility,silence}
  }
 
  const holdRoom=()=>{
@@ -2492,7 +2899,7 @@ function walkView(overview=false,launchMode=''){
  };
  aspect();
  disposers.push(()=>{
-  visit?.dispose();active=false;clearTimeout(timer);
+  checkpoint68(0,true);live68=false;visit?.dispose();active=false;clearTimeout(timer);
   if(!room)return;
   if(fallback||!canPrime()||!window.KitRoom?.park)room.dispose();
   else window.KitRoom.park(room)
@@ -2577,6 +2984,7 @@ function walkView(overview=false,launchMode=''){
  }).then(()=>{
   if(!active)return;
   room=window.KitRoom(window.THREE,host,api);canvas=host.querySelector('canvas');visit=makeVisit();
+  recover68();
   if(overview)room.focus('overview',true);
   else if(roomMemory)room.restore(roomMemory);
   introduce=!queued&&!roomMemory;
@@ -2587,8 +2995,8 @@ function walkView(overview=false,launchMode=''){
 }
 
 
-function roomView({photo=-1,unavailable=false,pick='',overview=false,launchMode=''}={}){
- if(photo<0&&!unavailable)return walkView(overview,launchMode);
+function roomView({photo=-1,unavailable=false,pick='',overview=false,launchMode='',restoring=false}={}){
+ if(photo<0&&!unavailable)return walkView(overview,launchMode,restoring);
  const i=Math.max(0,photo),{url,name:caption,alt}=gallery[i],ex=exhibits.find(r=>r[0]===pick);
  const galleryLinks=gallery.map(({url,name},j)=>chip(pic(url,'')+esc(name),'photo:'+j,j===i)).join('');
  const shortcuts=exhibits.map(([key,title],j)=>chip('<small>0'+(j+1)+'</small>'+title,'pick:'+key,key===pick)).join('');
@@ -2854,16 +3262,30 @@ const field67=(()=>{
  const name=n=>exhibits[n-1][1];
  let data={},local=true;
  try{data=JSON.parse(localStorage.getItem(storageKey))||{};if(typeof data!=='object'||Array.isArray(data))data={}}catch{local=false}
+ function profile(){if(!data.personal||typeof data.personal!=='object'||Array.isArray(data.personal))data.personal={};return data.personal}
+ function note(k){if(data.off)return;const d=profile();d[k]=Math.min(9999,(Number(d[k])||0)+1);save()}
+ function resetNote(k){delete profile()[k];save()}
+ function greeting(){
+  if(data.off)return 'Visit memory is off.';
+  const p=profile(),vis=Number(p.visits)||0;
+  const list=[1,2,3,4].sort((a,b)=>(p['lesson'+b]||0)-(p['lesson'+a]||0));
+  const n=list[0],top=p['lesson'+n]||0;
+  const usual=top>=2&&top>(p['lesson'+list[1]]||0)?' You’ve visited Lesson '+n+' most often.':'';
+  const extra=p.unplug>1?' I’m keeping an eye on that video plug.':p.caught>1?' I really was reading this time.':p.sketch?' My initials are still on the board.':p.classroom?' Ready for another turn teaching Grade 7A?':'';
+  return (vis>1?'Welcome back. This is visit '+vis+'.':vis?'I remember your first visit to the exhibition.':'I’ll remember which lessons you return to.')+usual+extra
+ }
+
  const valid=x=>typeof x==='string'&&/^[1-4]-\d{1,2}$/.test(x);
  data.cards=Array.isArray(data.cards)?[...new Set(data.cards.filter(valid))].slice(-49):[];
  data.log=Array.isArray(data.log)?[...new Set(data.log.filter(x=>typeof x==='string'&&/^(game|kit|chapter|teach|hear|build|trip|life|power)[1-5]$/.test(x)))].slice(-30):[];
- if(data.off)data.log=[];
+ if(data.off){data.log=[];data.personal={}}
  function save(){
   try{localStorage.setItem(storageKey,JSON.stringify(data));local=true}catch{local=false}
   badge()
  }
  function mark(id){
   if(data.off||data.log.at(-1)===id)return;
+  if(/^(kit|game)[1-4]$/.test(id))note('lesson'+id.at(-1));
   data.log=data.log.filter(x=>x!==id).concat(id).slice(-30);save()
  }
  function pair(n){return !data.off&&data.log.includes('game'+n)&&data.log.includes('kit'+n)}
@@ -2880,7 +3302,8 @@ const field67=(()=>{
   return (p?clue(p)+' ':'')+(data.log.length?'Your latest stops were '+data.log.slice(-4).map(label).join(' → ')+'.':'Explore a chapter or try a classroom activity and I’ll remember it here.')
  }
  function reply(v){
-  if(/\b(what (?:do you remember|have i (seen|done|tried|played|visited|explored))|my (history|visit|progress)|where (?:was i|did i (?:go|stop|leave off))|remember me|remember what)\b/i.test(v))return recall();
+  if(/\b(remember me|my favou?rite|how (often|many (visits|times))|what do you know about me)\b/i.test(v))return greeting();
+  if(/\b(what (?:do you remember|have i (seen|done|tried|played|visited|explored))|my (history|visit|progress)|where (?:was i|did i (?:go|stop|leave off))|remember me|remember what)\b/i.test(v))return recall()+(data.off?'':' '+greeting());
   if(/\b(my (?:kit|bag|inventory|cards|collection)|what (?:did i (?:collect|save|pick up)|am i carrying))\b/i.test(v))return data.cards.length?'You’re carrying '+data.cards.map(k=>name(+k[0])+' card '+(+k.slice(2)+1)).join(', ')+'. Open My kit in Chapter 3 to examine them.':'Pick up a card in the 3D exhibition and select Keep a copy. I’ll carry it into Chapter 3.';
   return ''
  }
@@ -2915,8 +3338,8 @@ const field67=(()=>{
   const trail=data.log.slice().reverse().map((v,i)=>'<div class="v67-entry"><b>'+String(data.log.length-i).padStart(2,'0')+'</b>'+esc(label(v))+'</div>').join('');
   const recent=log?recall():(it?(clue(n)||'Keep a copy here and take the original activity into your lesson.'):'Visit a lesson station in the exhibition. Pick up a card, then select “Keep a copy”.');
   const info='<aside class="v67-host">'+actorBox()+'<p>'+esc(recent)+'</p>'+button('Listen','recall','xs-link')+'</aside>';
-  const reset=confirm?'<p>Clear the record of places visited on this browser? Your cards will stay.</p>'+button('Clear visits','erase','xs-primary')+button('Cancel','switch:visits','xs-link'):button('Clear visits','confirm','xs-link');
-  let panel=log?'<h3>On this device</h3><p>'+(!local?'Storage is unavailable. Changes last for this page only.':'KelloBot remembers the places you visit here. Your chat and answers stay out of this history.')+'</p><div class="xs-row">'+button(data.off?'Enable memory':'Turn memory off','privacy','xs-primary')+reset+'</div>'+trail:
+  const reset=confirm?'<p>Clear the record of places visited on this browser? Room progress, chalk marks and personal preferences will also be cleared. Your saved cards will stay.</p>'+button('Clear visits','erase','xs-primary')+button('Cancel','switch:visits','xs-link'):button('Clear visits','confirm','xs-link');
+  let panel=log?'<h3>On this device</h3><p>'+esc(greeting())+'</p><p>'+(!local?'Storage is unavailable. Changes last for this page only.':'KelloBot remembers visits, your saved room and chalk marks here. Your chat and answers stay out of this history.')+'</p><div class="xs-row">'+button(data.off?'Enable memory':'Turn memory off','privacy','xs-primary')+reset+'</div>'+trail:
   it?'<div class="v67-selected">'+pic('assets/games/'+it.image,it.work||it.prompt)+'<section>'+tag('Lesson '+n+'  /  '+name(n))+'<h3>'+esc(it.prompt)+'</h3><details><summary>Check the answer</summary><p>'+esc(it.answer)+' · '+esc(it.response)+'</p></details><div class="xs-row">'+gameBtn(partners[n],'Try '+gameNames[n])+docBtn('plan-'+n,1,'Lesson plan')+button('Return copy','drop:'+k,'xs-link')+'</div></section></div><div class="v67-strip">'+data.cards.map(id=>chip('L'+id[0]+' · '+(+id.slice(2)+1),'item:'+id,id===k)).join('')+'</div>':'<h3>'+(k?'Opening the kit…':'Your kit is empty')+'</h3><p>Keep a picture, a ticket, a piece of creative work or a True or False statement. Your collection stays on this device.</p>'+goto('miscellaneous','Find the exhibition');
   show(wrap('<div class="v67-shell">'+tag('KelloBot  /  Field notes')+'<h2>My kit & visits</h2><div class="xs-row">'+tabs+'</div><div class="v67-pair">'+info+'<section class="v67-pane">'+panel+'</section></div></div>'));
   if(k&&!it&&!log){const here=q('.v67-shell');requestDeck().then(()=>{if(here.isConnected){data.cards=data.cards.filter(card);opening('pocket')}}).catch(()=>{if(here.isConnected)q('.v67-pane h3').textContent='The card files could not load. Reopen My kit to try again.'})}
@@ -2926,11 +3349,11 @@ const field67=(()=>{
    if(a==='item')opening('pocket',{item:v});
    if(a==='drop'){toggle(v);opening('pocket')}
    if(a==='confirm')opening('pocket',{tab,confirm:true});
-   if(a==='privacy'||a==='erase'){if(a==='privacy')data.off=!data.off;data.log=[];save();opening('pocket',{tab})}
+   if(a==='privacy'||a==='erase'){if(a==='privacy')data.off=!data.off;data.log=[];data.personal={};wipe68();save();opening('pocket',{tab})}
   };
   step=t=>actor({action:source?'Talk':t<2?'Wave':'Read'})
  }
- return {pocket,pageChange,mark,clue,reply,keep,toggle,card,badge,has:v=>data.cards.includes(v),seen:v=>data.log.includes(v),game(id){const i=partners.indexOf(id);if(i>0)mark('game'+i)},latest:()=>data.cards.at(-1)}
+ return {disabled:()=>!!data.off,profile,note,resetNote,greeting,pocket,pageChange,mark,clue,reply,keep,toggle,card,badge,has:v=>data.cards.includes(v),seen:v=>data.log.includes(v),game(id){const i=partners.indexOf(id);if(i>0)mark('game'+i)},latest:()=>data.cards.at(-1)}
 })();
 // Branching practice. The quoted comparison is taken directly from the selected report passage.
 const classroom67=[
@@ -3230,14 +3653,16 @@ function gameLab({tab=0}={}){
 }
 
 
-function weatherPanel65(layer,V,exit){
+function weatherPanel65(layer,V,exit,notice){
  const row=(key,label,choices)=>'<div class="nx-weather-row">'+label+'<div>'+choices.map((s,i)=>'<button type="button" data-w="'+key+'" data-index="'+i+'">'+s+'</button>').join('')+'</div></div>';
  layer.innerHTML='<section class="ke-box nx-weather">'+exit+tag('Room controls')+row('night','Time',['Day','Night'])+row('lights','Lights',['Off','On'])+row('fanSpeed','Fans',['Off','Low','Mid','High'])+row('rain','Weather',['Clear','Rain'])+'</section>';
  const group=layer.firstElementChild;
  function sync(){const v=V.weather();qa('[data-w]',group).forEach(b=>b.setAttribute('aria-pressed',+v[b.dataset.w]===+b.dataset.index))}
  sync();group.onclick=e=>{
   const b=e.target.closest('[data-w]');if(!b)return;
-  const k=b.dataset.w;V.setWeather(k,k==='fanSpeed'?+b.dataset.index:!!+b.dataset.index);sync()
+  const k=b.dataset.w;V.setWeather(k,k==='fanSpeed'?+b.dataset.index:!!+b.dataset.index);sync();
+  const reply=notice(k,+b.dataset.index);
+  if(reply){let e=group.querySelector('.b68-weather');if(!e){e=document.createElement('p');e.className='b68-weather';group.append(e)}e.textContent=reply}
  };
  return ()=>{group.onclick=null}
 }
@@ -3338,7 +3763,11 @@ function table65(layer,kind,n,exit,direct){
   }
   if(!reducedMotion.matches){
    old.className='nx-leaf';sheet.append(old);
-   const a=old.animate([{transform:'rotateY(0deg)'},{transform:'rotateY('+(-108*d)+'deg)',opacity:.3}],{duration:415,easing:'ease-in-out'});a.onfinish=()=>old.remove()
+   sheet.querySelectorAll('.b68-grip').forEach(e=>e.remove());
+   sheet.insertAdjacentHTML('beforeend',hand68(d));
+   const grip=sheet.lastElementChild,dir=d>0?-1:1;
+   grip.animate([{translate:'0 25%',opacity:0},{translate:'0 0',opacity:1,offset:.21},{translate:dir*64+'% -18%',opacity:1,offset:.73},{translate:dir*88+'% 5%',opacity:0}],{duration:580,easing:'ease-in-out',fill:'forwards'}).onfinish=()=>grip.remove();
+   const a=old.animate([{transform:'rotateY(0deg)'},{transform:'rotateY('+(-108*d)+'deg)',opacity:.3}],{duration:533,easing:'ease-in-out'});a.onfinish=()=>old.remove()
   }
  }
  work.onclick=e=>{
