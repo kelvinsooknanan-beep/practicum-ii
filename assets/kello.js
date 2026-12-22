@@ -3389,6 +3389,7 @@ function send(raw){
  raw=raw.trim();if(!raw)return;
  cancelSearch();clearTimeout(confirmTimer);entry(raw,[],true);hush();
  if(pref.voice&&!globalMute()&&pref.volume)try{chatOutput()}catch{}
+ const reply67=window.portfolioStudio?.memory67?.(raw);if(reply67)return answer(reply67,[],'Talk',false);
  const chatKey=personalReply(raw);
  if(chatKey&&quiz?.set.options.some(x=>norm(x)===norm(raw)))return checkQuiz(raw);
  if(previousAction&&/^(?:ok|okay)[.!?]*$/i.test(raw))return previousAction();

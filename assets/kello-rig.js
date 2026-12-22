@@ -1072,7 +1072,7 @@ class KelloRig{
   canvas.addEventListener('webglcontextlost',e=>e.preventDefault());
   canvas.addEventListener('webglcontextrestored',()=>{this.g=graphics(canvas)});
  }
- draw({t=0,action='Idle',phase=0,variant=0,mood='',lookX=0,lookY=0,accent='#52f4ff',turn=0,tilt=0,zoom=.47,dir=1,strength=1,bank=0,spin=0,portrait=false,torso=false,legs=false,seat=false,speechLevel=null,attention=0,slipped=0,ledge=1,trick=null,handPoint=null,stepCycle=null,stepSpan=0,pointHeight=0}={}){
+ draw({t=0,action='Idle',phase=0,variant=0,mood='',lookX=0,lookY=0,accent='#52f4ff',turn=0,tilt=0,zoom=.47,dir=1,strength=1,bank=0,spin=0,portrait=false,torso=false,legs=false,seat=false,speechLevel=null,attention=0,slipped=0,ledge=1,trick=null,handPoint=null,prop67='',stepCycle=null,stepSpan=0,pointHeight=0}={}){
  const g=this.g,draw=g.draw;
  const W='#edf5ff',N='#162142',G='#475675',D='#0a122a',B='#263562',L=accent,C='#b6ccee',F='#ffffff',H='#141b31';
  const i=variant%8,p=cl(phase),ramp=x=>cl(x)**2*(3-2*cl(x)),amp=[.82,1.1,.91,1.19,.7,1.05,.77,1.12][i],freq=[1,1.12,.9,1.17,.78,1.01,1.18,1.31][i];
@@ -1460,7 +1460,12 @@ class KelloRig{
   case 'Run':elev=.17;break;
   case 'Idle':armPitch+=.024*d*sin(2.32*f);break;
   case 'Wave':if(active){raiseSh=.034;armPitch=-.256;flexion=.094}break;
-  case 'Point':if(active){raiseSh=.045;armPitch=-.147;flexion=.064}break;
+  case 'Point':if(active){
+   if(prop67==='phone')aim(.61,2.04,.82,[.04,1,.05],[-1,.02,0],.44);
+   else if(prop67==='chalk')aim(.46+.14*w,2.29+.11*sin(8*f),.69,[.16,.12,1],[0,1,0],.54);
+   else if(prop67==='spanner')aim(.445,1.24+.16*sin(7*f),.63,[.05,.75,.2],[-1,0,0],.54);
+   else{raiseSh=.045;armPitch=-.147;flexion=.064}
+  }break;
   case 'March':armPitch=.597*lead+.061;flexion=.404-.247*lead;grip=.44;break;
   case 'Tiptoe':armPitch=.367*lead-.171;flexion=.921-.195*lead;elev=.381+.071*lead;grip=.162;break;
   case 'Leap':armPitch=.562*crouch-.446*arc-d*side*.245*arc;flexion=.18+.44*arc;break;
@@ -1594,6 +1599,23 @@ class KelloRig{
    part(watch,2,-.019,.003,.044,.024,.006,.007,W,-1,0,0,-.31);
   }
   draw(pivot,0,.069,.048,.059,'#222f4b',6);
+  if(prop67&&active){
+   const h=at(hand,0,-.109,-.045),tool=at(base,0,0,0);
+   for(let i=9;i<12;i++)tool[i]=h[i];
+   if(prop67==='phone'){
+    part(tool,1,0,.16,.03,.128,.252,.021,'#0a162d',4);
+    part(tool,1,0,.16,.056,.113,.235,.011,'#30598a',4);
+    part(tool,1,-.056,.314,.077,.033,.033,.008,'#13233d',3);
+    part(tool,0,-.056,.314,.086,.019,.019,.009,L,-1);
+    part(tool,1,0,.15,.003,.115,.224,.009,'#75e3ff',-1)
+   }else if(prop67==='chalk')part(tool,3,0,0,.074,.031,.163,.031,'#fff9db',4,pi/2);
+   else if(prop67==='spanner'){
+    part(tool,1,0,.085,0,.046,.326,.038,'#a2bbd9',4);
+    part(tool,1,0,.035,.04,.024,.194,.01,L,-1);
+    part(tool,1,0,.382,0,.125,.044,.044,'#bcd2f2',4);
+    for(const n of [-1,1])part(tool,1,.108*n,.441,0,.038,.088,.044,'#cad9ec',4,0,0,-n*.22)
+   }
+  }
   if(handPoint){
    const grip=at(hand,0,-.095,-.043),k=zoom*FRAME*.5;
    handPoint(d,grip[9]*k,(1.67-grip[10])*k)

@@ -42,7 +42,7 @@
     begin()
   })();
   </script>
-  <link rel="stylesheet" href="assets/site.css?v=66">
+  <link rel="stylesheet" href="assets/site.css?v=67">
   <link rel="stylesheet" href="assets/kello.css?v=46">
 </head>
 <body>
@@ -528,9 +528,9 @@
   </dialog>
 
   <noscript><p class="wrap">Enable JavaScript in your browser to use the embedded materials and games.</p></noscript>
-  <link rel="preload" as="script" href="assets/site.js?v=66">
-  <link rel="preload" as="script" href="assets/kello.js?v=66">
-  <link rel="preload" as="script" href="assets/studio.js?v=66">
+  <link rel="preload" as="script" href="assets/site.js?v=67">
+  <link rel="preload" as="script" href="assets/kello.js?v=67">
+  <link rel="preload" as="script" href="assets/studio.js?v=67">
   <script>
   (()=>{
     // A failed script request is safe to retry. Never execute a successful script twice.
@@ -568,17 +568,17 @@
     loading(true);
     // Keep chapter navigation independent of the companion's larger study file.
     const site=Promise.all([script('assets/catalog.js?v=9'),script('assets/supplement.js?v=9')])
-      .then(()=>script('assets/site.js?v=66'));
+      .then(()=>script('assets/site.js?v=67'));
     script('assets/sound/gestures.js?v=14').catch(()=>{});
-    Promise.all([site,script('assets/kello-rig.js?v=53'),script('assets/kello-data.js?v=15'),script('assets/kello-study.js?v=57')])
+    Promise.all([site,script('assets/kello-rig.js?v=67'),script('assets/kello-data.js?v=15'),script('assets/kello-study.js?v=57')])
       .then(()=>{
         if(!window.KBstudy?.rows || !window.KBstudy.plans || !window.kelloLibrary || !window.KelloRig)
           throw new Error('Missing study data');
-        return script('assets/kello.js?v=66')
+        return script('assets/kello.js?v=67')
       })
       .then(()=>{
         if(!window.studioGuide)throw new Error('KelloBot did not initialise');
-        return script('assets/studio.js?v=66')
+        return script('assets/studio.js?v=67')
       })
       .then(()=>{
         if(!window.portfolioStudio)throw new Error('Exhibition did not initialise');
