@@ -2385,3 +2385,31 @@ html[data-motion=less] :is(.nx-field,.nx-aura){display:none}
 #study-studio .kr .kr-prompt70:hover{background:#194557}
 #study-studio .kr .kr-prompt70[hidden],#study-studio .kr:is(.ke-active,.nx-in,.is-holding) .kr-prompt70,#study-studio .kr:has(.kr-pop:not([hidden]),.kr-sheet:not([hidden])) .kr-prompt70{display:none}
 
+
+/* Desk drawer and hand tools */
+#study-studio .ke-layer[data-mode=drawer72] .ke-x{background:#111b37ed;color:#f3fcff}
+#study-studio .album72{position:absolute;inset:0;z-index:14;container-type:size;background:radial-gradient(ellipse at 27% 55%,#103f54,#0c1935 51%,#090d25);isolation:isolate;overflow:hidden}
+#study-studio .album72 canvas{position:absolute;width:min(48%,94cqh);left:27%;top:50%;transform:translate(-50%,-50%);aspect-ratio:4/3;pointer-events:none}
+#study-studio .desk72{box-sizing:border-box;position:absolute;z-index:2;right:3%;top:53%;transform:translateY(-50%);width:min(41%,425px);max-height:76%;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;color:#ecf6ff;background:linear-gradient(145deg,#182e49fa,#111933fa);border:1px solid #87c4d669;box-shadow:0 15px 50px #05081d59,inset 0 1px #ffffff17;border-radius:19px;padding:clamp(14px,2.2cqw,25px);text-align:left}
+#study-studio .desk72-tabs,#study-studio .desk72-choices{display:flex;flex-wrap:wrap;gap:6px}
+#study-studio .desk72 button{flex:1 0 auto;min-height:36px;line-height:1.22;border:1px solid #adc3e347;border-radius:9px;background:#253a58;color:#f2f6ff;font-weight:650;letter-spacing:normal;cursor:pointer;padding:8px;font-size:clamp(12px,1.32cqw,15px);transition:background .15s}
+#study-studio .desk72-tabs button{font-size:clamp(11px,1.18cqw,14px);color:#ccdef3;padding:6px 8px}
+#study-studio .desk72 button:hover{background:#355576}
+#study-studio .desk72 button:focus-visible{outline:2px solid #ffc469;outline-offset:2px}
+#study-studio .desk72 button:is([aria-pressed=true],[data-next72]){background:#98f2de;color:#0e2736}
+#study-studio .desk72-body{padding-top:clamp(10px,3cqh,23px)}
+#study-studio .desk72-body b{font-size:clamp(12px,1.33cqw,16px);color:#ffd28c}
+#study-studio .desk72-body p{font-size:clamp(15px,1.68cqw,20px);color:#f7faff;margin:6px 0 clamp(12px,2.6cqh,22px);line-height:1.43;text-wrap:pretty}
+#study-studio .ke-layer[data-mode=machine67] canvas.v67-boardpad{cursor:none}
+#study-studio .boardTool72{position:absolute;z-index:3;pointer-events:none;transform-origin:0 50%;height:clamp(6px,.8cqw,10px);width:clamp(32px,4.2cqw,52px);transform:translateY(-50%) rotate(-35deg);background:linear-gradient(#e8e6d8,#fffdec,#bdbfbd);border-radius:2px 4px 4px 2px;box-shadow:1px 3px 5px #0c14286b}
+#study-studio .boardTool72.rub72{height:clamp(15px,2.1cqw,26px);border:2px solid #865329;border-bottom:6px solid #192336;background:linear-gradient(#f9c387,#bd7035);transform:translate(-50%,-50%) rotate(-8deg);transform-origin:center;border-radius:5px}
+@container (max-height:470px) and (min-aspect-ratio:6/5){
+ #study-studio .desk72{right:2%;padding:11px;width:min(44%,410px);max-height:80%;top:55%;border-radius:14px}
+ #study-studio .desk72 button{min-height:32px;padding:5px 6px}
+ #study-studio .desk72-tabs{gap:4px}
+ #study-studio .desk72-body p{font-size:14px;line-height:1.32;margin:3px 0 9px}
+}
+@container (max-aspect-ratio:6/5){
+ #study-studio .desk72{top:auto;transform:none;bottom:2%;width:min(94%,490px);right:50%;translate:50% 0;max-height:47%}
+ #study-studio .album72 canvas{top:29%;left:50%;width:min(92%,54cqh)}
+}

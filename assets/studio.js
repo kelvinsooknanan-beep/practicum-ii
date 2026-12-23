@@ -465,7 +465,7 @@ function releaseWalk(){
 const pendingAssets=new Map();
 function fetchRoomScript(name){
  if(pendingAssets.has(name))return pendingAssets.get(name);
- const path=name==='cards'?'assets/games/card-sets.js?v=48':'assets/room/'+name+'.js?v='+(name==='walk'?71:49);
+ const path=name==='cards'?'assets/games/card-sets.js?v=48':'assets/room/'+name+'.js?v='+(name==='walk'?'72.1':49);
  const load=window.loadPortfolioScript(path).finally(()=>pendingAssets.delete(name));
  pendingAssets.set(name,load);return load
 }
@@ -1045,6 +1045,7 @@ function walkView(overview=false,launchMode='',restoring=false){
   if(!k||!active||pop||player.open){tip.hidden=true;return}
   const [type,id]=k.split(':');
   let text=type==='grab'?hintAction(k):type==='game'?'Play '+gameById(id).title:type==='doc'?'Open '+doc(id).title:
+   k==='drawer72'?'Open desk drawer':k==='clock67'?'Check the time':k==='duster67'?'Pick up the duster':
    k==='chalk67'?'Use chalk':k==='door67'?'Move door':k==='seat67'?'Move chair':
    k==='pad'?'Pick up controller':k==='friend'?'Ask KelloBot':k==='fan'?'Switch fan':locationName(k);
   if(k.startsWith('gear70-'))text=!prompt70.hidden&&prompt70.dataset.device===k.slice(7)?'':equipmentLabel70(k.slice(7));
@@ -1582,9 +1583,10 @@ chalk68:'M3 4H21V17H3Z M9 21H15 M12 17V21 M7 12L10 9L13 12L17 8',weather:'M17 12
  }
  let state='',context='',lastQuestion='',lastIntent='',chatGesture=0,number=1,photo=1,stepNo=0,game=0,job=0,paused=false,waiting=false,latch='',saved=null,sceneNo=0,series=[],elapsed=0,clock=0,cue='',lineAt=0,shotReady=false,countdown=0,snapURL='',camKind='',camDelay=0,auto=false,ambience=null,airTime=-1;
  const menu=[
+ ['drawer72','Desk drawer','Try four questions with KelloBot'],
  ['board68','At the chalkboard','Learn and draw with KelloBot'],
  ['trip67','Between screens','Follow KelloBot from the arcade to the wall'],
- ['setup67','Set up the display','Unroll, unpack, connect and test the display'],
+ ['setup67','Set up the display','Watch the setup or try it yourself'],
  ['machine67','Chalk & equipment','Try the light switch, fans, cables, chair and door'],
  ['life67','After hours','Catch KelloBot when the room is quiet'],
  ['photo','Step into a photo','Compare seven real views with the room'],
@@ -1602,19 +1604,19 @@ chalk68:'M3 4H21V17H3Z M9 21H15 M12 17V21 M7 12L10 9L13 12L17 8',weather:'M17 12
  const world67=V.kit;
  let lastActivity68='',pending68='',lastThing68='',tickExtra68=null,lastInk68='',lastMoment68=0;
  const history68=(id)=>field67.note(id);
- function speak68(s){if(!muted&&kb.volume())speak('@'+s)}
+ function speak68(s){speak('@'+s)}
  function notice68(k,v){
   const before=lastActivity68,vis=field67.profile(),w=V.weather();
   const reply=({
    feed:v&&!world67.knobs.power?'Video is connected. Plug the projector into the power strip to restore the picture.':v?'There’s the picture again. The laptop and the wall are back in sync.':vis.unplug?'That cable again? I know exactly where it goes this time.':'The laptop is still playing. Look at the loose video plug beside it.',
    tv:v?'Kit Arcade is back. I saved you a seat.':before==='Game'||vis.arcade?'I was just getting to the good part!':'That turns off the arcade. The projector has its own laptop.',
-   seat:v?'You’ve moved my chair. I’ll take the long way round.':'Thanks. I’ve got room to pass again.',
+   seat:v?'Mind the chair. I’ll go around.':'Thanks. I’ve got room to pass again.',
    door:v?'There’s the corridor.':'The door’s shut. We can still leave using the close button.',
-   clear:'A clean board. Your turn to teach.',
+   clear:'What are we writing next?',
    lights:v?'I can read the cards again.':before==='Read'?'Hang on, I was reading that page!':w.night?'There go the lights. The projector is much easier to see now.':'Good thing we still have daylight through the louvres.',
-   rain:v?'Listen to the rain against the glass.':'The rain has stopped.',
-   fanSpeed:v===3?'Those fans are working overtime.':!v?'It’s quiet with the fans off.':'That breeze feels better.',
-   night:v?'It’s getting late. Have you caught me after hours yet?':'Morning again. Let’s get the kit ready.'
+   rain:v?'Hear that? It’s hitting the louvres.':'I think it’s letting up.',
+   fanSpeed:v===3?'Hold on to those papers!':!v?'It’s quiet with the fans off.':'That breeze feels better.',
+   night:v?'You’re still here? I thought I was the last one.':'There’s the daylight again.'
   })[k];
   if(k==='feed'&&!v)history68('unplug');if(k==='feed'&&v)history68('reconnect');
   if(k==='clear')field67.resetNote('sketch');
@@ -1648,7 +1650,7 @@ chalk68:'M3 4H21V17H3Z M9 21H15 M12 17V21 M7 12L10 9L13 12L17 8',weather:'M17 12
   if(!turning&&!document.hidden&&!exitPrompt.open)tickExtra68?.(dt);checkpoint68(dt);
   if(!state&&pending68&&!pop&&!activity&&!turning&&!player.open){
    const a=pending68;pending68='';lastMoment68=2.1;
-   V.stage({action:lastThing68==='seat'?'Balance':lastThing68==='clear'?'Surprise':'Talk',smile:true});toast('KelloBot · '+a,4400)
+   V.stage({action:lastThing68==='seat'||lastThing68==='fanSpeed'&&V.weather().fanSpeed===3?'Balance':lastThing68==='clear'?'Surprise':'Talk',smile:true});toast('KelloBot · '+a,4400)
   }
   if(!state&&lastMoment68>0){lastMoment68-=dt;if(lastMoment68<=0)V.stage(null)}
  }
@@ -1680,13 +1682,17 @@ chalk68:'M3 4H21V17H3Z M9 21H15 M12 17V21 M7 12L10 9L13 12L17 8',weather:'M17 12
  function teachBoard68(option){
   const {signal,key,stage,controls,end}=shell68('KelloBot   /   Chalkboard');
   const paper=world67.art(),ctx=paper.getContext('2d');
-  const original=ctx.getImageData(0,0,1536,448);
+  const original=world67.inked?ctx.getImageData(0,0,1536,448):null;
+  function restoreBoard(){
+   if(!original){world67.clearNote();return}
+   ctx.putImageData(original,0,0);world67.chalk()
+  }
   let keep=false,userPad=null,idx=-1,page=0,stepTime=0,last=-1,base=null,drawing=false;
   const exitBoard=()=>{world67.coverBoard(false);if(userPad)userPad.remove();userPad=null};
-  releaseExtra=()=>{if(!keep){ctx.putImageData(original,0,0);world67.chalk()}exitBoard();world67.onBoard(false);end()};
+  releaseExtra=()=>{if(!keep)restoreBoard();exitBoard();world67.onBoard(false);end()};
   let coming=!reducedMotion.matches?world67.approachBoard68():null;
   function topicMenu(){
-   tickExtra68=null;exitBoard();world67.select('blackboard68');ctx.putImageData(original,0,0);world67.chalk();
+   tickExtra68=null;exitBoard();world67.select('blackboard68');restoreBoard();
    if(coming){tickExtra68=dt=>{if(coming(dt)){coming=null;tickExtra68=null}};tickExtra68(0)}
    stage('Chalkboard','Choose a board lesson.',topics68.map((t,i)=>key('lesson'+i,t.name,i===0)).join(''))
   }
@@ -1735,7 +1741,7 @@ chalk68:'M3 4H21V17H3Z M9 21H15 M12 17V21 M7 12L10 9L13 12L17 8',weather:'M17 12
     ctx.globalCompositeOperation='source-over';ctx.lineCap='round';ctx.lineWidth=7;ctx.strokeStyle='#ffa78b';
     ctx.beginPath();ctx.moveTo(point?.x??x-.1,point?.y??y);ctx.lineTo(x,y);ctx.stroke();point={x,y};world67.chalk()
    }
-   paper.onpointerdown=e=>{paper.setPointerCapture(e.pointerId);point=null;move(e)};
+   paper.onpointerdown=e=>{if(e.isPrimary===false)return;paper.setPointerCapture(e.pointerId);point=null;move(e)};
    paper.onpointermove=e=>{if(paper.hasPointerCapture(e.pointerId))move(e)};
    paper.onlostpointercapture=()=>point=null
   }
@@ -1778,15 +1784,24 @@ chalk68:'M3 4H21V17H3Z M9 21H15 M12 17V21 M7 12L10 9L13 12L17 8',weather:'M17 12
   if(x==='bulb68'){V.setWeather('lights',true);start('weather');return true}
   if(x==='fan68'){if(!V.weather().fanSpeed)V.setWeather('fanSpeed',2);start('weather');return true}
   if(x==='pass68'||x==='pull69'||x==='push69'){if((x==='pull69'&&V.kit.knobs.seat)||(x==='push69'&&!V.kit.knobs.seat)){post('The chair is already in that position.');return true}start('machine67','seat67');return true}
+  if(x==='seeClock72'||x==='useDuster72'){start('machine67',x==='seeClock72'?'clock67':'duster67');return true}
   if(x.startsWith('board68-')){start('board68',x.split('-')[1]);return true}
   return false
  }
+ const time72=()=>new Date().toLocaleTimeString('en-US',{timeZone:'America/Guyana',hour:'numeric',minute:'2-digit'});
+ const clues72={
+  drawer72:()=>['Desk drawer','Pull it open. There are four cards in there. Pick whichever one you like.','drawer72','Open the drawer'],
+  clock67:()=>['Classroom clock','It’s '+time72()+' in Guyana. The clock’s just above the board.','seeClock72','Look at the clock'],
+  duster67:()=>['Board duster','That’s the duster. Drag it over the part you want to rub out.','useDuster72','Pick up the duster']
+ };
  function understand68(raw){
   const t=raw.toLowerCase().replace(/proj(?:ecter|eter|etor|ector)/g,'projector').replace(/\s+/g,' '),m=V.weather(),v=V.kit.knobs;
   const ask=(text,a,label,title='In the room')=>{
    el('h2').textContent=title;
    post(text,a?btn(a,label,'play'):'');talkReply('@'+text);return true
   };
+  const prop=/\b(?:clock|what(?:’s|'s| is) the time|what time is it|time in guyana)\b/.test(t)?'clock67':/\b(?:drawer|hologram)\b/.test(t)?'drawer72':/\b(?:duster|eraser|rub out)\b/.test(t)?'duster67':'';
+  if(prop){named=prop;const [title,line,a,label]=clues72[prop]();return ask(line,a,label,title)}
   if(/(?:light|wall) ?switch|switch.*light|how.*turn.*light/.test(t))return ask('The classroom lights are '+(m.lights?'on':'off')+'. Tap the small switch between the door and the board, or use the lights button under Chalk & equipment.','machine67','Chalk & equipment','Lights');
   if(/how.*(?:plug|cable|lead|wire)|which (?:cable|lead)/.test(t)&&!/chandra|other|second|yellow/.test(t))return ask('Look beside Kelvin’s open laptop. '+(v.feed?'Tap the loop with the blue connector to unplug the video feed.':'Tap the loose blue plug to restore the picture.')+' The thicker lead goes to the power strip.','machine67','Chalk & equipment','Projector desk');
   const other=/\b(?:chandra(?:dat|dath)?|narine|sun ?flowers?|spreadsheets?|yellow table|floral|other teacher|other projector|other display)/.test(t);
@@ -1880,6 +1895,8 @@ chalk68:'M3 4H21V17H3Z M9 21H15 M12 17V21 M7 12L10 9L13 12L17 8',weather:'M17 12
    ['doze',7.8,'Low battery','Just resting his eyes.'],
    ['portrait',6.35,'Photo break','A quick selfie before the doors open.'],
    ['draw',8.45,'Chalk portrait','He’s left his initials on the board.'],
+   ['rescue72',7,'Loose page','Got it! I’ll put this back with the lesson plans.'],
+   ['badge72',5.8,'Before the tour','How did I get chalk on my badge?'],
    ['caught',3.62,'Caught!','He’s been reading the whole time. Apparently.']
   ];
   function buttons(){
@@ -1916,12 +1933,13 @@ chalk68:'M3 4H21V17H3Z M9 21H15 M12 17V21 M7 12L10 9L13 12L17 8',weather:'M17 12
   }
   tick67=(dt)=>{
    if(turning||document.hidden||exitPrompt.open)return;
+   if(reel72)return reelTick72(dt);
    if((assist||play70)&&part>=0){kitTick70(dt);return}
    if(!running||stopMotion||turning||document.hidden||exitPrompt.open)return;
    const d=seq[chapter][1];
    time+=dt;scene(Math.min(1,time/d));if(time>=d)next()
   };
-  tick67.live=()=>assist||play70||running&&!stopMotion;
+  tick67.live=()=>reel72?!reel72.paused&&reel72.step<12:assist||play70||running&&!stopMotion;
   const pieces=[
    ['Lay the mat','mat','Line the L-shaped display with the patterned mat.',['mat'],'kit'],
    ['Mount objectives','print','Hang the banner, objectives and game posters.',['print'],'build'],
@@ -2017,6 +2035,47 @@ chalk68:'M3 4H21V17H3Z M9 21H15 M12 17V21 M7 12L10 9L13 12L17 8',weather:'M17 12
   },{signal});
   for(const name of ['pointerup','pointercancel','lostpointercapture'])layer.addEventListener(name,()=>drag68=null,{signal});
 
+  // A replay borrows the build animations. The visitor’s placed pieces stay untouched.
+  let reel72=null;
+  function reelFrame72(){
+   const {step,p}=reel72;
+   if(step<0){world.select('build');return}
+   if(step<11)world.work(step,p);
+   else{
+    world.select(p<.31?'tv':p<.6?'light':'build');
+    if(!!keys.tv!==(p>.18))world.set('tv',p>.18);
+    if(!!keys.feed!==(p>.47))world.set('feed',p>.47);
+    stageSilent67=p<=.47
+   }
+   bar.style.transform='scaleX('+((step+p)/12)+')'
+  }
+  function reelControls72(){
+   const {step,paused}=reel72,done=step===12;
+   status(done?'All set':step<0?'Before the exhibition':(step+1)+' / 12',done?'The display is ready for visitors.':step<0?'Kelvin starts with an empty corner.':pieces[step][0]);
+   const current=pad.contains(document.activeElement)?document.activeElement.getAttribute('data-67'):null;
+   controlsFor((done?key('show72','Watch again',true):(!reducedMotion.matches?key('pause72',paused?'Play':'Pause',true):'')+key('next72','Next step'))+key('return72','Back to my setup')+key('room','Back to room'))
+   if(current)(pad.querySelector('[data-67="'+current+'"]')||pad.querySelector('button'))?.focus({preventScroll:true})
+  }
+  function reelStep72(step){
+   world.resetWork();
+   const paused=reducedMotion.matches||!!reel72?.paused;
+   // A paused preview shows the completed step. Play continues with the next one.
+   reel72={step,p:paused?1:0,paused};
+   world.show(pieces.slice(0,step===11?12:Math.max(0,step)).flatMap(row=>row[3]));
+   if(step<0){
+    world.set('feed',false);world.set('tv',false);stageSilent67=true;bar.style.transform='scaleX(0)'
+   }
+   if(step===12){world.set('feed',true);world.set('tv',true);stageSilent67=false;world.select('build');bar.style.transform='scaleX(1)'}
+   else reelFrame72();
+   reelControls72()
+  }
+  function reelTick72(dt){
+   if(reel72.paused||reel72.step===12)return;
+   if(reducedMotion.matches){reel72.paused=true;reel72.p=1;reelFrame72();reelControls72();return}
+   const time=reel72.step<0?1.65:reel72.step===11?4.8:reel72.step===0?3.3:2.67;
+   reel72.p=Math.min(1,reel72.p+dt/time);
+   if(reel72.p===1)reelStep72(reel72.step+1);else if(reel72.step>=0)reelFrame72()
+  }
   function build(note=''){
    progress68=placed.slice();checkpoint68(0,true);
    const done=placed.length===pieces.length,ids=placed.flatMap(i=>pieces[i][3]);
@@ -2028,7 +2087,7 @@ chalk68:'M3 4H21V17H3Z M9 21H15 M12 17V21 M7 12L10 9L13 12L17 8',weather:'M17 12
    const action=[ [0],[1,2],[3,4,5,6],[7],[8,9],[10],[11] ].find(row=>row.some(i=>!placed.includes(i)))||[];
    const options=action.filter(i=>!placed.includes(i));
    status(done?'Display ready':placed.length+' / 12',note||(done?'Both screens are on. The wall mirrors the laptop.':last==null?'Start by unrolling the mat.':pieces[last][2]));
-   controlsFor((done?key('room','Explore the room',true)+key('tour70','Inspect display')+key('check70','Check cables'):options.map(i=>key('set'+i,pieces[i][0],i===options[0])).join(''))+(placed.length?key('undo','Undo')+key('reset','Start over'):''))
+   controlsFor((done?key('room','Explore the room',true)+key('tour70','Inspect display')+key('check70','Check cables'):options.map(i=>key('set'+i,pieces[i][0],i===options[0])).join(''))+(placed.length?key('undo','Undo')+key('reset','Start over'):'')+key('show72','Watch the setup'))
   }
   function place(i){
    if(placed.includes(i))return;
@@ -2042,7 +2101,7 @@ chalk68:'M3 4H21V17H3Z M9 21H15 M12 17V21 M7 12L10 9L13 12L17 8',weather:'M17 12
    status('Chalk & equipment',note||'Tap the wall switch or a cable in the room, or use these controls.');
    controlsFor(key('tv',keys.tv?'Monitor off':'Monitor on')+key('feed',keys.feed?'Unplug video':'Reconnect video')+
     (!keys.feed?key('fix','Ask KB to fix it',true):'')+key('seat',keys.seat?'Push chair in':'Pull chair out')+
-    key('door',keys.door?'Close door':'Open door')+key('power70',keys.power?'Unplug projector':'Plug projector in')+key('lights70',V.weather().lights?'Lights off':'Lights on')+key('fan70',V.weather().fanSpeed?'Fans off':'Fans on')+key('aux70',keys.aux?'Disconnect second projector':'Reconnect second projector')+key('chalk','Use chalk',true))
+    key('door',keys.door?'Close door':'Open door')+key('power70',keys.power?'Unplug projector':'Plug projector in')+key('lights70',V.weather().lights?'Lights off':'Lights on')+key('fan70',V.weather().fanSpeed?'Fans off':'Fans on')+key('aux70',keys.aux?'Disconnect second projector':'Reconnect second projector')+key('chalk','Use chalk',true)+key('rub72','Duster')+key('clock67','Clock')+key('drawer72','Open drawer'))
   }
   function operate(k){
    const v=!keys[k];world.set(k,v);
@@ -2060,20 +2119,32 @@ chalk68:'M3 4H21V17H3Z M9 21H15 M12 17V21 M7 12L10 9L13 12L17 8',weather:'M17 12
   }
   let erase=false;
   function chalk(){
-   swap('chalk');status('Chalkboard','Draw with chalk or use the eraser. Your drawings stay on this device.');
-   controlsFor(key('pen','Chalk',true)+key('eraser','Eraser')+key('clear','Clear')+key('done','Done'));
+   swap('chalk');status('Chalkboard',erase?'Drag the duster over the writing.':'Draw here. Your work stays on this device.');
+   controlsFor(key('pen','Chalk',!erase)+key('eraser','Duster',erase)+key('clear','Clear')+key('done','Done'));
    const paper=world.art(),g=paper.getContext('2d');world.coverBoard(true);
    paper.className='v67-boardpad';layer.append(paper);
+   const tool=document.createElement('i');tool.className='boardTool72';tool.hidden=true;tool.setAttribute('aria-hidden','true');layer.append(tool);
+   function locate(e){
+    const r=layer.getBoundingClientRect();tool.hidden=false;tool.classList.toggle('rub72',erase);
+    tool.style.left=(e.clientX-r.left)+'px';tool.style.top=(e.clientY-r.top)+'px'
+   }
+   paper.onpointerleave=()=>{tool.hidden=true};
    let last=null;
    function trace(e){
     const r=paper.getBoundingClientRect(),x=(e.clientX-r.left)*paper.width/r.width,y=(e.clientY-r.top)*paper.height/r.height;
-    g.globalCompositeOperation=erase?'destination-out':'source-over';g.lineWidth=erase?56:7;g.strokeStyle='rgba(246,249,230,.94)';g.lineCap='round';
-    g.beginPath();g.moveTo(last?.x??x-.1,last?.y??y);g.lineTo(x,y);g.stroke();last={x,y};world.chalk()
+    g.save();g.globalCompositeOperation=erase?'destination-out':'source-over';g.lineWidth=erase?56:7;g.strokeStyle=erase?'#fff':'rgba(246,249,230,.94)';g.lineCap='round';
+    g.beginPath();g.moveTo(last?.x??x-.1,last?.y??y);g.lineTo(x,y);g.stroke();g.restore();last={x,y};world.chalk()
    }
-   paper.onpointerdown=e=>{last=null;paper.setPointerCapture(e.pointerId);trace(e)};
-   paper.onpointermove=e=>{if(paper.hasPointerCapture(e.pointerId))trace(e)};
-   paper.onpointerup=paper.onlostpointercapture=()=>{last=null};
-   const off=()=>{world.coverBoard(false);paper.onpointerdown=paper.onpointermove=paper.onpointerup=paper.onlostpointercapture=null;paper.remove()};
+   paper.onpointerdown=e=>{if(e.isPrimary===false)return;locate(e);last=null;paper.setPointerCapture(e.pointerId);trace(e)};
+   paper.onpointermove=e=>{if(e.isPrimary===false)return;locate(e);if(paper.hasPointerCapture(e.pointerId))trace(e)};
+   paper.onpointerup=paper.onpointercancel=paper.onlostpointercapture=e=>{
+    if(e?.isPrimary===false)return;
+    last=null;tool.hidden=e?.pointerType!=='mouse'||!paper.matches(':hover')
+   };
+   const off=()=>{
+    signal.removeEventListener('abort',off);tool.remove();world.coverBoard(false);
+    paper.onpointercancel=paper.onpointerleave=paper.onpointerdown=paper.onpointermove=paper.onpointerup=paper.onlostpointercapture=null;paper.remove()
+   };
    signal.addEventListener('abort',off,{once:true});closePen=off
   }
   let closePen,originEye=V.camera;
@@ -2085,7 +2156,11 @@ chalk68:'M3 4H21V17H3Z M9 21H15 M12 17V21 M7 12L10 9L13 12L17 8',weather:'M17 12
    if(k==='hold'){stopMotion=!stopMotion;b.textContent=stopMotion?'Resume':'Pause'}
    if(k==='repeat')play(kind==='life67'?quiet:film);
    if(k==='skip')next();
-   if(k==='catch')play(quiet,5);
+   if(k==='catch')play(quiet,quiet.length-1);
+   if(k==='show72'){reel72=null;reelStep72(-1);return}
+   if(k==='pause72'){reel72.paused=!reel72.paused;b.textContent=reel72.paused?'Play':'Pause';return}
+   if(k==='next72'){reelStep72(reel72.step+1);return}
+   if(k==='return72'){reel72=null;world.resetWork();build();return}
    if(k==='cancel68')cancel68();
    if(k==='work70')return stroke70();
    if(k==='help68'&&part>=0){play70=false;assist=true;b.disabled=true;if(reducedMotion.matches)scrub68(1)}
@@ -2104,9 +2179,11 @@ chalk68:'M3 4H21V17H3Z M9 21H15 M12 17V21 M7 12L10 9L13 12L17 8',weather:'M17 12
    if(['feed','seat','door','tv'].includes(k))operate(k);
    if(k==='fix')world.set('power',true);
    if(k==='fix')play([['repair',6.58,'KelloBot’s workshop','Checking the video plug…']]);
-   if(k==='chalk'){erase=false;chalk()}
+   if(k==='chalk'||k==='rub72'){erase=k==='rub72';chalk()}
+   if(k==='drawer72')return start(k);
+   if(k==='clock67')machine(k,'The clock above the board shows the time in Guyana.')
    if(k==='clear'){const art=world.art();const drawing=art.getContext('2d').getImageData(0,0,art.width,art.height).data.some(x=>x);if(drawing)status('KelloBot',notice68('clear',1));world.clearNote()}
-   if(k==='pen'||k==='eraser'){erase=k==='eraser';pad.querySelectorAll('button').forEach(x=>x.classList.toggle('v67-hot',x===b))}
+   if(k==='pen'||k==='eraser'){erase=k==='eraser';status('Chalkboard',erase?'Drag the duster over the writing.':'You’ve got the chalk.');pad.querySelectorAll('button').forEach(x=>x.classList.toggle('v67-hot',x===b))}
    if(k==='done'){
     closePen();const ink=world.art(),g=ink.getContext('2d'),nonempty=g.getImageData(0,0,ink.width,ink.height).data.some(v=>v);
     if(!nonempty){world.clearNote();field67.resetNote('sketch')}
@@ -2115,19 +2192,20 @@ chalk68:'M3 4H21V17H3Z M9 21H15 M12 17V21 M7 12L10 9L13 12L17 8',weather:'M17 12
   },{signal});
   if(kind==='trip67')play(film);
   if(kind==='life67'){
-   const order=Math.floor(Math.random()*5);play([...quiet.slice(order,5),...quiet.slice(0,order),quiet[5]])
+   const end=quiet.length-1,order=Math.floor(Math.random()*end);play([...quiet.slice(order,end),...quiet.slice(0,order),quiet[end]])
   }
   if(kind==='setup67'){override();build()}
   if(kind==='machine67'){
    if(option==='repair68'&&!keys.feed)play([['repair',6.58,'KelloBot’s workshop','Following the loose lead back to the projector.']]);
-   else if(option==='chalk67')chalk();
+   else if(option==='chalk67'||option==='duster67'){erase=option==='duster67';chalk()}
+   else if(option==='clock67')machine(option,'The clock above the board shows the time in Guyana.');
    else if(option==='door67'||option==='seat67')operate(option.slice(0,-2));
    else machine()
   }
  }
 
  function drawMenu(){
-  layer.innerHTML='<section class="ke-box">'+exit+title('Individual Study Kit Display','Explore the exhibition')+btn('reset68','Room save','prev','b68-save')+'<div class="ke-menu">'+menu.map(([a,l,h])=>btn(a,'<span>'+l+'<small>'+h+'</small></span>',({board68:'chalk68',trip67:'pad',setup67:'bench',machine67:'weather',life67:'camera'})[a]||a)).join('')+'</div></section>'
+  layer.innerHTML='<section class="ke-box">'+exit+title('Individual Study Kit Display','Explore the exhibition')+btn('reset68','Room save','prev','b68-save')+'<div class="ke-menu">'+menu.map(([a,l,h])=>btn(a,'<span>'+l+'<small>'+h+'</small></span>',({drawer72:'papers',board68:'chalk68',trip67:'pad',setup67:'bench',machine67:'weather',life67:'camera'})[a]||a)).join('')+'</div></section>'
  }
  
  const seed=k=>Number(k.match(/^(?:grab:|board|doc:.*?-)?([1-4])(?:$|:)/)?.[1]||0);
@@ -2166,6 +2244,16 @@ chalk68:'M3 4H21V17H3Z M9 21H15 M12 17V21 M7 12L10 9L13 12L17 8',weather:'M17 12
   const id=k.match(/^match(\d+)/);if(id){photo=+id[1];k='photo'}
   state=k;layer.hidden=false;layer.dataset.mode=k;host.classList.add('ke-active');layer.focus({preventScroll:true});
 
+  if(k==='drawer72'){
+   layer.innerHTML=exit+'<button type="button" class="v67-back" data-ke="more">‹ Explore</button><section class="desk72" aria-label="In the desk drawer"></section>';
+   let time=0,last=0;world67.select(k);siteSound.cue('cards',1,.48);
+   releaseExtra=()=>{tickExtra68=null;V.project72(null);world67.finish()};
+   if(!reducedMotion.matches)tickExtra68=dt=>{
+    time+=dt;
+    if(time-last>=.04){world67.select(k,time);last=time}
+   };
+   deskCards72(el('.desk72'),V.project72,speak68,leaveMode);return
+  }
   if(k==='board68'){teachBoard68(option);return}
   if(k==='reset68'){resetMenu68();return}
   if(['trip67','setup67','machine67','life67'].includes(k)){studio67(k,option);return}
@@ -2332,7 +2420,7 @@ chalk68:'M3 4H21V17H3Z M9 21H15 M12 17V21 M7 12L10 9L13 12L17 8',weather:'M17 12
   // A gap between chairs or the board on the far wall can be at the
   // centre, while the closest table takes up the entire lower frame.
   let best=mid?.id||'';
-  if(close.length>=2&&(!mid||mid.distance>2.35||deskOf(mid.id)===desk&&mid.dy===0&&mid.id===desk))best=desk;
+  if(!Object.hasOwn(clues72,best)&&close.length>=2&&(!mid||mid.distance>2.35||deskOf(mid.id)===desk&&mid.dy===0&&mid.id===desk))best=desk;
   if(!best&&desk&&close.length)best=desk;
   if(!best&&looking.length>1){
    const p=looking.find(p=>Math.abs(p.dx)<.4&&Math.abs(p.dy)<.5&&p.distance<2);
@@ -2346,6 +2434,10 @@ chalk68:'M3 4H21V17H3Z M9 21H15 M12 17V21 M7 12L10 9L13 12L17 8',weather:'M17 12
   const lesson=nFor(key);
   named=key;lastSpot=key;lastIntent='';
   if(lesson)number=lesson;
+  if(Object.hasOwn(clues72,key)){
+   const [title,line,a,label]=clues72[key]();el('h2').textContent=title;
+   post(line,btn(a,label,'play'));if(voice)talkReply('@'+line);return
+  }
   if(notes[key]?.[0]){
    context=lesson?String(lesson):key;
    const [name,details]=notes[key];
@@ -2469,7 +2561,7 @@ chalk68:'M3 4H21V17H3Z M9 21H15 M12 17V21 M7 12L10 9L13 12L17 8',weather:'M17 12
   layer.innerHTML='<section class="ke-chat">'+exit+title('KelloBot · In the room','')+'<div class="ke-log" aria-live="polite"></div><form><input autocomplete="off" type="text" aria-label="Question for KelloBot" placeholder="Ask about what you see…" maxlength="350" required>'+btn('send','','send','ke-hot','Send question')+'</form></section>';
   el('form').onsubmit=e=>{e.preventDefault();ask()};
   el('input').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();ask()}};
-  V.stage({action:'Think'});spot(context,false);if(!touch)el('input').focus({preventScroll:true})
+  V.stage({...V.approach72?.(context),action:'Think'});spot(context,false);if(!touch)el('input').focus({preventScroll:true})
  }
  function post(text,links='',mine=false){
   const log=el('.ke-log');log.insertAdjacentHTML('beforeend','<div class="'+(mine?'ke-mine':'ke-bubble')+'">'+esc(text)+(links?'<div class="ke-list">'+links+'</div>':'')+'</div>');log.lastElementChild.dataset.context=context;log.scrollTop=mine?log.scrollHeight:Math.min(log.scrollHeight-log.clientHeight,log.lastElementChild.offsetTop-log.offsetTop)
@@ -2510,15 +2602,16 @@ chalk68:'M3 4H21V17H3Z M9 21H15 M12 17V21 M7 12L10 9L13 12L17 8',weather:'M17 12
  async function talkReply(id,prepare=null,fallback=''){
   const hash=++chatGesture;
   const inspectCable=id.includes('unplugged at the projector');
-  V.stage(inspectCable?{action:'Scan',pos:[-1.965,3.35],speed:1.06,face:[-.9,3.026]}:{action:'Think'});
+  const focus=inspectCable?{pos:[-1.965,3.35],speed:1.06,face:[-.9,3.026]}:V.approach72?.(named);
+  V.stage(focus?{...focus,action:'Scan'}:{action:'Think'});
   await speak(id,0,prepare);
   if(state!=='ask'||hash!==chatGesture||spoken!==id)return;
   if(!source&&fallback&&!muted&&!document.hidden&&kb.volume()){
    return talkReply('@'+fallback)
   }
-  const done=()=>{if(state==='ask'&&hash===chatGesture)V.stage({action:'Listen'})};
+  const done=()=>{if(state==='ask'&&hash===chatGesture)V.stage(focus?{action:'Listen',face:focus.face}:{action:'Listen'})};
   if(!source)return done();
-  V.stage(inspectCable?{action:'Point',face:[-.89,3.02]}:{action:'Talk'});
+  V.stage(focus?{action:'Point',face:focus.face}:{action:'Talk'});
   source.addEventListener('ended',done,{once:true})
  }
 
@@ -2811,7 +2904,7 @@ chalk68:'M3 4H21V17H3Z M9 21H15 M12 17V21 M7 12L10 9L13 12L17 8',weather:'M17 12
  function controller(){
   game=displays.index;V.setPad(true);V.view(1.35,0,-.058);displays.desk(true);
   layer.innerHTML=exit+'<div class="ke-held">'+PAD_ART+'<button type="button" data-pad="prev" aria-label="Previous game"></button><button type="button" data-pad="next" aria-label="Next game"></button><button type="button" data-pad="play" aria-label="Start game"></button></div><div class="ke-dock ke-pad">'+prev+btn('play','','play','ke-hot')+next+'</div>';
-  chooseGame(0);speak('vRide')
+  chooseGame(0);speak('@I’ll sit here. You pick the game.')
  }
  function chooseGame(dir){
   game=(game+dir+6)%6;displays.choose(game);
@@ -2836,7 +2929,7 @@ chalk68:'M3 4H21V17H3Z M9 21H15 M12 17V21 M7 12L10 9L13 12L17 8',weather:'M17 12
    src.connect(filter);filter.connect(gain);gain.connect(pan);pan.connect(out);src.start();
    return {x,z,pan,gain,src}
   });
-  let bird=ctx.currentTime+8,storm=0;
+  let bird=ctx.currentTime+8,storm=0,heard=0;
   return {stop(){tracks.forEach(o=>{o.src.stop();o.pan.disconnect()})},update(p,quiet){
    const t=ctx.currentTime;
    tracks.forEach(({x,z,gain,pan},i)=>{
@@ -2844,6 +2937,7 @@ chalk68:'M3 4H21V17H3Z M9 21H15 M12 17V21 M7 12L10 9L13 12L17 8',weather:'M17 12
     const {rain,night,fanSpeed}=V.weather();
     if(i===3&&(!rain||!storm||t>storm+17))storm=rain?t+.55:0;
     const age=t-storm,roll=rain&&age>0&&age<4?.36*Math.sin(age*.785)*Math.exp(-.61*age)*(1+.21*Math.sin(9*age)):0;
+    if(i===3&&rain&&age>=0&&heard!==storm){heard=storm;if(!quiet)V.thunder72?.()}
     const target=(quiet?0:source?.15:1)*(i===3?roll:i===2&&rain?.087/(1+.045*d*d):(i===2?.021:fanSpeed*.061)/(1+.57*d*d));
     pan.pan?.setTargetAtTime(cl((dx*Math.cos(p.yaw)-dz*Math.sin(p.yaw))/(d+.3),-1,1),t,.09);
     gain.gain.setTargetAtTime(target,t,.12);
@@ -2920,7 +3014,7 @@ chalk68:'M3 4H21V17H3Z M9 21H15 M12 17V21 M7 12L10 9L13 12L17 8',weather:'M17 12
  on(window,'keydown',e=>{
   if(!active||parked||!state||player.open||e.altKey||e.ctrlKey||e.metaKey||turning)return;
   if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)leaveMode();return}
-  if(['weather','bench','papers','board68','reset68','trip67','life67','machine67','setup67'].includes(state)||e.target.tagName==='INPUT'||e.repeat)return;
+  if(['weather','bench','papers','drawer72','board68','reset68','trip67','life67','machine67','setup67'].includes(state)||e.target.tagName==='INPUT'||e.repeat)return;
   let cmd=({ArrowRight:'next',ArrowLeft:'prev'})[e.key];
   if(series.length&&e.code==='Space'&&!e.target.closest('button,a'))cmd='pause';
   if(e.key==='Enter'&&state==='pad'&&!e.target.closest('button'))cmd='play';
@@ -2962,7 +3056,20 @@ chalk68:'M3 4H21V17H3Z M9 21H15 M12 17V21 M7 12L10 9L13 12L17 8',weather:'M17 12
   if(visit&&kind==='doc'&&/^(plan|handout|review)-[1-4]$/.test(id)){visit.start('papers',id);return}
   launch(id,1,kind==='game',canvas)
  },...sceneInfo(),step:siteSound.kitStep,mode,failure,stop:()=>{requested=null;endWalk();hide()},turn:()=>{requested=null;endWalk();if(!card.hidden)blank();if(!info.hidden)toast('')},busy:()=>!!visit?.busy()||turning||entering||displays.showing()||parked||player.open||!!pop||!!activity,paused:()=>exitPrompt.open||visit?.paused()||turning||(firstPaint&&entering&&!passage)||displays.showing()||parked||player.open||!!pop&&host.classList.contains('kr-ready')||!!activity?.film,handsOn:hasCards,pick,
-  reduced:()=>reducedMotion.matches,arrive,motion:(dt,t,eye)=>visit?.tick(dt,t,eye),moving:()=>!!passage||visit?.moving(),touch70:touch,hardware70:k=>visit?.hardware70(k),guide70,interact:k=>k.endsWith('67')?visit?.start('machine67',k):visit?.start(k==='pad'?'pad':'ask'),begin:k=>{if(visit?.busy())return;hushStudio();spoken='';hide();if(k==='overview')toast('Exhibition overview',0);else if(k!=='floor')toast('Walking to '+locationName(k),0)},message:toast,
+  observation72(id){
+   if(!active||entering||visit?.busy()||source||pop||activity||!info.hidden||!card.hidden)return;
+   const hint={
+    dice:'Roll both dice. The total tells you which picture to look at.',
+    boxes:'See the four colours? Spin the wheel and open the matching container.',
+    mysteryBox:'Pick a piece of artwork. How would you find out who made it?',
+    truth:'Pick a statement. If it’s false, how would you fix it?',
+    drawer72:'Try the brass handle. I’ve left a few questions in that drawer.',
+    duster67:'That’s the duster beside the chalk. You can rub out just one word.',
+    paper:'Quick, put a finger on that corner before the fan takes it.'
+   }[id];
+   if(hint)toast('KelloBot · '+hint,5200)
+  },
+  reduced:()=>reducedMotion.matches,arrive,motion:(dt,t,eye)=>visit?.tick(dt,t,eye),moving:()=>!!passage||visit?.moving(),touch70:touch,hardware70:k=>visit?.hardware70(k),guide70,interact:k=>k==='drawer72'?visit?.start(k):k.endsWith('67')?visit?.start('machine67',k):visit?.start(k==='pad'?'pad':'ask'),begin:k=>{if(visit?.busy())return;hushStudio();spoken='';hide();if(k==='overview')toast('Exhibition overview',0);else if(k!=='floor')toast('Walking to '+locationName(k),0)},message:toast,
   frame:paintReady
  };
  aspect();
@@ -3066,6 +3173,76 @@ chalk68:'M3 4H21V17H3Z M9 21H15 M12 17V21 M7 12L10 9L13 12L17 8',weather:'M17 12
 }
 
 
+// The same four examples work on the projector and in the photograph viewer.
+function deskCards72(root,show,say,close){
+ const cards=[
+  ['Passwords','I’ve finished my work, but I’m still signed in on the school computer. What did I forget?',
+   ['Close the tab','Sign out'],
+   ['I could close the tab and still be signed in. I’d sign out, then close it.',
+    'Right. If I just close the tab, the next person might still get into my account.']],
+  ['Scams','“You’ve won a phone! Claim it in five minutes.” Which bit is trying to rush me?',
+   ['Five minutes','A phone'],
+   ['Five minutes. They want me to click before I think. I don’t even remember entering a competition.',
+    'The phone caught my eye too. It’s the five-minute deadline that’s meant to rush me.']],
+  ['Credit','Asha said I could use her drawing. What should I put under it?',
+   ['Found online','Drawn by Asha'],
+   ['I’d put “Drawn by Asha.” If I just write “Found online”, how will anyone know who drew it?',
+    '“Drawn by Asha.” She gave me permission. Now anyone who sees the poster knows who drew it.']],
+  ['Privacy','A friend let me take a photo of us at the exhibition. I’d like to put it in the class chat. What should I do?',
+   ['Ask first','Post it now'],
+   ['I’d ask too. “Can I share this in the class chat?” If the answer’s no, I’ll keep it to myself.',
+    'I’d check first. My friend agreed to the photo, but we never spoke about sharing it.']]
+ ];
+ let i=0,choice=-1;
+ root.innerHTML='<div class="desk72-tabs" role="group" aria-label="Choose a topic">'+cards.map(([name],j)=>'<button type="button" data-card72="'+j+'">'+name+'</button>').join('')+'</div><div class="desk72-body"><b>KelloBot</b><p aria-live="polite"></p><div class="desk72-choices"></div></div>';
+ const tabs=[...root.querySelectorAll('[data-card72]')],p=root.querySelector('p'),controls=root.querySelector('.desk72-choices');
+ function render(focus=false){
+  const [,question,options,replies]=cards[i],revealed=choice!==-1;
+  tabs.forEach((tab,j)=>tab.setAttribute('aria-pressed',String(i===j)));
+  p.textContent=revealed?replies[choice]:question;
+  controls.innerHTML=revealed?'<button type="button" data-again72>Try again</button><button type="button" data-next72>'+(i===3?'Close drawer':'Next card →')+'</button>':
+    options.map((s,j)=>'<button type="button" data-answer72="'+j+'">'+s+'</button>').join('');
+  show((canvas,t)=>drawClue72(canvas,i,revealed,t));
+  if(focus)(revealed?controls.lastElementChild:controls.firstElementChild).focus({preventScroll:true});
+  say(p.textContent)
+ }
+ root.onclick=e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.hasAttribute('data-answer72')){choice=Number(b.dataset.answer72);render(true);return}
+  if(b.hasAttribute('data-next72')){if(i===3){close();return}i++}
+  else if(b.hasAttribute('data-card72'))i=Number(b.dataset.card72);
+  choice=-1;render(!b.hasAttribute('data-card72'))
+ };
+ render()
+}
+function drawClue72(c,i,answer,t){
+ const g=c.getContext('2d'),mint='#86ffed',gold='#ffcd73',ink='#102844';
+ g.clearRect(0,0,512,384);g.save();g.translate(256,192);
+ g.lineJoin=g.lineCap='round';g.lineWidth=7;g.textAlign='center';g.textBaseline='middle';
+ const wave=6*Math.sin(2.4*t);
+ function line(col,...p){g.strokeStyle=col;g.beginPath();g.moveTo(p[0],p[1]);for(let j=2;j<p.length;j+=2)g.lineTo(p[j],p[j+1]);g.stroke()}
+ function box(x,y,w,h,col){g.fillStyle=ink;g.strokeStyle=col;g.beginPath();g.roundRect(x,y,w,h,17);g.fill();g.stroke()}
+ function word(s,y,col,size=35){g.fillStyle=col;g.font='bold '+size+'px sans-serif';g.fillText(s,0,y)}
+ g.shadowColor='#40d6f6';g.shadowBlur=13;
+ if(i===0){
+  box(-170,-110,340,197,mint);line(mint,0,88,0,124);line(mint,-68,125,68,125);
+  if(answer){word('Signed out',-12,mint,42)}
+  else{word('●  ●  ●  ●',-46,gold);line(gold,-56+wave,24,60+wave,24,33+wave,-1);line(gold,60+wave,24,33+wave,49)}
+ }else if(i===1){
+  box(-177,-100,354,212,mint);line(mint,-171,-91,0,29,171,-91);line(mint,-161,98,-65,-9);line(mint,161,98,65,-9);
+  g.translate(0,-49+wave);box(-104,-63,208,100,answer?gold:mint);word('05:00',-9,gold,50)
+ }else if(i===2){
+  g.translate(0,wave);box(-140,-145,280,301,mint);
+  line(mint,-116,41,-35,-47,2,-8,41,-39,115,41,-116,41);g.beginPath();g.fillStyle=gold;g.arc(69,-81,22,0,2*Math.PI);g.fill();
+  word(answer?'Drawn by Asha':'Drawn by …',98,gold,30)
+ }else{
+  box(-138,-99,276,193,mint);box(-64,-131,128,32,mint);
+  g.strokeStyle=gold;g.beginPath();g.arc(0,0,61+wave*.48,0,2*Math.PI);g.stroke();
+  word(answer?'Ask first':'Share?',143,gold,39)
+ }
+ g.restore()
+}
+
 function roomView({photo=-1,unavailable=false,pick='',overview=false,launchMode='',restoring=false}={}){
  if(photo<0&&!unavailable)return walkView(overview,launchMode,restoring);
  const i=Math.max(0,photo),{url,name:caption,alt}=gallery[i],ex=exhibits.find(r=>r[0]===pick);
@@ -3086,7 +3263,7 @@ function roomView({photo=-1,unavailable=false,pick='',overview=false,launchMode=
  '<div class="xs-cam">'+pic(url,alt,'xs-gallery')+'</div><div class="xs-controls">'+nav+controls+(unavailable?'':button('Step into 3D','match:'+(i+1),'xs-primary'))+ret+'</div></section>'+
  '<aside class="xs-side"><div class="xs-caption">'+actorBox()+tag('Individual Study Kit Display')+'<h3>'+(ex?ex[1]:'Exhibition photographs')+'</h3>'+
  (unavailable?'<p>3D is unavailable in this browser. You can still explore the photographs and lesson materials here.</p>':'')+details+'</div>'+
- '<div class="xs-list">'+galleryLinks+'</div><hr>'+'<div class="xs-tools-label">'+tag('Teaching materials')+'</div>'+'<div class="xs-library">'+shortcuts+'</div></aside></div>');
+ '<div class="xs-list">'+galleryLinks+'</div><hr>'+'<div class="xs-tools-label">'+tag('Teaching materials')+'</div>'+'<div class="xs-library">'+button('Open desk drawer','desk72','xs-chip')+shortcuts+'</div></aside></div>');
  const cam=q('.xs-cam'),image=q('.xs-gallery'),slider=q('#xs-zoom');
  // Scroll only the thumbnail column. Leave teaching material details in view.
  const side=q('.xs-album .xs-side'),activePhoto=q('.xs-list .is-on');
@@ -3106,6 +3283,30 @@ function roomView({photo=-1,unavailable=false,pick='',overview=false,launchMode=
  on(cam,'pointermove',e=>{if(drag&&e.pointerId===drag[0]){x=e.clientX-drag[1];y=e.clientY-drag[2];pan()}});
  on(cam,'lostpointercapture',()=>drag=null);
  handle=(a,k)=>{
+  if(a==='desk72'){
+   if(q('.album72'))return;
+   const panel=document.createElement('section'),album=q('.xs-album'),trigger=document.activeElement;
+   album.inert=true;panel.className='album72';panel.setAttribute('aria-label','Desk drawer');
+   panel.innerHTML='<button type="button" class="v67-back">‹ Photographs</button><canvas width="512" height="384" aria-hidden="true"></canvas><section class="desk72"></section>';
+   q('.xs-view').append(panel);
+   let draw=null,raf=0,last=-1;
+   const canvas=panel.querySelector('canvas'),back=panel.querySelector('button');
+   const priorBack=goBack,priorLine=spoken;
+   const close=()=>{
+    cancelAnimationFrame(raf);panel.remove();album.inert=false;hushStudio();spoken=priorLine;
+    goBack=priorBack;trigger?.focus({preventScroll:true})
+   };
+   goBack=close;back.onclick=close;back.focus({preventScroll:true});
+   panel.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close()}};
+   function tick(t){
+    if(!panel.isConnected)return;
+    if(!exitPrompt.open&&t-last>55){last=t;draw(canvas,t*.001)}
+    raf=requestAnimationFrame(tick)
+   }
+   deskCards72(panel.querySelector('.desk72'),fn=>{draw=fn;draw(canvas,0)},line=>speak('@'+line),close);
+   if(!reducedMotion.matches)raf=requestAnimationFrame(tick);
+   return
+  }
   if(a==='match')return opening('room',{launchMode:'match'+k});
   if(a==='pick')opening('room',{unavailable,pick:k,photo:({dice:1,wheel:1,bag:1,truth:1,boards:0,screen:4,laptop:4})[k]});
   if(a==='photo'||a==='prev'||a==='next')opening('room',{unavailable,photo:a==='photo'?+k:stepPhoto69(i,a==='prev'?-1:1)});

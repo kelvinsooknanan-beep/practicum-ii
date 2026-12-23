@@ -1454,7 +1454,8 @@ class KelloRig{
   case 'Project':
    if(active){const sweep=sin(pi*p)**2;aim(.71+.18*sweep,1.54+.11*w+.41*sweep,.30,[.85,.15,.16],[0,1,0],.09,[.54,-.78,-.11])}
    break;
-  case 'Tidy':aim(.245-.105*sin(pi*p),1.7-.42*p,.37,[.05,-.89,.3],[.01,0,-1],.28);break;
+  case 'Tidy':if(prop67==='cloth'&&active)aim(.142+.088*sin(6*pi*p),1.648+.067*cos(6*pi*p),.395,[0,.21,.96],[-1,0,.08],.49);
+   else aim(.245-.105*sin(pi*p),1.7-.42*p,.37,[.05,-.89,.3],[.01,0,-1],.28);break;
   case 'Catch':if(active)aim(.56,1.5+.5*sin(pi*p),.34,[.64,.12,.4],[0,1,0],p<.54?.12:.51);break;
   case 'Carry68':aim(.52,1.345+.043*sin(7*f),.656,[.01,.05,1],[-1,.32,0],.45);break;
   case 'Walk':elev=.141;break;
@@ -1603,6 +1604,17 @@ class KelloRig{
   if(prop67&&active){
    const h=at(hand,0,-.109,-.045),tool=at(base,0,0,0);
    for(let i=9;i<12;i++)tool[i]=h[i];
+   if(prop67==='folder'){
+    const drop=action==='Catch'?Math.max(0,1-2*p):0;
+    const page=at(tool,side*(.213+.61*drop),.162+.79*drop,.056,drop*.75,.08,side*(.09+drop*2.1));
+    part(page,1,0,0,0,.315,.39,.018,'#d08b38',4);
+    part(page,1,0,.013,.022,.288,.357,.008,'#fff4d9',4);
+    part(page,1,-.075,.113,.034,.136,.017,.004,'#00867b',4);
+    for(let i=0;i<3;i++)part(page,1,0,.043-.055*i,.036,.21,.009,.004,'#556383',4)
+   }else if(prop67==='cloth'){
+    part(tool,1,0,0,.024,.105,.085,.032,'#69cbbf',4,0,0,.24);
+    part(tool,1,.01,-.04,.06,.089,.008,.009,'#ddfff4',4,0,0,.24)
+   }else
    if(prop67==='phone'){
     part(tool,1,0,.16,.03,.128,.252,.021,'#0a162d',4);
     part(tool,1,0,.16,.056,.113,.235,.011,'#30598a',4);
