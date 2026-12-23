@@ -42,7 +42,7 @@
     begin()
   })();
   </script>
-  <link rel="stylesheet" href="assets/site.css?v=72.1">
+  <link rel="stylesheet" href="assets/site.css?v=72.3">
   <link rel="stylesheet" href="assets/kello.css?v=46">
 </head>
 <body>
@@ -71,7 +71,10 @@
         <a href="#references">References</a>
         <a href="#miscellaneous">Miscellaneous</a>
       </nav>
-      <button id="appearance-trigger" type="button" title="Settings · Appearance, sound mixer, hover and click" aria-label="Settings, appearance, sound mixer, hover and click" aria-haspopup="dialog" aria-expanded="false" aria-controls="appearance"><svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.05" stroke-linejoin="round"><polygon points="12.17,6.76 13.75,6.26 13.90,3.58 18.10,3.58 18.25,6.26 19.83,6.76 21.30,7.52 23.30,5.73 26.27,8.70 24.48,10.70 25.24,12.17 25.74,13.75 28.42,13.90 28.42,18.10 25.74,18.25 25.24,19.83 24.48,21.30 26.27,23.30 23.30,26.27 21.30,24.48 19.83,25.24 18.25,25.74 18.10,28.42 13.90,28.42 13.75,25.74 12.17,25.24 10.70,24.48 8.70,26.27 5.73,23.30 7.52,21.30 6.76,19.83 6.26,18.25 3.58,18.10 3.58,13.90 6.26,13.75 6.76,12.17 7.52,10.70 5.73,8.70 8.70,5.73 10.70,7.52"/><circle cx="16" cy="16" r="4.15"/></svg></button>
+      <div class="header-settings">
+        <button id="appearance-trigger" type="button" title="Settings · Appearance, sound mixer, hover and click" aria-label="Settings, appearance, sound mixer, hover and click" aria-haspopup="dialog" aria-expanded="false" aria-controls="appearance" aria-describedby="site-version"><svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.05" stroke-linejoin="round"><polygon points="12.17,6.76 13.75,6.26 13.90,3.58 18.10,3.58 18.25,6.26 19.83,6.76 21.30,7.52 23.30,5.73 26.27,8.70 24.48,10.70 25.24,12.17 25.74,13.75 28.42,13.90 28.42,18.10 25.74,18.25 25.24,19.83 24.48,21.30 26.27,23.30 23.30,26.27 21.30,24.48 19.83,25.24 18.25,25.74 18.10,28.42 13.90,28.42 13.75,25.74 12.17,25.24 10.70,24.48 8.70,26.27 5.73,23.30 7.52,21.30 6.76,19.83 6.26,18.25 3.58,18.10 3.58,13.90 6.26,13.75 6.76,12.17 7.52,10.70 5.73,8.70 8.70,5.73 10.70,7.52"/><circle cx="16" cy="16" r="4.15"/></svg></button>
+        <small id="site-version" title="Website version">v72.3</small>
+      </div>
     </div>
     <div id="reader-bar" hidden>
       <div class="wrap reader-inner">
@@ -530,7 +533,7 @@
   <noscript><p class="wrap">Enable JavaScript in your browser to use the embedded materials and games.</p></noscript>
   <link rel="preload" as="script" href="assets/site.js?v=70">
   <link rel="preload" as="script" href="assets/kello.js?v=70">
-  <link rel="preload" as="script" href="assets/studio.js?v=72.1">
+  <link rel="preload" as="script" href="assets/studio.js?v=72.2">
   <script>
   (()=>{
     // A failed script request is safe to retry. Never execute a successful script twice.
@@ -578,7 +581,7 @@
       })
       .then(()=>{
         if(!window.studioGuide)throw new Error('KelloBot did not initialise');
-        return script('assets/studio.js?v=72.1')
+        return script('assets/studio.js?v=72.2')
       })
       .then(()=>{
         if(!window.portfolioStudio)throw new Error('Exhibition did not initialise');
