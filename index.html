@@ -42,7 +42,7 @@
     begin()
   })();
   </script>
-  <link rel="stylesheet" href="assets/site.css?v=70">
+  <link rel="stylesheet" href="assets/site.css?v=71">
   <link rel="stylesheet" href="assets/kello.css?v=46">
 </head>
 <body>
@@ -530,7 +530,7 @@
   <noscript><p class="wrap">Enable JavaScript in your browser to use the embedded materials and games.</p></noscript>
   <link rel="preload" as="script" href="assets/site.js?v=70">
   <link rel="preload" as="script" href="assets/kello.js?v=70">
-  <link rel="preload" as="script" href="assets/studio.js?v=70">
+  <link rel="preload" as="script" href="assets/studio.js?v=71">
   <script>
   (()=>{
     // A failed script request is safe to retry. Never execute a successful script twice.
@@ -578,7 +578,7 @@
       })
       .then(()=>{
         if(!window.studioGuide)throw new Error('KelloBot did not initialise');
-        return script('assets/studio.js?v=70')
+        return script('assets/studio.js?v=71')
       })
       .then(()=>{
         if(!window.portfolioStudio)throw new Error('Exhibition did not initialise');

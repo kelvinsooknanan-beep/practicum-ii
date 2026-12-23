@@ -465,7 +465,7 @@ function releaseWalk(){
 const pendingAssets=new Map();
 function fetchRoomScript(name){
  if(pendingAssets.has(name))return pendingAssets.get(name);
- const path=name==='cards'?'assets/games/card-sets.js?v=48':'assets/room/'+name+'.js?v='+(name==='walk'?70:49);
+ const path=name==='cards'?'assets/games/card-sets.js?v=48':'assets/room/'+name+'.js?v='+(name==='walk'?71:49);
  const load=window.loadPortfolioScript(path).finally(()=>pendingAssets.delete(name));
  pendingAssets.set(name,load);return load
 }
@@ -1045,7 +1045,7 @@ function walkView(overview=false,launchMode='',restoring=false){
   if(!k||!active||pop||player.open){tip.hidden=true;return}
   const [type,id]=k.split(':');
   let text=type==='grab'?hintAction(k):type==='game'?'Play '+gameById(id).title:type==='doc'?'Open '+doc(id).title:
-   k==='sign67'?'Sign the chalkboard':k==='chalk67'?'Use chalk':k==='door67'?'Move door':k==='seat67'?'Move chair':
+   k==='chalk67'?'Use chalk':k==='door67'?'Move door':k==='seat67'?'Move chair':
    k==='pad'?'Pick up controller':k==='friend'?'Ask KelloBot':k==='fan'?'Switch fan':locationName(k);
   if(k.startsWith('gear70-'))text=!prompt70.hidden&&prompt70.dataset.device===k.slice(7)?'':equipmentLabel70(k.slice(7));
   if(!text){tip.hidden=true;return}
@@ -1131,7 +1131,7 @@ function walkView(overview=false,launchMode='',restoring=false){
   menuBtn.setAttribute('aria-expanded',String(menu));
   panel.innerHTML=x+tag(menu?'Individual Study Kit Display':'First-person controls')+(menu?
    button(iconSVG('play')+'Four-lesson walkthrough','walk:guide','kr-guide')+'<div class="kr-places">'+options()+'</div><div class="kr-row">'+[1,2,3,4].map(n=>button('Objectives '+n,'visit:board'+n)).join('')+'</div>':
-   '<h3>Explore the room</h3><p>Drag to look around. '+(touch?'Tap the floor to walk or use the thumbstick.':'Click the floor to walk or move with the WASD keys.')+' Tap the switch by the door, try the cables on the desks or sign the visitor book on the chalkboard. Open the book to read the objectives from anywhere. Select KelloBot to say hello. Select the monitor to open Kit Arcade or the projection to watch the 10-minute exhibition montage. Walk closer to the projector to hear the music more clearly. Use the music note to mute it separately from KelloBot. '+(touch?'Pinch to zoom.':'Scroll the mouse wheel to zoom.')+' Select a printed plan or handout to read it. Select a game poster to play. Select the dice, a coloured container, the orange bag or a blue card to try a classroom question. Drag the card to tilt it.</p><p>Choose <b>Walk to</b> for a short walkthrough with KelloBot or pick any stop. Select the wall projection to change slides. Open <b>Photos</b> to compare your view with the exhibition, then choose <b>Return to room</b>.</p>'+(touch?'':'<p><b>W A S D</b> to move, arrow keys to move or turn, <b>Page Up / Down</b> to tilt, <b>C</b> to crouch, <b>Z</b> to zoom and <b>E</b> to select the centre.</p>'));
+   '<h3>Explore the room</h3><p>Drag to look around. '+(touch?'Tap the floor to walk or use the thumbstick.':'Click the floor to walk or move with the WASD keys.')+' Tap the switch by the door, try the cables on the desks or draw on the chalkboard. Select Objectives to read the lesson objectives from anywhere. Select KelloBot to say hello. Select the monitor to open Kit Arcade or the projection to watch the 10-minute exhibition montage. Walk closer to the projector to hear the music more clearly. Use the music note to mute it separately from KelloBot. '+(touch?'Pinch to zoom.':'Scroll the mouse wheel to zoom.')+' Select a printed plan or handout to read it. Select a game poster to play. Select the dice, a coloured container, the orange bag or a blue card to try a classroom question. Drag the card to tilt it.</p><p>Choose <b>Walk to</b> for a short walkthrough with KelloBot or pick any stop. Select the wall projection to change slides. Open <b>Photos</b> to compare your view with the exhibition, then choose <b>Return to room</b>.</p>'+(touch?'':'<p><b>W A S D</b> to move, arrow keys to move or turn, <b>Page Up / Down</b> to tilt, <b>C</b> to crouch, <b>Z</b> to zoom and <b>E</b> to select the centre.</p>'));
   panel.scrollTop=0
  }
  const sounds=['room','dice','wheel','bag','truth'];
@@ -1582,8 +1582,6 @@ chalk68:'M3 4H21V17H3Z M9 21H15 M12 17V21 M7 12L10 9L13 12L17 8',weather:'M17 12
  }
  let state='',context='',lastQuestion='',lastIntent='',chatGesture=0,number=1,photo=1,stepNo=0,game=0,job=0,paused=false,waiting=false,latch='',saved=null,sceneNo=0,series=[],elapsed=0,clock=0,cue='',lineAt=0,shotReady=false,countdown=0,snapURL='',camKind='',camDelay=0,auto=false,ambience=null,airTime=-1;
  const menu=[
-
- ['sign70','Sign the chalkboard','Leave a nickname in the shared visitor book'],
  ['board68','At the chalkboard','Learn and draw with KelloBot'],
  ['trip67','Between screens','Follow KelloBot from the arcade to the wall'],
  ['setup67','Set up the display','Unroll, unpack, connect and test the display'],
@@ -1612,7 +1610,7 @@ chalk68:'M3 4H21V17H3Z M9 21H15 M12 17V21 M7 12L10 9L13 12L17 8',weather:'M17 12
    tv:v?'Kit Arcade is back. I saved you a seat.':before==='Game'||vis.arcade?'I was just getting to the good part!':'That turns off the arcade. The projector has its own laptop.',
    seat:v?'You’ve moved my chair. I’ll take the long way round.':'Thanks. I’ve got room to pass again.',
    door:v?'There’s the corridor.':'The door’s shut. We can still leave using the close button.',
-   clear:vis.sketch?'My chalk portrait! I’ll have to sign the board again.':'A clean board. Your turn to teach.',
+   clear:'A clean board. Your turn to teach.',
    lights:v?'I can read the cards again.':before==='Read'?'Hang on, I was reading that page!':w.night?'There go the lights. The projector is much easier to see now.':'Good thing we still have daylight through the louvres.',
    rain:v?'Listen to the rain against the glass.':'The rain has stopped.',
    fanSpeed:v===3?'Those fans are working overtime.':!v?'It’s quiet with the fans off.':'That breeze feels better.',
@@ -1646,79 +1644,6 @@ chalk68:'M3 4H21V17H3Z M9 21H15 M12 17V21 M7 12L10 9L13 12L17 8',weather:'M17 12
   }
   room.redraw()
  }
-
-
- const guestURL70='https://kelvin-practicum-visitor-book.equalchest3.chatgpt.site';
- const chalk70=['#fffcec','#91ffdb','#ffdf87','#9cdfff','#ffb6c5'];
- const sheet70=document.createElement('canvas');sheet70.width=700;sheet70.height=595;
- let nextTry70=0,failed70=0,approved70=[],page70=0,guestTick70,guestFetch70,guestUpdate70,guestMode70='loading',disposed70=false,lastRead70=-1;
- const nick70=v=>v.normalize('NFKC').trim().replace(/ +/g,' ');
- const valid70=v=>Array.from(v).length<=22&&/^\p{L}[\p{L}\p{M}]*(?:[ .’'\-]\p{L}[\p{L}\p{M}]*){0,3}$/u.test(v);
- function paintBook70(){
-  const g=sheet70.getContext('2d'),num=Math.max(1,Math.ceil(approved70.length/6));page70%=num;
-  g.fillStyle='#283737';g.fillRect(0,0,700,595);
-  g.strokeStyle='#bbddce88';g.lineWidth=3;
-  g.strokeRect(9,8,682,578);
-  const text=(s,x,y,font,color,w=635)=>{
-   g.font=font;g.textAlign='center';g.fillStyle=color;g.fillText(s,x,y,w)
-  };
-  const flourish=(a,b,y,col)=>{
-   g.beginPath();g.moveTo(a,y);g.quadraticCurveTo((a+b)/2,y-8,b,y+1);g.strokeStyle=col;g.stroke()
-  };
-  text('Visitor book',350,83,'italic bold 68px Georgia,serif',chalk70[1]);
-  flourish(165,535,108,'#91ffdb');
-  for(const x of [74,626]){
-   g.beginPath();for(let i=0;i<=5;i++){const a=i*4*Math.PI/5-Math.PI/2;g.lineTo(x+29*Math.cos(a),68+29*Math.sin(a))}g.strokeStyle=chalk70[2];g.stroke()
-  }
-  const group=approved70.slice(page70*6,page70*6+6);
-  if(!group.length){
-   text('Sign the board',350,298,'italic 78px Georgia,serif',chalk70[0]);
-   text('Tap here to leave a nickname',350,371,'32px system-ui',chalk70[2]);
-   flourish(88,616,407,'#fffcec80')
-  }
-  group.forEach(({name,chalk},i)=>{
-   const y=168+i*62;
-   g.save();g.translate(348+(i%2?18:-15),y);g.rotate((i%3-1)*.019);
-   text(name,0,0,'italic 51px Georgia,serif',chalk70[chalk],575);g.restore()
-  });
-  flourish(49,651,511,'#bbddce88');
-  text(group.length?'Sign here   ·   '+(page70+1)+' / '+num:'Individual Study Kit Display',350,557,'bold 29px system-ui',chalk70[1]);
-  g.fillStyle='#15272366';let seed=35;const rnd=()=>((seed=seed*16807%2147483647)/2147483647);
-  for(let j=0;j<6900;j++)g.fillRect(rnd()*700,rnd()*595,1.3,1.7);
-  world67.names70(sheet70);guestUpdate70?.()
- }
- async function readNames70(){
-  if(disposed70||guestFetch70||document.hidden)return;
-  clearTimeout(nextTry70);
-  if(guestMode70!=='ready'){guestMode70='loading';guestUpdate70?.()}
-  const ctrl=guestFetch70=new AbortController(),alarm=setTimeout(()=>ctrl.abort(),24000);lastRead70=Date.now();
-  try{
-   const r=await fetch(guestURL70+'/api/names',{credentials:'omit',signal:ctrl.signal,referrerPolicy:'no-referrer'});
-   if(!r.ok)throw Error();
-   const list=(await r.json()).names.slice(0,120).filter(n=>n&&typeof n.name==='string'&&valid70(n.name)&&Number.isInteger(n.chalk)&&chalk70[n.chalk]);
-   if(disposed70)return;
-   const changed=JSON.stringify(list)!==JSON.stringify(approved70);
-   const first=guestMode70!=='ready';
-   failed70=0;guestMode70='ready';
-   if(changed||first){approved70=list;page70=0;paintBook70()}
-  }catch{
-   if(disposed70)return;
-   approved70=[];page70=0;
-   if(failed70++<1){guestMode70='loading';nextTry70=setTimeout(readNames70,1850)}
-   else guestMode70='unavailable';
-   paintBook70()
-  }finally{clearTimeout(alarm);guestFetch70=null}
- }
- function setupBook70(){
-  paintBook70();readNames70();
-  guestTick70=setInterval(()=>{
-   if(document.hidden||disposed70)return;
-   if(Date.now()-lastRead70>41000)readNames70();
-   if(!guestUpdate70&&approved70.length>6){page70++;paintBook70()}
-  },14500)
- }
- function disposeBook70(){disposed70=true;clearTimeout(nextTry70);clearInterval(guestTick70);guestFetch70?.abort();guestUpdate70=null}
-
  function heartbeat68(dt,eye){
   if(!turning&&!document.hidden&&!exitPrompt.open)tickExtra68?.(dt);checkpoint68(dt);
   if(!state&&pending68&&!pop&&!activity&&!turning&&!player.open){
@@ -1862,7 +1787,6 @@ chalk68:'M3 4H21V17H3Z M9 21H15 M12 17V21 M7 12L10 9L13 12L17 8',weather:'M17 12
    el('h2').textContent=title;
    post(text,a?btn(a,label,'play'):'');talkReply('@'+text);return true
   };
-  if(/visitor (?:book|board)|guest ?book|\b(?:signature|sign|nickname)\b|(?:leave|write|put|add|see).*(?:my|a) name/.test(t))return ask('Tap the visitor book on the chalkboard to leave a nickname. Kelvin reviews each name before anyone else can see it. Freehand drawings stay on your device.','sign70','Sign the chalkboard','Visitor book');
   if(/(?:light|wall) ?switch|switch.*light|how.*turn.*light/.test(t))return ask('The classroom lights are '+(m.lights?'on':'off')+'. Tap the small switch between the door and the board, or use the lights button under Chalk & equipment.','machine67','Chalk & equipment','Lights');
   if(/how.*(?:plug|cable|lead|wire)|which (?:cable|lead)/.test(t)&&!/chandra|other|second|yellow/.test(t))return ask('Look beside Kelvin’s open laptop. '+(v.feed?'Tap the loop with the blue connector to unplug the video feed.':'Tap the loose blue plug to restore the picture.')+' The thicker lead goes to the power strip.','machine67','Chalk & equipment','Projector desk');
   const other=/\b(?:chandra(?:dat|dath)?|narine|sun ?flowers?|spreadsheets?|yellow table|floral|other teacher|other projector|other display)/.test(t);
@@ -2118,7 +2042,7 @@ chalk68:'M3 4H21V17H3Z M9 21H15 M12 17V21 M7 12L10 9L13 12L17 8',weather:'M17 12
    status('Chalk & equipment',note||'Tap the wall switch or a cable in the room, or use these controls.');
    controlsFor(key('tv',keys.tv?'Monitor off':'Monitor on')+key('feed',keys.feed?'Unplug video':'Reconnect video')+
     (!keys.feed?key('fix','Ask KB to fix it',true):'')+key('seat',keys.seat?'Push chair in':'Pull chair out')+
-    key('door',keys.door?'Close door':'Open door')+key('power70',keys.power?'Unplug projector':'Plug projector in')+key('lights70',V.weather().lights?'Lights off':'Lights on')+key('fan70',V.weather().fanSpeed?'Fans off':'Fans on')+key('aux70',keys.aux?'Disconnect second projector':'Reconnect second projector')+key('chalk','Use chalk',true)+key('sign70','Sign the board'))
+    key('door',keys.door?'Close door':'Open door')+key('power70',keys.power?'Unplug projector':'Plug projector in')+key('lights70',V.weather().lights?'Lights off':'Lights on')+key('fan70',V.weather().fanSpeed?'Fans off':'Fans on')+key('aux70',keys.aux?'Disconnect second projector':'Reconnect second projector')+key('chalk','Use chalk',true))
   }
   function operate(k){
    const v=!keys[k];world.set(k,v);
@@ -2135,68 +2059,9 @@ chalk68:'M3 4H21V17H3Z M9 21H15 M12 17V21 M7 12L10 9L13 12L17 8',weather:'M17 12
    })[k])
   }
   let erase=false;
-  function visitorForm70(){
-   closePen?.();swap('chalk');
-   layer.innerHTML=exit+'<section class="gb70" aria-label="Exhibition visitor book">'+
-    '<div class="gb-board"><div class="gb-kicker">Individual Study Kit Display</div><h2>Visitor book</h2>'+
-    '<div class="gb-names" aria-live="polite"></div><div class="gb-turn"><button type="button" aria-label="Previous names">‹</button><small></small><button type="button" aria-label="Next names">›</button></div></div>'+
-    '<form novalidate><div class="gb-head"><h2>Sign the chalkboard</h2><a href="'+guestURL70+'" aria-label="Open visitor book in new tab" target="_blank" rel="noopener noreferrer">↗︎</a></div>'+
-    '<label class="gb-name">First name or nickname <small>Up to 22 letters</small><input autocapitalize="words" autocomplete="off" spellcheck="false" maxlength="44" placeholder="Your nickname" required></label>'+
-    '<div class="gb-tint" role="group" aria-label="Chalk colour">'+chalk70.map((v,i)=>'<button type="button" aria-pressed="'+(i===1)+'" style="--chalk:'+v+'" aria-label="'+['Ivory','Mint','Honey','Sky','Rose'][i]+' chalk"></button>').join('')+'</div>'+
-    '<label class="gb-consent"><input type="checkbox" required> I agree to show this nickname publicly if Kelvin approves it.</label>'+
-    '<button type="submit">Send for review</button><div class="gb-msg" role="status"></div></form></section>';
-   const field=el('.gb-name input'),consent=el('.gb-consent input'),send=el('.gb70 [type=submit]'),msg=el('.gb-msg'),form=el('.gb70 form');
-   const prev=el('.gb-turn button'),next=el('.gb-turn button:last-child'),small=el('.gb-turn small'),list=el('.gb-names');
-   const dyes=Array.from(form.querySelectorAll('.gb-tint button'));
-   let ink=1,busy=false,done=false;
-   guestUpdate70=()=>{
-    list.replaceChildren();
-    const count=approved70.length;
-    if(!count){
-     const empty=document.createElement('span');
-     empty.textContent=guestMode70==='loading'?'Checking the board…':guestMode70==='unavailable'?'Couldn’t reach the board.':'Be the first to sign.';
-     list.append(empty)
-    }
-    for(const item of approved70.slice(page70*6,page70*6+6)){
-     const row=document.createElement('bdi');row.textContent=item.name;row.style.color=chalk70[item.chalk];list.append(row)
-    }
-    prev.disabled=page70===0;next.disabled=(page70+1)*6>=count;
-    small.textContent=count?'Page '+(page70+1)+' of '+Math.ceil(count/6):'Approved names'
-   };
-   prev.onclick=()=>{if(page70>0){page70--;paintBook70()}};
-   next.onclick=()=>{if((page70+1)*6<approved70.length){page70++;paintBook70()}};
-   page70=0;readNames70();paintBook70();
-   signal.addEventListener('abort',()=>{guestUpdate70=null},{once:true});
-   const setInk=i=>{
-    ink=i;field.style.color=chalk70[i];dyes.forEach((d,j)=>d.setAttribute('aria-pressed',i===j))
-   };
-   dyes.forEach((d,i)=>d.onclick=()=>{if(!busy&&!done){setInk(i);cue()}});
-   setInk(ink);
-   function lock(v){field.disabled=consent.disabled=send.disabled=v;for(const d of dyes)d.disabled=v}
-   function feedback(s){msg.textContent=s;msg.scrollIntoView({block:'nearest'})}
-   form.onsubmit=async e=>{
-    e.preventDefault();if(busy)return;
-    if(done){leaveMode();return}
-    const name=nick70(field.value);
-    if(!valid70(name)){field.focus();feedback('Use up to 22 letters. Spaces, dots, hyphens and apostrophes can go between letters.');return}
-    if(!consent.checked){consent.focus();feedback('Please confirm that your nickname can be shown.');return}
-    field.value=name;lock(true);busy=true;send.textContent='Sending…';feedback('');
-    const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),22000);
-    try{
-     const r=await fetch(guestURL70+'/api/sign',{method:'POST',credentials:'omit',referrerPolicy:'strict-origin',signal:ctrl.signal,body:JSON.stringify({name,chalk:ink,agree:true})});
-     const data=await r.json();if(signal.aborted)return;
-     if(r.ok&&data.pending===true){
-      done=true;send.disabled=false;send.textContent='Return to room';cue();
-      feedback('Thanks, '+name+'! Your nickname is waiting for Kelvin’s approval.')
-     }else feedback(data.error||'Please try again later.')
-    }catch{if(!signal.aborted)feedback('Delivery unconfirmed. Check your connection or open the visitor book with ↗.')}
-    finally{clearTimeout(timer);busy=false;if(!done&&!signal.aborted){lock(false);send.textContent='Send for review'}}
-   }
-  }
-
   function chalk(){
-   swap('chalk');status('Chalkboard','Draw privately on this device or sign the shared visitor book.');
-   controlsFor(key('pen','Chalk',true)+key('eraser','Eraser')+key('clear','Clear')+key('sign70','Sign the board')+key('done','Done'));
+   swap('chalk');status('Chalkboard','Draw with chalk or use the eraser. Your drawings stay on this device.');
+   controlsFor(key('pen','Chalk',true)+key('eraser','Eraser')+key('clear','Clear')+key('done','Done'));
    const paper=world.art(),g=paper.getContext('2d');world.coverBoard(true);
    paper.className='v67-boardpad';layer.append(paper);
    let last=null;
@@ -2215,7 +2080,6 @@ chalk68:'M3 4H21V17H3Z M9 21H15 M12 17V21 M7 12L10 9L13 12L17 8',weather:'M17 12
   layer.addEventListener('click',e=>{
    const b=e.target.closest('[data-67]');if(!b)return;
    const k=b.getAttribute('data-67');cue();
-   if(k==='sign70')return visitorForm70();
    if(k==='room')return leaveMode();
    if(k==='leave')return requestExit();
    if(k==='hold'){stopMotion=!stopMotion;b.textContent=stopMotion?'Resume':'Pause'}
@@ -2256,8 +2120,6 @@ chalk68:'M3 4H21V17H3Z M9 21H15 M12 17V21 M7 12L10 9L13 12L17 8',weather:'M17 12
   if(kind==='setup67'){override();build()}
   if(kind==='machine67'){
    if(option==='repair68'&&!keys.feed)play([['repair',6.58,'KelloBot’s workshop','Following the loose lead back to the projector.']]);
-
-   else if(option==='sign67')visitorForm70();
    else if(option==='chalk67')chalk();
    else if(option==='door67'||option==='seat67')operate(option.slice(0,-2));
    else machine()
@@ -2265,7 +2127,7 @@ chalk68:'M3 4H21V17H3Z M9 21H15 M12 17V21 M7 12L10 9L13 12L17 8',weather:'M17 12
  }
 
  function drawMenu(){
-  layer.innerHTML='<section class="ke-box">'+exit+title('Individual Study Kit Display','Explore the exhibition')+btn('reset68','Room save','prev','b68-save')+'<div class="ke-menu">'+menu.map(([a,l,h])=>btn(a,'<span>'+l+'<small>'+h+'</small></span>',({sign70:'chalk68',board68:'chalk68',trip67:'pad',setup67:'bench',machine67:'weather',life67:'camera'})[a]||a)).join('')+'</div></section>'
+  layer.innerHTML='<section class="ke-box">'+exit+title('Individual Study Kit Display','Explore the exhibition')+btn('reset68','Room save','prev','b68-save')+'<div class="ke-menu">'+menu.map(([a,l,h])=>btn(a,'<span>'+l+'<small>'+h+'</small></span>',({board68:'chalk68',trip67:'pad',setup67:'bench',machine67:'weather',life67:'camera'})[a]||a)).join('')+'</div></section>'
  }
  
  const seed=k=>Number(k.match(/^(?:grab:|board|doc:.*?-)?([1-4])(?:$|:)/)?.[1]||0);
@@ -2290,7 +2152,6 @@ chalk68:'M3 4H21V17H3Z M9 21H15 M12 17V21 M7 12L10 9L13 12L17 8',weather:'M17 12
   if(!room||!active||parked||player.open||entering||activity)return;
   if(!state){checkpoint68(0,true);lastActivity68=V.kit.action()}
   if(k!=='more'){pending68='';lastMoment68=0}
-  if(k==='sign70'){k='machine67';option='sign67'}
   if(k==='souvenir'){k='camera';option='Wave'}
   if(k==='ask'){
    pending68='';context=inspectView(selected)
@@ -3074,8 +2935,7 @@ chalk68:'M3 4H21V17H3Z M9 21H15 M12 17V21 M7 12L10 9L13 12L17 8',weather:'M17 12
   silence();
   return ()=>{if(wasRunning&&paused&&!turning&&!document.hidden)pause(false)}
  }
- setupBook70();
- return {hold,hardware70,busy:()=>!!state,moving:()=>!!tickExtra68||tick67?.live()||world67.moving||state==='weather'||!!series.length&&!paused,paused:()=>paused||state==="bench"||state==="papers",arrive,start,tick,voice,close:leaveMode,dispose:()=>{disposeBook70();cleanup();silence()},tools,visibility,silence}
+ return {hold,hardware70,busy:()=>!!state,moving:()=>!!tickExtra68||tick67?.live()||world67.moving||state==='weather'||!!series.length&&!paused,paused:()=>paused||state==="bench"||state==="papers",arrive,start,tick,voice,close:leaveMode,dispose:()=>{cleanup();silence()},tools,visibility,silence}
  }
 
  const holdRoom=()=>{

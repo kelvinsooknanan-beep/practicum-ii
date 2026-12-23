@@ -187,28 +187,6 @@ const set67=(()=>{
   geos.add(geo);materials.add(m);
   const obj=new T.Mesh(geo,m);obj.position.set(x,y,z);obj.rotation.y=r;obj.renderOrder=11;scene.add(obj);return obj
  }
- let signatures70,texture70;
- function names70(sheet){
-  if(!signatures70){
-   texture70=new T.CanvasTexture(sheet);texture70.colorSpace=T.SRGBColorSpace;maps.add(texture70);
-   signatures70=plane(1.17,.995,texture70,-5.56,1.446,7.632,pi);
-   signatures70.name='Exhibition visitors';
-  }
-  if(texture70.image!==sheet)texture70.image=sheet;
-  texture70.needsUpdate=true;layout70()
- }
- function layout70(){
-  if(!signatures70)return;
-  signatures70.position.x=inked?-1.915:-5.56;
-  signatures70.scale.x=inked?.66:1;
-  signatures70.scale.y=inked?.79:1;
-  signatures70.visible=board67?.visible!==false;dirty=true
- }
- function isName70(x,y,z){
-  if(!signatures70?.visible||z<7.60||y<1.445-.496*signatures70.scale.y||y>1.445+.496*signatures70.scale.y)return false;
-  return Math.abs(x-signatures70.position.x)<.585*signatures70.scale.x
- }
-
  function art(){
   if(inkPad)return inkPad;
   inkPad=document.createElement('canvas');inkPad.width=1536;inkPad.height=448;inkCtx=inkPad.getContext('2d',{willReadFrequently:true});
@@ -217,8 +195,8 @@ const set67=(()=>{
   return inkPad
  }
  let inkVersion=0,inked=false;
- function clearNote(){inkVersion++;inked=false;layout70();if(inkCtx){inkCtx.clearRect(0,0,1536,448);inkMap.needsUpdate=true;dirty=true}}
- function chalk(){inkVersion++;if(!inked){inked=true;layout70()}inkMap.needsUpdate=true;dirty=true}
+ function clearNote(){inkVersion++;inked=false;if(inkCtx){inkCtx.clearRect(0,0,1536,448);inkMap.needsUpdate=true;dirty=true}}
+ function chalk(){inkVersion++;inked=true;inkMap.needsUpdate=true;dirty=true}
  function pixels(){
   if(pix)return;
   face67=document.createElement('canvas');face67.width=24;face67.height=32;
@@ -812,7 +790,7 @@ if(i==='door')m.rotation.y=doorAngle*(values.door-1);
   }
   lightTex.image=lightCopy;lightTex.needsUpdate=true;dirty=true;paintMask=mask
  }
- return {control70,names70,isName70,coverBoard(on){if(board67)board67.visible=!on;layout70();dirty=true},bodyCam,onBoard,approachBoard68,
+ return {control70,coverBoard(on){if(board67)board67.visible=!on;dirty=true},bodyCam,onBoard,approachBoard68,
 clearNote,get inkVersion(){return inkVersion},get inked(){return inked},work:work68,resetWork:resetWork68,action:()=>friend?.action(),select,finish,show,knobs,set,apply,update,liveParts,art,chalk,get moving(){return !!service},get isolated(){return !!origin},visible:id=>!subset||subset.has(id),get shot(){return shot}}
 })();
 
@@ -2658,7 +2636,6 @@ function hit(nx,ny){
  const action70=equipment70(rec);if(action70)return action70;
  if(rec.object.parent===door67)return 'door67';
  if(rec.object.parent===seat67)return 'seat67';
- if(set67.isName70(x,y,z))return 'sign67';
  if(z>7.6&&x< -2.385&&x> -6.193&&y>.89&&y<2.0)return 'chalk67';
  if(api.handsOn()){
   const obj=rec.object.parent;
@@ -2711,7 +2688,7 @@ function click(nx,ny,target=hit(nx,ny)){
   const [,id,slot]=target.split(':');neutral();api.pick(id,+slot);return
  }
  if(typeof target==='string'&&target.includes(':')){stop();neutral();api.paper(target);return}
- if(['chalk67','door67','seat67','sign67'].includes(target)){stop();neutral();api.interact?.(target);return}
+ if(['chalk67','door67','seat67'].includes(target)){stop();neutral();api.interact?.(target);return}
  if(target==='friend'||target==='pad'){friend?.salute();api.interact?.(target);return}
  if(target==='fan'||typeof target==='string'&&target.startsWith('gear70-')){
   stop();neutral();api.hardware70?.(target==='fan'?'fan':target.slice(7));return
