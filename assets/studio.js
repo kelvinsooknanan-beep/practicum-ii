@@ -465,7 +465,7 @@ function releaseWalk(){
 const pendingAssets=new Map();
 function fetchRoomScript(name){
  if(pendingAssets.has(name))return pendingAssets.get(name);
- const path=name==='cards'?'assets/games/card-sets.js?v=48':'assets/room/'+name+'.js?v='+(name==='walk'?'72.1':49);
+ const path=name==='cards'?'assets/games/card-sets.js?v=48':'assets/room/'+name+'.js?v='+(name==='walk'?'72.2':49);
  const load=window.loadPortfolioScript(path).finally(()=>pendingAssets.delete(name));
  pendingAssets.set(name,load);return load
 }
@@ -1132,7 +1132,7 @@ function walkView(overview=false,launchMode='',restoring=false){
   menuBtn.setAttribute('aria-expanded',String(menu));
   panel.innerHTML=x+tag(menu?'Individual Study Kit Display':'First-person controls')+(menu?
    button(iconSVG('play')+'Four-lesson walkthrough','walk:guide','kr-guide')+'<div class="kr-places">'+options()+'</div><div class="kr-row">'+[1,2,3,4].map(n=>button('Objectives '+n,'visit:board'+n)).join('')+'</div>':
-   '<h3>Explore the room</h3><p>Drag to look around. '+(touch?'Tap the floor to walk or use the thumbstick.':'Click the floor to walk or move with the WASD keys.')+' Tap the switch by the door, try the cables on the desks or draw on the chalkboard. Select Objectives to read the lesson objectives from anywhere. Select KelloBot to say hello. Select the monitor to open Kit Arcade or the projection to watch the 10-minute exhibition montage. Walk closer to the projector to hear the music more clearly. Use the music note to mute it separately from KelloBot. '+(touch?'Pinch to zoom.':'Scroll the mouse wheel to zoom.')+' Select a printed plan or handout to read it. Select a game poster to play. Select the dice, a coloured container, the orange bag or a blue card to try a classroom question. Drag the card to tilt it.</p><p>Choose <b>Walk to</b> for a short walkthrough with KelloBot or pick any stop. Select the wall projection to change slides. Open <b>Photos</b> to compare your view with the exhibition, then choose <b>Return to room</b>.</p>'+(touch?'':'<p><b>W A S D</b> to move, arrow keys to move or turn, <b>Page Up / Down</b> to tilt, <b>C</b> to crouch, <b>Z</b> to zoom and <b>E</b> to select the centre.</p>'));
+   '<h3>Explore the room</h3><p>Drag to look around. '+(touch?'Tap the floor to walk or use the thumbstick.':'Click the floor to walk or move with the WASD keys.')+' Select an object to take a closer look. '+(touch?'Pinch to zoom.':'Scroll to zoom.')+' Use the music note to mute the room without muting KelloBot.</p><p>Choose <b>Walk to</b> for a tour or pick a stop. Open <b>Photos</b> to compare the room with the exhibition, then choose <b>Return to room</b>.</p>'+(touch?'':'<p><b>W A S D</b> to move, arrow keys to move or turn, <b>Page Up / Down</b> to tilt, <b>C</b> to crouch, <b>Z</b> to zoom and <b>E</b> to select the centre.</p>'));
   panel.scrollTop=0
  }
  const sounds=['room','dice','wheel','bag','truth'];
@@ -1583,11 +1583,9 @@ chalk68:'M3 4H21V17H3Z M9 21H15 M12 17V21 M7 12L10 9L13 12L17 8',weather:'M17 12
  }
  let state='',context='',lastQuestion='',lastIntent='',chatGesture=0,number=1,photo=1,stepNo=0,game=0,job=0,paused=false,waiting=false,latch='',saved=null,sceneNo=0,series=[],elapsed=0,clock=0,cue='',lineAt=0,shotReady=false,countdown=0,snapURL='',camKind='',camDelay=0,auto=false,ambience=null,airTime=-1;
  const menu=[
- ['drawer72','Desk drawer','Try four questions with KelloBot'],
  ['board68','At the chalkboard','Learn and draw with KelloBot'],
  ['trip67','Between screens','Follow KelloBot from the arcade to the wall'],
  ['setup67','Set up the display','Watch the setup or try it yourself'],
- ['machine67','Chalk & equipment','Try the light switch, fans, cables, chair and door'],
  ['life67','After hours','Catch KelloBot when the room is quiet'],
  ['photo','Step into a photo','Compare seven real views with the room'],
  ['ask','Ask KelloBot','Ask about the object in front of you'],
@@ -1597,7 +1595,7 @@ chalk68:'M3 4H21V17H3Z M9 21H15 M12 17V21 M7 12L10 9L13 12L17 8',weather:'M17 12
  ['camera','Souvenir camera','Pose with KelloBot or capture your view'],
  ['bench','Inside the materials','Take a teaching kit apart in 3D'],
  ['papers','Lesson files','Open a folder and spread out the pages'],
- ['weather','Room controls','Change the time, lights, fans and weather'],
+ ['weather','Room controls','Change the weather or time of day'],
  ['film','Watch the film','A guided short film in the room']];
  // Hands-on experiences share the active renderer, lighting, video and modal lifecycle.
  let tick67=null;
@@ -1608,29 +1606,26 @@ chalk68:'M3 4H21V17H3Z M9 21H15 M12 17V21 M7 12L10 9L13 12L17 8',weather:'M17 12
  function notice68(k,v){
   const before=lastActivity68,vis=field67.profile(),w=V.weather();
   const reply=({
-   feed:v&&!world67.knobs.power?'Video is connected. Plug the projector into the power strip to restore the picture.':v?'There’s the picture again. The laptop and the wall are back in sync.':vis.unplug?'That cable again? I know exactly where it goes this time.':'The laptop is still playing. Look at the loose video plug beside it.',
-   tv:v?'Kit Arcade is back. I saved you a seat.':before==='Game'||vis.arcade?'I was just getting to the good part!':'That turns off the arcade. The projector has its own laptop.',
    seat:v?'Mind the chair. I’ll go around.':'Thanks. I’ve got room to pass again.',
-   door:v?'There’s the corridor.':'The door’s shut. We can still leave using the close button.',
+   door:v?'There’s the corridor.':'The door’s shut.',
    clear:'What are we writing next?',
    lights:v?'I can read the cards again.':before==='Read'?'Hang on, I was reading that page!':w.night?'There go the lights. The projector is much easier to see now.':'Good thing we still have daylight through the louvres.',
    rain:v?'Hear that? It’s hitting the louvres.':'I think it’s letting up.',
    fanSpeed:v===3?'Hold on to those papers!':!v?'It’s quiet with the fans off.':'That breeze feels better.',
    night:v?'You’re still here? I thought I was the last one.':'There’s the daylight again.'
   })[k];
-  if(k==='feed'&&!v)history68('unplug');if(k==='feed'&&v)history68('reconnect');
   if(k==='clear')field67.resetNote('sketch');
   lastThing68=k;pending68=reply||'';checkpoint68(0,true);if(reply)speak68(reply);return reply
  }
  function equipmentState70(k){
   const v=world67.knobs,w=V.weather();
-  return {power:v.power?(v.feed?'Projector powered · picture restored':'Power restored · connect the video cable'):'Projector unplugged · laptop still running',lights:w.lights?'Classroom lights on':'Classroom lights off',fan:w.fanSpeed?'Fans on':'Fans off',aux:v.aux?'Chandradat’s projector connected':'Chandradat’s projector disconnected',feed:v.feed?(v.power?'Video connected · wall and laptop in sync':'Video connected · projector needs power'):'Video disconnected · tap the loose plug to reconnect',tv:v.tv?'Arcade monitor on':'Arcade monitor off'}[k]
+  return {power:v.power?(v.feed?'The picture’s back.':'The projector’s on.'):'The projector’s off.',lights:w.lights?'Lights on':'Lights off',fan:w.fanSpeed?'Fans on':'Fans off',aux:v.aux?'Chandradat’s projector is connected.':'Chandradat’s projector is disconnected.',feed:v.feed?'Video cable connected':'Video cable unplugged',tv:v.tv?'Arcade monitor on':'Arcade monitor off'}[k]
  }
  let speed70=2;
- function hardware70(k,inside=false){
-  if(state&&!inside)return;
+ function hardware70(k){
+  if(state)return;
 
-  if(k==='audio')return toast('The speaker leads run across the sunflower table. The long cable goes to the socket beneath the fan.');
+  if(k==='audio')return toast('That lead connects the speakers.');
   const v=world67.knobs,w=V.weather();
   if(k==='fan'){if(w.fanSpeed)speed70=w.fanSpeed;V.setWeather('fanSpeed',w.fanSpeed?0:speed70)}
   else if(k==='lights')V.setWeather(k,!w.lights);
@@ -1640,10 +1635,8 @@ chalk68:'M3 4H21V17H3Z M9 21H15 M12 17V21 M7 12L10 9L13 12L17 8',weather:'M17 12
   siteSound.cue('tap',switched?1:-1,.56);field67.mark('power1');
   if(k==='feed')history68(v.feed?'reconnect':'unplug');
   lastThing68=k;pending68='';checkpoint68(0,true);
-  if(!inside){
-   toast(equipmentState70(k),2500);guide70(k);
-   lastMoment68=1.65;V.stage({action:switched?'Nod':'Surprise',smile:!!switched});
-  }
+  toast(equipmentState70(k),2500);guide70(k);
+  lastMoment68=1.65;V.stage({action:switched?'Nod':'Surprise',smile:!!switched});
   room.redraw()
  }
  function heartbeat68(dt,eye){
@@ -1779,10 +1772,9 @@ chalk68:'M3 4H21V17H3Z M9 21H15 M12 17V21 M7 12L10 9L13 12L17 8',weather:'M17 12
 
  function command68(x){
   if(x==='repair68'){V.kit.set('power',true);if(V.kit.knobs.feed){post('The video lead is already connected.');return true}start('machine67','repair68');return true}
-  if(x==='plug68'){V.kit.set('feed',true);start('machine67');return true}
-  if(x==='power68'){V.kit.set('tv',true);start('machine67');return true}
-  if(x==='bulb68'){V.setWeather('lights',true);start('weather');return true}
-  if(x==='fan68'){if(!V.weather().fanSpeed)V.setWeather('fanSpeed',2);start('weather');return true}
+  if(x==='doorControl'){start('machine67','door67');return true}
+  const device=({videoLead:'feed',power68:'tv',bulb68:'lights',fan68:'fan',projectorPower:'power',secondLead:'aux'})[x];
+  if(device){leaveMode();hardware70(device);return true}
   if(x==='pass68'||x==='pull69'||x==='push69'){if((x==='pull69'&&V.kit.knobs.seat)||(x==='push69'&&!V.kit.knobs.seat)){post('The chair is already in that position.');return true}start('machine67','seat67');return true}
   if(x==='seeClock72'||x==='useDuster72'){start('machine67',x==='seeClock72'?'clock67':'duster67');return true}
   if(x.startsWith('board68-')){start('board68',x.split('-')[1]);return true}
@@ -1802,12 +1794,12 @@ chalk68:'M3 4H21V17H3Z M9 21H15 M12 17V21 M7 12L10 9L13 12L17 8',weather:'M17 12
   };
   const prop=/\b(?:clock|what(?:’s|'s| is) the time|what time is it|time in guyana)\b/.test(t)?'clock67':/\b(?:drawer|hologram)\b/.test(t)?'drawer72':/\b(?:duster|eraser|rub out)\b/.test(t)?'duster67':'';
   if(prop){named=prop;const [title,line,a,label]=clues72[prop]();return ask(line,a,label,title)}
-  if(/(?:light|wall) ?switch|switch.*light|how.*turn.*light/.test(t))return ask('The classroom lights are '+(m.lights?'on':'off')+'. Tap the small switch between the door and the board, or use the lights button under Chalk & equipment.','machine67','Chalk & equipment','Lights');
-  if(/how.*(?:plug|cable|lead|wire)|which (?:cable|lead)/.test(t)&&!/chandra|other|second|yellow/.test(t))return ask('Look beside Kelvin’s open laptop. '+(v.feed?'Tap the loop with the blue connector to unplug the video feed.':'Tap the loose blue plug to restore the picture.')+' The thicker lead goes to the power strip.','machine67','Chalk & equipment','Projector desk');
+  if(/(?:light|wall) ?switch|switch.*light|how.*turn.*light/.test(t))return ask('The switch is beside the door. The lights are '+(m.lights?'on.':'off.'),'bulb68',m.lights?'Turn lights off':'Turn lights on','Lights');
+  if(/how.*(?:plug|cable|lead|wire)|which (?:cable|lead)/.test(t)&&!/chandra|other|second|yellow/.test(t))return ask('Look for the blue plug beside Kelvin’s laptop. That’s the video lead.',v.feed?'videoLead':'repair68',v.feed?'Unplug video cable':'Reconnect video','Projector desk');
   const other=/\b(?:chandra(?:dat|dath)?|narine|sun ?flowers?|spreadsheets?|yellow table|floral|other teacher|other projector|other display)/.test(t);
   const followOther=/^sun/.test(named||'')&&!/\bkelvin|arcade|monitor|montage|my display/.test(t)&&!/\b(?:fix|repair|reconnect|blank|broken|unplug|turn on|not working|on the wall|black)\b/.test(t);
   if((other||followOther)&&/\b(?:projectors?|projections?|projected|projecting)\b/.test(t)){
-   if(!v.aux)return ask('Chandradat’s projector is disconnected. Tap its cable on the sunflower table to switch it back on.','machine67','Chalk & equipment','Second projector');
+   if(!v.aux)return ask('Chandradat’s projector is unplugged. Its cable is on the sunflower table.','secondLead','Reconnect projector','Second projector');
    spot(/show|playing|projecting|projection|projected|image|displaying/.test(t)?'sunImage':'sunProjector');return true
   }
   if(other&&/\b(?:laptop|computer|mouse|cables?|leads?|wires?|speakers?|folders?|files?|tray|stand|boxes?|fan)\b/.test(t)){
@@ -1815,7 +1807,7 @@ chalk68:'M3 4H21V17H3Z M9 21H15 M12 17V21 M7 12L10 9L13 12L17 8',weather:'M17 12
    spot(what);return true
   }
   if(/\b(monitor|arcade|tv)\b/.test(t)&&/\b(projector|projection|screen on the wall)\b/.test(t)&&/both|same|different|why|linked|separate|difference|connected/.test(t)){
-   return ask('Kit Arcade runs on a separate monitor. '+(v.tv?'The monitor is on. ':'The monitor is off. ')+(!v.power?'The projector power lead is out.':v.feed?'The projector mirrors the laptop on Kelvin’s desk.':'The video cable from Kelvin’s laptop to the projector is unplugged.'),'machine67','Inspect equipment','Two displays')
+   return ask('Kit Arcade runs on a separate monitor. '+(v.tv?'The monitor is on. ':'The monitor is off. ')+(!v.power?'The projector power lead is out.':v.feed?'The projector mirrors the laptop on Kelvin’s desk.':'The video cable from Kelvin’s laptop to the projector is unplugged.'),null,null,'Two displays')
   }
   if(/(?:what(?:s|’s| is| happens| was| do i see)|describe|tell me about|how long).*\b(movie|montage|film|video on the wall)\b/.test(t)&&!/lesson [1-4]|(?:who|why) made/.test(t)){
    if(/\b(film|movie)\b/.test(t)&&!/class|montage|project|wall/.test(t))return ask('The exhibition film follows KelloBot around the room. He introduces the four activities and the equipment used at Kelvin’s display. The projector plays a separate classroom montage.','film','Watch the film','Exhibition film');
@@ -1843,15 +1835,15 @@ chalk68:'M3 4H21V17H3Z M9 21H15 M12 17V21 M7 12L10 9L13 12L17 8',weather:'M17 12
   const urgent=/\b(fix|repair|connect|reconnect|turn (it )?on|help me|plug it|sort it)\b/.test(t);
   const tv=/\b(monitor|arcade|controller|tv)\b/.test(t);
   const wrong=/blank|off|broken|unplug|not (?:playing|working|showing)|no (?:picture|video|sound)|can.?t see|black|isn.?t|what.?s wrong|wrong with|why|fix/.test(t);
-  if(/lights?|dark|dim|brightness/.test(t)&&(!m.lights||/\blights?\b/.test(t)))return ask(m.lights?'The ceiling lights are on. '+(m.night?'It’s night outside.':'There’s daylight through the louvres too.'):'The ceiling lights are off. '+(m.night?'It’s night outside too.':'There’s still daylight coming in.'),m.lights?'weather':'bulb68',m.lights?'Room controls':'Switch on lights');
-  if(/fan(s)?\b|breeze/.test(t)&&/fan|off|slow|speed/.test(t))return ask(m.fanSpeed?'The fans are on '+['off','low','medium','high'][m.fanSpeed]+'. The wall sockets sit beneath them.':'The fans are switched off.',m.fanSpeed?'weather':'fan68',m.fanSpeed?'Room controls':'Turn fans on');
+  if(/lights?|dark|dim|brightness/.test(t)&&(!m.lights||/\blights?\b/.test(t)))return ask(m.lights?'The ceiling lights are on.':'The ceiling lights are off.','bulb68',m.lights?'Turn lights off':'Turn lights on','Lights');
+  if(/fans?\b|breeze/.test(t))return ask(m.fanSpeed?'The fans are on '+['off','low','medium','high'][m.fanSpeed]+'.':'The fans are off.','fan68',m.fanSpeed?'Turn fans off':'Turn fans on','Fans');
   if(/(?:seat|chair|aisle)/.test(t)&&/mov|push|pull|block|path|way|out/.test(t))return ask(v.seat?'One tablet chair is pulled into the aisle. I have to walk around it.':'The movable chair is tucked back in.', v.seat?'push69':'pull69',v.seat?'Push chair in':'Pull chair out');
-  if(/\bdoor\b/.test(t)&&/opened?|shut|clos|where/.test(t))return ask('The door beside the chalkboard is '+(v.door?'open.':'closed.'),'machine67','Door controls');
-  if(!v.power&&/project|wall|picture|montage|power|cable|lead|screen|plug|blank|fix it/.test(t)&&!tv)return ask('The projector’s power lead is unplugged. Tap the dark lead beside the projector, or use Plug projector in under Chalk & equipment.'+(v.feed?'':' The blue video plug also needs to go back in.'),'machine67','Chalk & equipment','Projector power');
+  if(/\bdoor\b/.test(t)&&/opened?|shut|clos|where/.test(t))return ask('The door beside the chalkboard is '+(v.door?'open.':'closed.'),'doorControl',v.door?'Close door':'Open door','Door');
+  if(!v.power&&/project|wall|picture|montage|power|cable|lead|screen|plug|blank|fix it/.test(t)&&!tv)return ask('The projector’s unplugged. Its power lead is right beside it.','projectorPower','Plug it in','Projector power');
   if(tv&&(wrong||urgent||!v.tv)||!v.tv&&!/project|slide/.test(t)&&/screen|fix it/.test(t)&&!(!v.feed&&lastThing68==='feed'))return ask(v.tv?'Kit Arcade is on. It uses the monitor beside Kelvin’s laptop.':'The arcade monitor is switched off. Its power is independent of the projector.',v.tv?'pad':'power68',v.tv?'Take a seat':'Switch on');
   if(!v.feed&&(/\b(?:plug|screen|projector|projection|projected|laptop|video cable|video lead|wire|no (?:picture|video)|blank|image on (?:the )?wall|what.?s wrong|why isn.?t it working)\b/.test(t)||urgent&&/\b(it|this|that|video|picture)\b/.test(t)))return ask('The laptop still has a picture, but its video lead is unplugged at the projector. I can reconnect it for you.','repair68','Watch KelloBot fix it','Kelvin’s projector');
-  if(/projector|projection|video cable|(?:the|that) screen/.test(t)&&(urgent||wrong||/connected/.test(t)))return ask('The video cable is connected. The wall mirrors the laptop. '+(muted?'KelloBot’s voice is muted.':'You can open the montage to check playback.'),'machine67','Inspect equipment','Kelvin’s projector');
-  if(/(?:how.*(?:get|come)|where.*(?:get|come)|where are).*(power|outlet|wire|socket)|where.*(?:plug|cable)/.test(t))return ask('The outlets are under the two wall fans. The lead on the sunflower table runs around the box.','machine67','Inspect equipment','Power outlets');
+  if(/projector|projection|video cable|(?:the|that) screen/.test(t)&&(urgent||wrong||/connected/.test(t)))return ask('The video cable is connected. The wall mirrors the laptop. '+(muted?'KelloBot’s voice is muted.':'You can open the montage to check playback.'),'project','Play montage','Kelvin’s projector');
+  if(/(?:how.*(?:get|come)|where.*(?:get|come)|where are).*(power|outlet|wire|socket)|where.*(?:plug|cable)/.test(t))return ask('The outlets are under the two wall fans. The lead on the sunflower table runs around the box.',null,null,'Power outlets');
   if(urgent&&/fix it|fix this|turn it on/.test(t)&&!m.lights)return ask('The lights are off. Shall I switch them back on?','bulb68','Turn on lights');
   return false
  }
@@ -1861,7 +1853,8 @@ chalk68:'M3 4H21V17H3Z M9 21H15 M12 17V21 M7 12L10 9L13 12L17 8',weather:'M17 12
   let running=false,at=0,chapter=0,time=0,seq=[],prior='',stopMotion=false,restorePower=null;
   const cue=()=>siteSound.cue('tap',1,.48);
   const key=(id,txt,yes=false)=>'<button type="button" data-67="'+id+'" class="'+(yes?'v67-hot':'')+'">'+txt+'</button>';
-  layer.innerHTML=exit+'<button class="v67-back" data-ke="more" type="button">‹ Explore</button><div class="v67-shutter"></div><section class="v67-console"><div class="v67-line" aria-live="polite"></div><div class="v67-controls"></div><div class="v67-meter"><i></i></div></section>';
+  const back=kind==='machine67'?'':'<button class="v67-back" data-ke="more" type="button">‹ Explore</button>';
+  layer.innerHTML=exit+back+'<div class="v67-shutter"></div><section class="v67-console"><div class="v67-line" aria-live="polite"></div><div class="v67-controls"></div><div class="v67-meter"><i></i></div></section>';
   const sub=el('.v67-line'),pad=el('.v67-controls'),bar=el('.v67-meter i'),shade=el('.v67-shutter');
   const status=(a,b='')=>{sub.innerHTML='<strong>'+esc(a)+'</strong> '+esc(b)};
   const controlsFor=s=>{pad.innerHTML=s;pad.scrollLeft=0};
@@ -1924,7 +1917,7 @@ chalk68:'M3 4H21V17H3Z M9 21H15 M12 17V21 M7 12L10 9L13 12L17 8',weather:'M17 12
    if(!running)return;
    if(chapter===seq.length-1){
     running=false;scene(1);
-    if(kind==='machine67'){history68('repair');pending68='';world.set('feed',true);stageSilent67=false;checkpoint68(0,true);machine('light','Video reconnected. The wall and laptop are in sync.');return}
+    if(kind==='machine67'){history68('repair');pending68='';world.set('feed',true);stageSilent67=false;checkpoint68(0,true);leaveMode();toast('The picture’s back.',2500);return}
     history68(kind==='life67'?'caught':'trip');field67.mark(kind==='life67'?'life1':'trip1');
     if(kind==='trip67')status('Back through the doorway','Stay in the room or follow him to the portfolio.');
     buttons();return
@@ -2096,31 +2089,21 @@ chalk68:'M3 4H21V17H3Z M9 21H15 M12 17V21 M7 12L10 9L13 12L17 8',weather:'M17 12
    if(i===10&&placed.length!==10)return build('Set up both desks and their equipment before connecting the cables.');
    preview68(i)
   }
-  function machine(view='light',note=''){
-   field67.mark('power1');swap(view);
-   status('Chalk & equipment',note||'Tap the wall switch or a cable in the room, or use these controls.');
-   controlsFor(key('tv',keys.tv?'Monitor off':'Monitor on')+key('feed',keys.feed?'Unplug video':'Reconnect video')+
-    (!keys.feed?key('fix','Ask KB to fix it',true):'')+key('seat',keys.seat?'Push chair in':'Pull chair out')+
-    key('door',keys.door?'Close door':'Open door')+key('power70',keys.power?'Unplug projector':'Plug projector in')+key('lights70',V.weather().lights?'Lights off':'Lights on')+key('fan70',V.weather().fanSpeed?'Fans off':'Fans on')+key('aux70',keys.aux?'Disconnect second projector':'Reconnect second projector')+key('chalk','Use chalk',true)+key('rub72','Duster')+key('clock67','Clock')+key('drawer72','Open drawer'))
-  }
-  function operate(k){
-   const v=!keys[k];world.set(k,v);
-   if(k==='feed')stageSilent67=!v;
-   if(k==='seat'&&v){
-    const eye0=originEye;
-    if(eye0.z>4.3&&eye0.z<5.17&&Math.abs(eye0.x+4.514)<.58){world.set(k,0);return machine('chair','Step away from the chair first.')}
+  function moveFurniture(k){
+   const seat=k==='seat',v=!keys[k];
+   if(seat&&v&&originEye.z>4.3&&originEye.z<5.17&&Math.abs(originEye.x+4.514)<.58){
+    status('Chair','Take a step back so there’s room to pull it out.');
+    controlsFor(key('room','Back to room',true));return
    }
-   machine(({tv:'tv',seat:'chair',door:'exit',feed:'wire'})[k],notice68(k,v)||({
-    tv:v?'The arcade is back on.':'The monitor is off.',
-    seat:v?'The tablet chair slides into the aisle.':'The chair is back in place.',
-    door:v?'The corridor is visible.':'The classroom door is closed.',
-    feed:v?'The laptop and projection match again.':'The loose plug rests beside the laptop. The projection is off.'
-   })[k])
+   world.set(k,v);
+   status(seat?'Chair':'Door',notice68(k,v));
+   // Keep the same button focused when the visitor reverses the action.
+   if(!pad.firstElementChild)controlsFor(key(k,'',true));
+   pad.firstElementChild.textContent=seat?(v?'Push chair in':'Pull chair out'):(v?'Close door':'Open door')
   }
-  let erase=false;
-  function chalk(){
-   swap('chalk');status('Chalkboard',erase?'Drag the duster over the writing.':'Draw here. Your work stays on this device.');
-   controlsFor(key('pen','Chalk',!erase)+key('eraser','Duster',erase)+key('clear','Clear')+key('done','Done'));
+  function chalk(erase){
+   swap('chalk');status(erase?'Duster':'Chalk',erase?'Drag over the marks you want to rub out.':'Draw on the board.');
+   controlsFor((erase?key('clear','Clear board'):'')+key('done','Done',true));
    const paper=world.art(),g=paper.getContext('2d');world.coverBoard(true);
    paper.className='v67-boardpad';layer.append(paper);
    const tool=document.createElement('i');tool.className='boardTool72';tool.hidden=true;tool.setAttribute('aria-hidden','true');layer.append(tool);
@@ -2145,9 +2128,9 @@ chalk68:'M3 4H21V17H3Z M9 21H15 M12 17V21 M7 12L10 9L13 12L17 8',weather:'M17 12
     signal.removeEventListener('abort',off);tool.remove();world.coverBoard(false);
     paper.onpointercancel=paper.onpointerleave=paper.onpointerdown=paper.onpointermove=paper.onpointerup=paper.onlostpointercapture=null;paper.remove()
    };
-   signal.addEventListener('abort',off,{once:true});closePen=off
+   signal.addEventListener('abort',off,{once:true})
   }
-  let closePen,originEye=V.camera;
+  const originEye=V.camera;
   layer.addEventListener('click',e=>{
    const b=e.target.closest('[data-67]');if(!b)return;
    const k=b.getAttribute('data-67');cue();
@@ -2175,19 +2158,12 @@ chalk68:'M3 4H21V17H3Z M9 21H15 M12 17V21 M7 12L10 9L13 12L17 8',weather:'M17 12
    if(k==='resume69')build();
    if(k==='erase69'){placed.length=0;build()}
    if(k.startsWith('set'))place(+k.slice(3));
-   if(k==='lights70'||k==='fan70'||k==='aux70'||k==='power70'){const a=k.slice(0,-2);hardware70(a,true);machine(a==='lights'?'switch70':a==='aux'?'sun70':a==='power'?'plug70':'light',equipmentState70(a))}
-   if(['feed','seat','door','tv'].includes(k))operate(k);
-   if(k==='fix')world.set('power',true);
-   if(k==='fix')play([['repair',6.58,'KelloBot’s workshop','Checking the video plug…']]);
-   if(k==='chalk'||k==='rub72'){erase=k==='rub72';chalk()}
-   if(k==='drawer72')return start(k);
-   if(k==='clock67')machine(k,'The clock above the board shows the time in Guyana.')
+   if(k==='door'||k==='seat')moveFurniture(k);
    if(k==='clear'){const art=world.art();const drawing=art.getContext('2d').getImageData(0,0,art.width,art.height).data.some(x=>x);if(drawing)status('KelloBot',notice68('clear',1));world.clearNote()}
-   if(k==='pen'||k==='eraser'){erase=k==='eraser';status('Chalkboard',erase?'Drag the duster over the writing.':'You’ve got the chalk.');pad.querySelectorAll('button').forEach(x=>x.classList.toggle('v67-hot',x===b))}
    if(k==='done'){
-    closePen();const ink=world.art(),g=ink.getContext('2d'),nonempty=g.getImageData(0,0,ink.width,ink.height).data.some(v=>v);
+    const ink=world.art(),g=ink.getContext('2d'),nonempty=g.getImageData(0,0,ink.width,ink.height).data.some(v=>v);
     if(!nonempty){world.clearNote();field67.resetNote('sketch')}
-    checkpoint68(0,true);machine('chalk',nonempty?'Your writing is on the board.':'The board is clear.')
+    checkpoint68(0,true);leaveMode()
    }
   },{signal});
   if(kind==='trip67')play(film);
@@ -2196,16 +2172,17 @@ chalk68:'M3 4H21V17H3Z M9 21H15 M12 17V21 M7 12L10 9L13 12L17 8',weather:'M17 12
   }
   if(kind==='setup67'){override();build()}
   if(kind==='machine67'){
-   if(option==='repair68'&&!keys.feed)play([['repair',6.58,'KelloBot’s workshop','Following the loose lead back to the projector.']]);
-   else if(option==='chalk67'||option==='duster67'){erase=option==='duster67';chalk()}
-   else if(option==='clock67')machine(option,'The clock above the board shows the time in Guyana.');
-   else if(option==='door67'||option==='seat67')operate(option.slice(0,-2));
-   else machine()
+   field67.mark('power1');
+   if(option==='repair68'&&!keys.feed)play([['repair',6.58,'KelloBot’s workshop','Checking the video plug…']]);
+   else if(option==='chalk67'||option==='duster67')chalk(option==='duster67');
+   else if(option==='door67'||option==='seat67'){
+    swap(option==='seat67'?'chair':'exit');moveFurniture(option.slice(0,-2))
+   }else leaveMode()
   }
  }
 
  function drawMenu(){
-  layer.innerHTML='<section class="ke-box">'+exit+title('Individual Study Kit Display','Explore the exhibition')+btn('reset68','Room save','prev','b68-save')+'<div class="ke-menu">'+menu.map(([a,l,h])=>btn(a,'<span>'+l+'<small>'+h+'</small></span>',({drawer72:'papers',board68:'chalk68',trip67:'pad',setup67:'bench',machine67:'weather',life67:'camera'})[a]||a)).join('')+'</div></section>'
+  layer.innerHTML='<section class="ke-box">'+exit+title('Individual Study Kit Display','Explore the exhibition')+btn('reset68','Room save','prev','b68-save')+'<div class="ke-menu">'+menu.map(([a,l,h])=>btn(a,'<span>'+l+'<small>'+h+'</small></span>',({board68:'chalk68',trip67:'pad',setup67:'bench',life67:'camera'})[a]||a)).join('')+'</div></section>'
  }
  
  const seed=k=>Number(k.match(/^(?:grab:|board|doc:.*?-)?([1-4])(?:$|:)/)?.[1]||0);
@@ -2244,8 +2221,16 @@ chalk68:'M3 4H21V17H3Z M9 21H15 M12 17V21 M7 12L10 9L13 12L17 8',weather:'M17 12
   const id=k.match(/^match(\d+)/);if(id){photo=+id[1];k='photo'}
   state=k;layer.hidden=false;layer.dataset.mode=k;host.classList.add('ke-active');layer.focus({preventScroll:true});
 
+  if(k==='machine67'&&option==='clock67'){
+   // Give the clock the whole view. Describe its hands when the close button gains focus.
+   layer.innerHTML=exit;
+   const back=el('.ke-x');
+   back.onfocus=()=>back.setAttribute('aria-description','It’s '+time72()+' in Guyana.');
+   world67.select(option);releaseExtra=()=>world67.finish();
+   back.focus({preventScroll:true});return
+  }
   if(k==='drawer72'){
-   layer.innerHTML=exit+'<button type="button" class="v67-back" data-ke="more">‹ Explore</button><section class="desk72" aria-label="In the desk drawer"></section>';
+   layer.innerHTML=exit+'<section class="desk72" aria-label="In the desk drawer"></section>';
    let time=0,last=0;world67.select(k);siteSound.cue('cards',1,.48);
    releaseExtra=()=>{tickExtra68=null;V.project72(null);world67.finish()};
    if(!reducedMotion.matches)tickExtra68=dt=>{
@@ -2634,7 +2619,7 @@ chalk68:'M3 4H21V17H3Z M9 21H15 M12 17V21 M7 12L10 9L13 12L17 8',weather:'M17 12
    if(g){number=g.n;context=named=String(number);lastSpot='';el('h2').textContent=g.title;post(g.text,gameBtn(g.media)+goto(g.ref,'Source'));talkReply('@'+g.text);return}
   }
   if(understand68(value))return;
-  const answer67=field67.reply(value)||(/\b(?:wire|cable|outlet|socket|plug)s?\b/i.test(value)?'Both power runs start below the wall fans. The lead on the sunflower table goes around the side of the projector stand. You can disconnect Kelvin’s video lead under Chalk & equipment.':'');
+  const answer67=field67.reply(value)||(/\b(?:wire|cable|outlet|socket|plug)s?\b/i.test(value)?'Both power runs start below the wall fans. The lead on the sunflower table goes around the side of the projector stand.':'');
   if(answer67){el('h2').textContent=/wire|plug|cable|outlet|socket/i.test(value)?'Equipment':'My visits';post(answer67);talkReply('@'+answer67);return}
   const social=kb.personalReply(value);
   if(social){el('h2').textContent='KelloBot';const reply=notes[social][1];post(reply);talkReply('@'+reply);return}
@@ -3063,8 +3048,6 @@ chalk68:'M3 4H21V17H3Z M9 21H15 M12 17V21 M7 12L10 9L13 12L17 8',weather:'M17 12
     boxes:'See the four colours? Spin the wheel and open the matching container.',
     mysteryBox:'Pick a piece of artwork. How would you find out who made it?',
     truth:'Pick a statement. If it’s false, how would you fix it?',
-    drawer72:'Try the brass handle. I’ve left a few questions in that drawer.',
-    duster67:'That’s the duster beside the chalk. You can rub out just one word.',
     paper:'Quick, put a finger on that corner before the fan takes it.'
    }[id];
    if(hint)toast('KelloBot · '+hint,5200)
@@ -3263,7 +3246,7 @@ function roomView({photo=-1,unavailable=false,pick='',overview=false,launchMode=
  '<div class="xs-cam">'+pic(url,alt,'xs-gallery')+'</div><div class="xs-controls">'+nav+controls+(unavailable?'':button('Step into 3D','match:'+(i+1),'xs-primary'))+ret+'</div></section>'+
  '<aside class="xs-side"><div class="xs-caption">'+actorBox()+tag('Individual Study Kit Display')+'<h3>'+(ex?ex[1]:'Exhibition photographs')+'</h3>'+
  (unavailable?'<p>3D is unavailable in this browser. You can still explore the photographs and lesson materials here.</p>':'')+details+'</div>'+
- '<div class="xs-list">'+galleryLinks+'</div><hr>'+'<div class="xs-tools-label">'+tag('Teaching materials')+'</div>'+'<div class="xs-library">'+button('Open desk drawer','desk72','xs-chip')+shortcuts+'</div></aside></div>');
+ '<div class="xs-list">'+galleryLinks+'</div><hr>'+'<div class="xs-tools-label">'+tag('Teaching materials')+'</div>'+'<div class="xs-library">'+(unavailable?button('Open desk drawer','desk72','xs-chip'):'')+shortcuts+'</div></aside></div>');
  const cam=q('.xs-cam'),image=q('.xs-gallery'),slider=q('#xs-zoom');
  // Scroll only the thumbnail column. Leave teaching material details in view.
  const side=q('.xs-album .xs-side'),activePhoto=q('.xs-list .is-on');
@@ -3567,7 +3550,7 @@ const field67=(()=>{
   if(data.log.includes('kit'+n))return 'You saw '+name(n)+' in the display. Try the same idea in '+gameNames[n]+'.';
   return ''
  }
- function label(x){const n=+x.slice(-1);return ({chapter:'Chapter '+n,game:gameNames[n],kit:n<=4?name(n):'',hear:'Listen first',build:'Exhibition setup',trip:'Screen adventure',life:'After hours',power:'Chalk & equipment'})[x.slice(0,-1)]}
+ function label(x){const n=+x.slice(-1);return ({chapter:'Chapter '+n,game:gameNames[n],kit:n<=4?name(n):'',hear:'Listen first',build:'Exhibition setup',trip:'Screen adventure',life:'After hours',power:'Classroom'})[x.slice(0,-1)]}
  function recall(){
   if(data.off)return 'My visit memory is off. You can switch it back on in My visits.';
   const p=[...data.log].reverse().filter(k=>/^(kit|game)/.test(k)).map(k=>+k.slice(-1)).find(pair);

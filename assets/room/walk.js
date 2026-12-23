@@ -2819,6 +2819,8 @@ function target70(t){
   if(score>.24||score>=best)continue;
   if(hit(cue70.x,cue70.y)==='gear70-'+id){best=score;which='gear70-'+id}
  }
+ // A nearby cable must not cover an object the visitor is looking straight at.
+ if(which&&roomObjects.has(hit(0,0)))which='';
  hot70=which;api.guide70?.(which.slice(7))
 }
 
@@ -2887,13 +2889,14 @@ function hit(nx,ny){
  if(y<.016&&safe(x,z))return [x,z];
  return null
 }
+const roomObjects=new Set(['drawer72','duster67','clock67','chalk67','door67','seat67']);
 function click(nx,ny,target=hit(nx,ny)){
  if(!target){api.blank();return}
  if(typeof target==='string'&&target.startsWith('grab:')){
   const [,id,slot]=target.split(':');neutral();api.pick(id,+slot);return
  }
  if(typeof target==='string'&&target.includes(':')){stop();neutral();api.paper(target);return}
- if(['drawer72','duster67','clock67','chalk67','door67','seat67'].includes(target)){stop();neutral();api.interact?.(target);return}
+ if(roomObjects.has(target)){stop();neutral();api.interact?.(target);return}
  if(target==='friend'||target==='pad'){friend?.salute();api.interact?.(target);return}
  if(target==='fan'||typeof target==='string'&&target.startsWith('gear70-')){
   stop();neutral();api.hardware70?.(target==='fan'?'fan':target.slice(7));return
@@ -2998,7 +3001,11 @@ listen(window,'blur',neutral);listen(document,'visibilitychange',neutral);
 const cmd=a=>{
  if(a==='stand'){stop();overhead=false;crouch=!crouch;stand=crouch?.79:1.551}
  if(a==='zoom')setZoom(zoom>1?1:1.86);
- if(a==='action'){const aimed=hit(0,0),t=typeof aimed==='string'&&aimed.startsWith('gear70-')?aimed:hot70||aimed;click(0,0,typeof t==='string'&&t.startsWith('grab:')?t.split(':')[1]:t)}
+ if(a==='action'){
+  const aimed=hit(0,0);
+  const target=typeof aimed==='string'&&(aimed.startsWith('gear70-')||roomObjects.has(aimed))?aimed:hot70||aimed;
+  click(0,0,typeof target==='string'&&target.startsWith('grab:')?target.split(':')[1]:target)
+ }
  api.mode(crouch,zoom>1);dirty=true
 };
 listen(window,'keydown',e=>{
