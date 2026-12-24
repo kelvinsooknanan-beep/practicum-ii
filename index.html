@@ -51,14 +51,26 @@
       .op-unit span{margin-top:9px;font-size:.57rem}.op-when{font-size:.87rem;margin-top:16px}
       .op-when time span{display:inline}.op-hint{font-size:.79rem;margin-top:3px}
     }
+    .op-sound,.op-dismiss{color:#f0f3ff;background:#131735ec;border:1px solid #838bd58c;border-radius:2rem;padding:10px 18px;font-size:.9rem;font-weight:620}
+    .op-sound{margin:18px 0 0}
+    .op-sound[aria-pressed=true],.op-dismiss:hover,.op-sound:hover{border-color:#74f2e8;color:#85fff2;background:#12253f}
+    #welcome-film{width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;margin:0;border:0;background:#030411;overflow:hidden;animation:none}
+    #welcome-film[open]{display:grid;place-items:center}
+    #welcome-film video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#02030a}
+    #welcome-film .op-prompt button{background:linear-gradient(115deg,#9fffe2,#82e6ff);color:#091633;border:0;padding:13px 22px;font-size:1rem;font-weight:700;border-radius:13px;box-shadow:0 6px 28px #5affec22}
+    #welcome-film .op-prompt button:is(:hover,:focus-visible){background:#b8fff2;color:#07162c}
+    .op-dismiss{position:absolute;top:max(12px,env(safe-area-inset-top));right:max(16px,env(safe-area-inset-right));z-index:1}
+    .op-prompt{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;text-align:center;background:radial-gradient(ellipse at bottom,#231952,#07081c 74%);gap:18px;padding:18px}
+    @media(max-height:550px){.op-sound{margin-top:8px;padding:6px 14px}}
     @media(prefers-reduced-motion:reduce){.op-art .op-light{animation:none}}
     @media(forced-colors:active){.op-unit b{border:1px solid CanvasText}.op-art{display:none}}
   </style>
-  <link rel="stylesheet" href="assets/site.css?v=72.3">
+  <link rel="stylesheet" href="assets/site.css?v=72.7">
   <link rel="stylesheet" href="assets/kello.css?v=46">
 </head>
 <body>
-  <main id="opening" hidden aria-labelledby="op-title">
+  <!-- Set data-intro to assets/media/portfolio-intro.mp4 when the film is ready. -->
+  <main id="opening" data-intro="" hidden aria-labelledby="op-title">
     <div class="op-head">
       <div class="brand">
         <span class="brand-mark" aria-hidden="true">KS</span>
@@ -114,11 +126,19 @@
       <p class="op-when">
         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.8"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-13 5h2m4 0h2"/></svg>
         <!-- Change only this timestamp to reschedule. Guyana is UTC−04:00. -->
-        <time datetime="2026-12-23T22:20:00-04:00"></time>
+        <time datetime="2027-01-15T00:00:00-04:00"></time>
       </p>
       <p class="op-hint">This page will open automatically.</p>
+      <button type="button" class="op-sound" aria-pressed="false">Turn on ticking</button>
     </div>
   </main>
+  <dialog id="welcome-film" aria-label="Welcome to my e-Portfolio">
+    <div class="op-prompt" hidden>
+      <p role="status"></p>
+      <button type="button" class="button primary">Play intro</button>
+    </div>
+    <button type="button" class="op-dismiss">Skip intro</button>
+  </dialog>
   <noscript><p class="wrap">Please enable JavaScript to check the opening time and view the portfolio.</p></noscript>
   <template id="portfolio-content">
   <a class="skip" href="#main">Skip to content</a>
@@ -148,7 +168,7 @@
       </nav>
       <div class="header-settings">
         <button id="appearance-trigger" type="button" title="Settings · Appearance, sound mixer, hover and click" aria-label="Settings, appearance, sound mixer, hover and click" aria-haspopup="dialog" aria-expanded="false" aria-controls="appearance" aria-describedby="site-version"><svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.05" stroke-linejoin="round"><polygon points="12.17,6.76 13.75,6.26 13.90,3.58 18.10,3.58 18.25,6.26 19.83,6.76 21.30,7.52 23.30,5.73 26.27,8.70 24.48,10.70 25.24,12.17 25.74,13.75 28.42,13.90 28.42,18.10 25.74,18.25 25.24,19.83 24.48,21.30 26.27,23.30 23.30,26.27 21.30,24.48 19.83,25.24 18.25,25.74 18.10,28.42 13.90,28.42 13.75,25.74 12.17,25.24 10.70,24.48 8.70,26.27 5.73,23.30 7.52,21.30 6.76,19.83 6.26,18.25 3.58,18.10 3.58,13.90 6.26,13.75 6.76,12.17 7.52,10.70 5.73,8.70 8.70,5.73 10.70,7.52"/><circle cx="16" cy="16" r="4.15"/></svg></button>
-        <small id="site-version" title="Website version">v72.6</small>
+        <small id="site-version" title="Website version">v72.7</small>
       </div>
     </div>
     <div id="reader-bar" hidden>
@@ -183,7 +203,7 @@
               <a href="#chapters" class="button primary">Explore chapters <span aria-hidden="true">↓</span></a>
               <a href="#construction" class="button">Lesson materials <span aria-hidden="true">↗</span></a>
               <a href="#library" class="play-link">Play games</a>
-            </div><div class="studio-access"></div>
+            </div><div class="studio-access"><button id="replay-intro" type="button" class="studio-start" aria-haspopup="dialog" hidden><svg viewBox="0 0 24 24" aria-hidden="true" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5v5h5M4 10a8.5 8.5 0 1 1 1 7"/><path d="m11 9 5 3-5 3Z"/></svg>Replay intro</button></div>
           </div>
           <figure class="exhibition-portrait">
             <div class="portrait-frame"><img src="assets/exhibition.webp" width="960" height="1280" fetchpriority="high" alt="Kelvin Sooknanan seated in front of his Digital Literacy exhibition display"></div>
@@ -605,9 +625,9 @@
     </div>
   </dialog>
 
-  <link rel="preload" as="script" href="assets/site.js?v=70">
+  <link rel="preload" as="script" href="assets/site.js?v=72.7">
   <link rel="preload" as="script" href="assets/kello.js?v=70">
-  <link rel="preload" as="script" href="assets/studio.js?v=72.6">
+  <link rel="preload" as="script" href="assets/studio.js?v=72.7">
   </template>
   <script>
   (()=>{
@@ -615,7 +635,97 @@
     const content=document.getElementById('portfolio-content');
     const when=gate.querySelector('time');
     const deadline=Date.parse(when.dateTime);
-    let started=false, wake;
+    // Set data-intro on #opening to the approved MP4 path. Empty keeps the site usable until then.
+    const introSource=gate.dataset.intro;
+    const sound=gate.querySelector('.op-sound');
+    const clips=Date.now()<deadline?['tick','tock'].map(id=>new Audio('assets/sound/'+id+'.wav')):[];
+    let ticksOn=false,lastSecond=null,film=null,started=false,wake;
+    function listen(on){
+      ticksOn=on;
+      sound.textContent=on?'Mute clock':'Turn on ticking';
+      sound.setAttribute('aria-pressed',String(on));
+      if(!on)clips.forEach(c=>c.pause())
+    }
+    sound.onclick=()=>{
+      listen(!ticksOn);
+      if(ticksOn)playTick(Math.ceil((deadline-Date.now())/1000))
+    };
+    function playTick(n){
+      if(!ticksOn||n<1||document.hidden||started)return;
+      const clip=clips[n%2];
+      clip.currentTime=0;
+      clip.play().catch(e=>{if(!started&&e.name!=='AbortError')listen(false)})
+    }
+    function prepareFilm(){
+      if(!film){
+        film=document.createElement('video');
+        film.controls=true;
+        film.playsInline=true;
+        film.setAttribute('aria-label','Practicum II e-Portfolio intro');
+        film.preload='auto';
+        film.src=introSource;
+      }
+      return film
+    }
+    function showIntro(first){
+      const screen=document.getElementById('welcome-film');
+      if(screen.open)return;
+      const movie=prepareFilm();
+      const prompt=screen.querySelector('.op-prompt'),play=prompt.querySelector('button');
+      const dismiss=screen.querySelector('.op-dismiss'),status=prompt.querySelector('p');
+      dismiss.textContent=first?'Skip intro':'Close';
+      let closed=false;
+      function done(){
+        if(closed)return;
+        closed=true;
+        movie.pause();
+        movie.remove();
+        movie.removeAttribute('src');
+        movie.load();
+        film=null;
+        if(screen.open)screen.close();
+        if(first)enterSite();
+        else{
+          window.studioGuide?.restore();
+          if(window.portfolioStudio){siteSound.refresh();cycle()}
+          document.getElementById('replay-intro').focus({preventScroll:true})
+        }
+      }
+      function retry(failed){
+        if(closed)return;
+        status.textContent=failed?'The intro couldn’t load. You can still explore my portfolio.':'Press play to watch with sound.';
+        play.textContent=failed?'Try again':'Play intro';
+        prompt.hidden=false;
+        play.focus({preventScroll:true})
+      }
+      function start(){
+        prompt.hidden=true;
+        if(movie.error)movie.load();
+        movie.play().catch(err=>{if(err.name!=='AbortError')retry(err.name!=='NotAllowedError')})
+      }
+      screen.oncancel=e=>{e.preventDefault();done()};
+      screen.onclose=()=>{if(!screen.open)done()};
+      dismiss.onclick=movie.onended=done;
+      movie.onplaying=()=>{prompt.hidden=true};
+      movie.onerror=()=>retry(true);
+      play.onclick=start;
+      screen.prepend(movie);
+      screen.showModal();
+      if(!first&&window.portfolioStudio){
+        pauseVideos(main);stopExternal();window.studioGuide.borrow();
+        siteSound.refresh();cycle()
+      }
+      dismiss.focus({preventScroll:true});
+      start()
+    }
+    function enterSite(){
+      const waited=!gate.hidden;
+      gate.remove();
+      content.replaceWith(content.content);
+      if(waited&&!location.hash)document.getElementById('main').focus({preventScroll:true});
+      primeAudio();
+      startSite()
+    }
     function openPortfolio(){
       if(started)return;
       started=true;
@@ -623,12 +733,12 @@
       document.removeEventListener('visibilitychange',tick);
       window.removeEventListener('pageshow',tick);
       window.removeEventListener('focus',tick);
-      const waited=!gate.hidden;
-      gate.remove();
-      content.replaceWith(content.content);
-      if(waited&&!location.hash)document.getElementById('main').focus({preventScroll:true});
-      primeAudio();
-      startSite()
+      listen(false);
+      // Only visitors who watched the countdown get an automatic screening.
+      if(introSource&&!gate.hidden){
+        gate.querySelectorAll('.op-unit b').forEach(el=>el.textContent='00');
+        showIntro(true)
+      }else enterSite()
     }
     // Recalculate from the fixed deadline. Background tabs can miss many ticks.
     function tick(){
@@ -638,6 +748,8 @@
       if(left<=0){openPortfolio();return}
       const seconds=Math.ceil(left/1000);
       const values=[Math.floor(seconds/86400),Math.floor(seconds/3600)%24,Math.floor(seconds/60)%60,seconds%60];
+      if(seconds!==lastSecond){lastSecond=seconds;playTick(seconds)}
+      if(introSource&&seconds<=12&&!film)prepareFilm();
       timer.toggleAttribute('data-long',values[0]>99);
       digits.forEach((node,i)=>{
         const label=String(values[i]).padStart(2,'0');
@@ -650,6 +762,7 @@
       gate.querySelector('.op-timer').hidden=true;
       gate.querySelector('.op-when').hidden=true;
       gate.querySelector('.op-hint').textContent='Please check back later.';
+      sound.hidden=true;
       gate.hidden=false;
       console.error('Invalid portfolio opening date');
       return
@@ -737,7 +850,7 @@
       loading(true);
       // Keep chapter navigation independent of the companion's larger study file.
       const site=Promise.all([script('assets/catalog.js?v=9'),script('assets/supplement.js?v=9')])
-        .then(()=>script('assets/site.js?v=70'));
+        .then(()=>script('assets/site.js?v=72.7'));
       script('assets/sound/gestures.js?v=14').catch(()=>{});
       Promise.all([site,script('assets/kello-rig.js?v=72'),script('assets/kello-data.js?v=15'),script('assets/kello-study.js?v=57')])
         .then(()=>{
@@ -747,10 +860,15 @@
         })
         .then(()=>{
           if(!window.studioGuide)throw new Error('KelloBot did not initialise');
-          return script('assets/studio.js?v=72.6')
+          return script('assets/studio.js?v=72.7')
         })
         .then(()=>{
           if(!window.portfolioStudio)throw new Error('Exhibition did not initialise');
+          if(introSource){
+            const replay=document.getElementById('replay-intro');
+            replay.hidden=false;
+            replay.onclick=()=>showIntro(false)
+          }
           loading(false)
         })
         .catch(()=>{

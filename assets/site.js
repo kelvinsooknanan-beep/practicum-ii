@@ -220,7 +220,7 @@ const siteSound=(()=>{
  function held(){
    if(readingMode)return 'Reading mode';
    if(player.open&&!documentRecord)return 'Game open';
-   if(document.querySelector('.external-recording[open]')||Array.from(document.querySelectorAll('video')).some(v=>!v.hasAttribute('data-projector')&&!v.paused&&!v.ended))return 'Video open';
+   if(document.querySelector('.external-recording[open],#welcome-film[open]')||Array.from(document.querySelectorAll('video')).some(v=>!v.hasAttribute('data-projector')&&!v.paused&&!v.ended))return 'Video open';
    return '';
  }
  function silent(){return prefs.muted||!prefs.siteLevel||asleep()||!!held()}

@@ -508,7 +508,7 @@ function releaseWalk(){
 const pendingAssets=new Map();
 function fetchRoomScript(name){
  if(pendingAssets.has(name))return pendingAssets.get(name);
- const path=name==='cards'?'assets/games/card-sets.js?v=48':'assets/room/'+name+'.js?v='+(name==='walk'?'72.6':49);
+ const path=name==='cards'?'assets/games/card-sets.js?v=48':'assets/room/'+name+'.js?v='+(name==='walk'?'72.7':49);
  const load=window.loadPortfolioScript(path).finally(()=>pendingAssets.delete(name));
  pendingAssets.set(name,load);return load
 }
@@ -3993,9 +3993,26 @@ function table65(layer,kind,n,exit,direct){
   const [label,text,w,h,d,tint,front,,,other]=item;
   const e=document.createElement('button');e.type='button';e.className='nx-solid';e.dataset.nx='piece'+i;e.setAttribute('aria-label',label);
   e.style.cssText='--w:'+w+'px;--h:'+h+'px;--d:'+d+'px;--ink:'+tint;
-  const sides=['translateZ('+d/2+'px)','rotateY(180deg) translateZ('+d/2+'px)','rotateY(90deg) translateZ('+w/2+'px)','rotateY(-90deg) translateZ('+w/2+'px)','rotateX(90deg) translateZ('+h/2+'px)','rotateX(-90deg) translateZ('+h/2+'px)'];
-  e.innerHTML=sides.map((a,j)=>'<span style="transform:translate(-50%,-50%) '+a+'">'+(!j?front:other?.[j-1]||'')+'</span>').join('');
+  if(front===holder){
+   e.classList.add('nx-holder');
+   holder(e)
+  }else e.innerHTML=faces(w,h,d,front,other);
   model.append(e);return e
+ }
+ function faces(w,h,d,front='',other){
+  const sides=['translateZ('+d/2+'px)','rotateY(180deg) translateZ('+d/2+'px)','rotateY(90deg) translateZ('+w/2+'px)','rotateY(-90deg) translateZ('+w/2+'px)','rotateX(90deg) translateZ('+h/2+'px)','rotateX(-90deg) translateZ('+h/2+'px)'];
+  return sides.map((a,j)=>'<span style="transform:translate(-50%,-50%) '+a+'">'+(!j?front:other?.[j-1]||'')+'</span>').join('');
+ }
+ // CSS uses a downward Y axis. Centre the shared mesh halfway up the holder.
+ function holder(e){
+  function part(x,y,z,w,h,d,ink,yaw=0,rx=0,rz=0){
+   const group=document.createElement('i');
+   group.style.cssText='--w:'+w*500+'px;--h:'+h*500+'px;--d:'+d*500+'px;--ink:'+ink;
+   group.style.transform='translate(-50%,-50%) translate3d('+x*500+'px,'+(.2085-y)*500+'px,'+z*500+'px) rotateY('+yaw+'rad) rotateX('+-rx+'rad) rotateZ('+-rz+'rad)';
+   group.innerHTML=faces(w*500,h*500,d*500);
+   e.append(group)
+  }
+  window.KitRoom.mysteryHolder(part,(x,y,z,w,d,ink)=>part(x,y,z,w,.001,d,ink))
  }
  function kit(){
   const card=(key,i=0)=>{const a=window.cardSets?.[key]?.cards[i];return img(a?'assets/games/'+a.image:pageURL(exhibits[n-1][3]))};
@@ -4011,9 +4028,9 @@ function table65(layer,kind,n,exit,direct){
    ['Message tickets','The slips carry short messages. The pupil identifies the type of message and explains how to respond.',107,90,3,'#fffbef',card('scam'),[25,1,4,4],[93,-54,2,4]],
    ['Answer key','The key is separate from the tickets so the teacher can check a decision after the pupil explains it.',87,109,3,'#deeaff',img(pageURL('scam-key')),[0,0,-47],[118,61,2,-7]]];
   if(n===3)return [
-   ['Holder','The orange holder keeps the activity together. Drawing a card without seeing the picture is what makes the choice a surprise.',135,118,86,'#ed6736','<b>03</b>',[0,35,0],[-100,56,0]],
-   ['Creative works','The cards show examples of creative work. This macaw drawing belongs to Joel. Sasha needs to ask before using it on a poster.',102,110,12,'#fffaf3',card('mystery'),[0,-25,10],[-59,-75,39,-7]],
-   ['Card sheets','The printed sheets group the pictures for cutting into individual cards. Each example starts a conversation about permission and credit.',108,151,4,'#ffffee',deck,[0,-35,-19],[88,-1,-8,7]]];
+   ['Holder','The orange holder keeps the activity together. Drawing a card without seeing the picture is what makes the choice a surprise.',97.5,178.5,87,'#ff5934',holder,[-18,14,0],[-118,6,0]],
+   ['Creative works','The cards show examples of creative work. This macaw drawing belongs to Joel. Sasha needs to ask before using it on a poster.',78,113,3,'#fffaf3',card('mystery'),[66,-18,50,-6],[1,-7,7,-5]],
+   ['Card sheets','The printed sheets group the pictures for cutting into individual cards. Each example starts a conversation about permission and credit.',108,151,4,'#ffffee',deck,[41,-26,-60,7],[115,2,-7,6]]];
   return [
    ['Statement sheets','Printed sheets provide statements about rights and responsibilities. After cutting, the cards can be shuffled for each round.',139,185,5,'#fff7ed',deck,[0,0,-12],[-99,-6,0]],
    ['Statement card','Read the statement first. This one says to check whether a picture is real before sharing it.',126,89,9,'#ffffed',card('true-false'),[0,0,0,4],[76,-57,22,-5]],
@@ -4023,7 +4040,7 @@ function table65(layer,kind,n,exit,direct){
  function flip(){
   model.style.transform='translate(-50%,-50%) scale3d(var(--s),var(--s),var(--s)) rotateX('+rx+'deg) rotateY('+ry+'deg)'
  }
- function reset(){rx=files?(pick>=0?0:6):-9;ry=files?0:-15;flip()}
+ function reset(){rx=files?(pick>=0?0:6):n===3?-30:-9;ry=files?0:n===3?-16:-15;flip()}
  function scale(){model.style.setProperty('--s',Math.min(plane.clientWidth/422,plane.clientHeight/307,2.4)||1)}
  const ob=new ResizeObserver(scale);ob.observe(plane);
  const ids=()=>['plan-'+n,n===4?'review-4':'handout-'+n,exhibits[n-1][3],'slides-'+n];
@@ -4172,7 +4189,7 @@ for(const id of ['games-1','games-2']){
  target.insertAdjacentHTML('beforeend',`<button class="studio-start nx-launch" type="button" data-studio="lab" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m7 6-6 6 6 6M17 6l6 6-6 6M14 3l-4 18"/></svg>Open game lab</button>`)
 }
 
-window.portfolioStudio={memory67:field67.reply,get open(){return box.open},project,command,signal,page,observeGame};
+window.portfolioStudio={memory67:field67.reply,get open(){return box.open||el('welcome-film').open},project,command,signal,page,observeGame};
 if(window.self===window.top&&location.hash==='#miscellaneous'&&new URLSearchParams(location.search).get('exhibition')==='3d'){
  const url=new URL(location.href);url.searchParams.delete('exhibition');
  try{history.replaceState(history.state,'',url)}catch{}

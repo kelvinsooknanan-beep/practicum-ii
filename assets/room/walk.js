@@ -69,6 +69,22 @@ function enter(T,host,api){
  }
  try{room.connect(host,api);return room}catch(e){room.dispose();throw e}
 }
+// The mat and the take-apart view use the same model, in metres relative to the mat.
+function mysteryHolder(block,flat){
+ const orange='#ff5934';
+ // Join the walls at their ends so no exterior faces compete at the base or rim.
+ // Preserve the baked daylight atlas's face order.
+ block(0,.0405,0,.191,.021,.172,'#f2532b');
+ for(const u of [-1,1]){
+  block(u*.092,.213,0,.007,.324,.160,u===1?'#ff6036':'#ed4921');
+  block(0,.213,u*.083,.191,.324,.006,u===1?orange:'#b93822');
+  block(u*.0925,.381,0,.01,.012,.154,'#ee4727');
+  block(0,.381,u*.082,.195,.012,.01,'#ff6f3e')
+ }
+ flat(0,.249,0,.177,.16,'#531916');
+ for(let j=0;j<5;j++)block(0,.29,.022*(j-2),.146,.078+(j%3)*.012,.004,j%2?'#eed9b8':'#d7af83',.032*(j-2),0,.06*(j-2));
+}
+enter.mysteryHolder=mysteryHolder;
 enter.prime=prime;
 enter.drop=discard;
 enter.park=room=>{
@@ -1679,18 +1695,10 @@ for(let i=0;i<12;i++){
 }
 slip(-1.805,.924,'ACTIVITY',0,.036,.145);
 subject='mysteryBox';
-const orange='#ff5934';
-// Join the walls at their ends so no exterior faces compete at the base or rim.
-// Preserve the baked daylight atlas's face order.
-block(-.154,.0405,.155,.191,.021,.172,'#f2532b');
-for(const u of [-1,1]){
- block(-.154+u*.092,.213,.155,.007,.324,.160,u===1?'#ff6036':'#ed4921');
- block(-.154,.213,.155+u*.083,.191,.324,.006,u===1?orange:'#b93822');
- block(-.154+u*.0925,.381,.155,.01,.012,.154,'#ee4727');
- block(-.154,.381,.155+u*.082,.195,.012,.01,'#ff6f3e')
-}
-flat(-.154,.249,.155,.177,.16,'#531916');
-for(let j=0;j<5;j++)block(-.154,.29,.111+.022*j,.146,.078+(j%3)*.012,.004,j%2?'#eed9b8':'#d7af83',.032*(j-2),0,.06*(j-2));
+mysteryHolder(
+ (x,y,z,...args)=>block(x-.154,y,z+.155,...args),
+ (x,y,z,...args)=>flat(x-.154,y,z+.155,...args)
+);
 shadow(-.154,.16,.51,.5,.029);
 subject='3';
 for(let i=0;i<4;i++){

@@ -1986,8 +1986,13 @@ html[data-appearance=read] .nx-fog{z-index:26}
 .nx-solid span:nth-child(n+5){height:var(--d);filter:brightness(.94)}
 #study-studio .nx-solid img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#fff;user-select:none}
 .nx-solid strong{font-size:15px}
-.nx-solid b{color:#ffdd98;letter-spacing:-.05em;font-size:46px}
-.nx-solid:is(.nx-picked,:hover,:focus-visible) span:first-child{outline:2px solid #91ffee;box-shadow:0 0 16px #92fffa66}
+.nx-holder>i{position:absolute;inset:50% auto auto 50%;width:var(--w);height:var(--h);transform-style:preserve-3d}
+.nx-holder>i>span{border:none;background:linear-gradient(#ffffff0c,#0002),var(--ink)}
+.nx-holder>i>span:nth-child(5){background:linear-gradient(#fff3,#ffffff09),var(--ink)}
+#study-studio .kr .nx-holder:focus-visible{outline:none}
+#study-studio .nx-holder:focus-visible>i>span{box-shadow:inset 0 0 0 1.4px #8dfff1}
+.nx-holder:is(.nx-picked,:hover,:focus-visible)>i>span{box-shadow:inset 0 0 0 .8px #baffedb8}
+.nx-solid:is(.nx-picked,:hover,:focus-visible)>span:first-child{outline:2px solid #91ffee;box-shadow:0 0 16px #92fffa66}
 .nx-mini-wheel{width:92%;height:92%;border-radius:50%;border:3px solid #fff9;background:radial-gradient(circle,#fff 5%,#0f1239 6% 11%,transparent 12%),conic-gradient(#ff9229 25%,#dbfe4c 25% 50%,#fc398b 50% 75%,#31cd88 75%)}
 .nx-pots{width:100%;height:100%;background:linear-gradient(90deg,#cadd48 24%,transparent 24% 25%,#fe4599 25% 49%,transparent 49% 50%,#33de99 50% 74%,transparent 74% 75%,#ff9229 75%)}
 .nx-folder,#study-studio .nx-model .nx-cover{width:190px;height:208px;transform:translate(-50%,-50%) translateZ(-9px);background:#dfa05e;border-radius:6px;box-shadow:0 2px 0 #915027}
