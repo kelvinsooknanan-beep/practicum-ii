@@ -112,7 +112,7 @@ function opening(key,options={}){
  if(key==='room'){
   if(activePage.id!=='miscellaneous')return leave('miscellaneous')
  }else if(!['apartment','lab','pocket','hear67'].includes(key)&&!Object.prototype.hasOwnProperty.call(pagesMap,key))return;
- if(key==='room'&&(options.photo??-1)<0&&!options.unavailable)screenVisit.begin();
+ if(key==='room'&&(options.photo??-1)<0&&!options.unavailable)screenVisit.begin(options.standalone);
  else if(key!=='room'||options.unavailable)screenVisit.end();
  qa('.xs-help').forEach(n=>n.remove());
  if(!box.open){
@@ -217,6 +217,21 @@ const screenVisit=(()=>{
  const full=()=>document.fullscreenElement||document.webkitFullscreenElement;
  const request=html.requestFullscreen||html.webkitRequestFullscreen;
  const exit=document.exitFullscreen||document.webkitExitFullscreen;
+ const embedded=window.self!==window.top;
+ const available=()=>!!request&&!!exit&&(document.fullscreenEnabled??document.webkitFullscreenEnabled)!==false;
+ const restricted=()=>embedded&&!available();
+ // Keep the portfolio's normal countdown and routing in the standalone tab.
+ function openRoomTab(){
+  const url=new URL(location.href);
+  if(!/^https?:$/.test(url.protocol))return false;
+  url.search='?exhibition=3d';url.hash='miscellaneous';
+  try{
+   const tab=window.open(url.href,'_blank');
+   if(!tab)return false;
+   try{tab.opener=null}catch{}
+   return true
+  }catch{return false}
+ }
  const mobile=()=>{
   const ua=navigator.userAgent;
   if(/Windows (NT|95|98)/i.test(ua))return false;
@@ -230,15 +245,23 @@ const screenVisit=(()=>{
  const control=document.createElement('button');
  control.type='button';control.className='xs-tool kr-expand';control.hidden=true;
  q('.xs-close').before(control);
+ const heading=q('.xs-visit > span'),name=heading.lastChild;
+ const prompt=document.createElement('button');
+ prompt.type='button';prompt.textContent='Enter full screen';
+ prompt.style.cssText='display:block;color:#90fff1;background:none;border:0;padding:0;font:inherit;cursor:pointer;text-decoration:underline;text-underline-offset:3px';
+ heading.append(prompt);prompt.hidden=true;
  let session=null;
  function label(){
   const current=full();
-  control.hidden=!session||!request||!exit||document.fullscreenEnabled===false||
-    !!current&&current!==html||!!current&&!session.owned;
-  const title=current?'Exit full screen':'Enter full screen';
+  const pop=!!session&&embedded&&(restricted()||session.denied);
+  const invite=!!session?.waiting&&!current&&available();
+  name.textContent=invite?'':'Individual Study Kit Display';
+  prompt.style.display=invite?'block':'none';prompt.hidden=!invite;
+  control.hidden=!session||(!pop&&!available())||!!current&&(current!==html||!session.owned);
+  const title=pop?'Open the 3D exhibition in a new tab':current?'Exit full screen':'Enter full screen';
   if(control.title===title)return;
   control.title=title;control.setAttribute('aria-label',title);
-  control.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+(current?'M9 3v6H3m12-6v6h6M9 21v-6H3m12 6v-6h6':'M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5')+'"/></svg>'
+  control.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+(pop?'M14 3h7v7M21 3L10 14M10 4H4v16h16v-6':current?'M9 3v6H3m12-6v6h6M9 21v-6H3m12 6v-6h6':'M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5')+'"/></svg>'
  }
  function unlock(s){
   if(s?.locked)try{screen.orientation.unlock()}catch{}
@@ -266,9 +289,10 @@ const screenVisit=(()=>{
   try{Promise.resolve(exit.call(document)).catch(()=>{})}catch{}
  }
  function enter(s){
-  if(!s||!request||full()||document.fullscreenEnabled===false){label();return}
+  if(!s||!available()||full()){label();return}
+  s.waiting=false;s.denied=false;label();
   s.stacked=false;s.owned=true;
-  const denied=()=>{s.owned=false;if(session===s)label()};
+  const denied=()=>{s.owned=false;s.denied=true;if(session===s)label()};
   try{
    const result=request.call(html,{navigationUI:'hide'});
    Promise.resolve(result).then(()=>{
@@ -285,19 +309,36 @@ const screenVisit=(()=>{
  }
  document.addEventListener('fullscreenchange',changed);
  document.addEventListener('webkitfullscreenchange',changed);
- control.onclick=()=>{if(!session)return;if(full())leave(session);else enter(session)};
- function begin(){
-  if(session)return;
-  session={owned:false,locked:false,phone:mobile()};
-  label();
-  // Keep the request inside the Enter click, before any asset or audio promises.
+ control.onclick=()=>{
+  if(!session)return;
+  if(full())leave(session);
+  else if(embedded&&(restricted()||session.denied))openRoomTab();
+  else enter(session)
+ };
+ prompt.onclick=()=>enter(session);
+ // A new tab cannot inherit the activation from a click in another document.
+ // Only arm this once. Esc, photos and later clicks never reclaim full screen.
+ function firstMove(e){
+  if(!session?.waiting||!e.isTrusted||!e.target.closest?.('.kr-ready'))return;
+  if(e.type==='keydown'){
+   if(e.metaKey||e.altKey||e.ctrlKey||!/^([wasd]|Arrow(Up|Right|Left|Down))$/i.test(e.key))return
+  }else if(!e.target.matches('.kr > canvas')||e.button!==0)return;
   enter(session)
+ }
+ box.addEventListener('click',firstMove,true);
+ box.addEventListener('keydown',firstMove,true);
+ function begin(standalone){
+  if(session)return;
+  session={owned:false,locked:false,phone:mobile(),waiting:standalone&&available()&&!full()};
+  label();
+  // Keep the normal request in the entry click, before any asset or audio promises.
+  if(!session.waiting)enter(session)
  }
  function end(){
   const s=session;session=null;
   leave(s);label()
  }
- return {begin,end,mobile,phone:()=>session?.phone??mobile(),portrait}
+ return {begin,end,mobile,restricted,openRoomTab,phone:()=>session?.phone??mobile(),portrait}
 })();
 
 box.addEventListener('cancel',e=>{e.preventDefault();if(exitPrompt.open)return;if(goBack)goBack();else requestExit()});
@@ -305,7 +346,9 @@ box.addEventListener('close',()=>{if(!box.open)close()});
 q('select').onchange=e=>opening(e.target.value);
 document.addEventListener('click',e=>{
  const b=e.target.closest('[data-studio]');
- if(b)opening(b.dataset.studio)
+ if(!b)return;
+ if(b.dataset.studio==='room'&&e.isTrusted&&screenVisit.restricted()&&screenVisit.openRoomTab())return;
+ opening(b.dataset.studio)
 });
 box.addEventListener('click',e=>{
  const b=e.target.closest('[data-do]');if(!b||b.disabled)return;
@@ -465,7 +508,7 @@ function releaseWalk(){
 const pendingAssets=new Map();
 function fetchRoomScript(name){
  if(pendingAssets.has(name))return pendingAssets.get(name);
- const path=name==='cards'?'assets/games/card-sets.js?v=48':'assets/room/'+name+'.js?v='+(name==='walk'?'72.4':49);
+ const path=name==='cards'?'assets/games/card-sets.js?v=48':'assets/room/'+name+'.js?v='+(name==='walk'?'72.6':49);
  const load=window.loadPortfolioScript(path).finally(()=>pendingAssets.delete(name));
  pendingAssets.set(name,load);return load
 }
@@ -484,6 +527,15 @@ function prepareRoom(){
 const entrance=el('miscellaneous').querySelector('[data-studio="room"]');
 const sceneInfo=()=>({plans:study.plans,game:gameById,goals:[...document.querySelectorAll('#objectives li')].map(e=>e.textContent.trim())});
 entrance.closest('.kit-intro').classList.toggle('kit-mobile',screenVisit.mobile());
+if(screenVisit.restricted()){
+ entrance.removeAttribute('aria-haspopup');
+ entrance.querySelector('svg').nextSibling.textContent='Open 3D room in a new tab';
+ entrance.querySelector('svg:last-child path').setAttribute('d','M5 19L19 5M6 5H19V18');
+ const inline=document.createElement('button');
+ inline.type='button';inline.textContent='Explore on this page';inline.setAttribute('aria-haspopup','dialog');
+ inline.addEventListener('click',()=>opening('room'));
+ entrance.after(inline)
+}
 let prepareTimer=0,preparing=false;
 function canPrime(){
  return activePage?.id==='miscellaneous'&&!box.open&&!document.hidden&&!player.open&&!photoViewer.open&&
@@ -1954,7 +2006,7 @@ chalk68:'M3 4H21V17H3Z M9 21H15 M12 17V21 M7 12L10 9L13 12L17 8',weather:'M17 12
   };
   tick67.live=()=>reel72?!reel72.paused&&reel72.step<12:assist||play70||running&&!stopMotion;
   const pieces=[
-   ['Lay the mat','mat','Line the L-shaped display with the patterned mat.',['mat'],'kit'],
+   ['Lay both mats','mat','Overlap the two mats in the corner to form an L.',['mat'],'kit'],
    ['Mount objectives','print','Hang the banner, objectives and game posters.',['print'],'build'],
    ['Place folders','files','Add the four lesson plans and handouts.',['files'],'kit'],
    ['Roll and Decide','one','Lesson 1 · Set out the picture board and both dice.',['one'],'kit'],
@@ -1967,10 +2019,10 @@ chalk68:'M3 4H21V17H3Z M9 21H15 M12 17V21 M7 12L10 9L13 12L17 8',weather:'M17 12
    ['Connect cables','feed','The video and power cables are connected.',['leads','plug','park','video70','pc70','mt70'],'wire'],
    ['Switch on','on','Start the montage and the monitor.',['beam'],'light']
   ];
-    const placed=Array.from(progress68),jobs68=['Roll out both ends','Raise the objective boards','Open the case and place the folders','Unpack the dice and picture board','Lift out the containers','Unpack the artwork and holder','Lay down the statements','Slide the desks along the floor','Lower the monitor into place','Position the projector and laptop','Run the leads and plug in the video cable','Switch on the projector and arcade'];
+    const placed=Array.from(progress68),jobs68=['Roll out both mats','Raise the objective boards','Open the case and place the folders','Unpack the dice and picture board','Lift out the containers','Unpack the artwork and holder','Lay down the statements','Slide the desks along the floor','Lower the monitor into place','Position the projector and laptop','Run the leads and plug in the video cable','Switch on the projector and arcade'];
   let part=-1,amount=0,assist=false,drag68=null;
   const phases70=[
-   ['Unroll the long edge','Turn the corner','Flatten the mat'],
+   ['Unroll the side mat','Line up the second mat','Unroll the back mat'],
    ['Lift the banner','Align objectives','Press the corners'],
    ['Bring the case','Lift both flaps','Fan out folders'],
    ['Collect Lesson 1','Unpack both dice','Lay out pictures'],
@@ -1984,7 +2036,7 @@ chalk68:'M3 4H21V17H3Z M9 21H15 M12 17V21 M7 12L10 9L13 12L17 8',weather:'M17 12
    ['Start Kit Arcade','Light the projector','Check both screens']
   ];
   let aim70=0,segment70=-1,play70=false;
-  function boundaries70(i){return i===0?[.52,.89,1]:i>=2&&i<=6?[.44,.605,1]:i===10?[.41,.87,1]:[.33,.69,1]}
+  function boundaries70(i){return i===0?[.43,.57,1]:i>=2&&i<=6?[.44,.605,1]:i===10?[.41,.87,1]:[.33,.69,1]}
   function phasesAt70(){
    if(part<0)return;
    const node=el('.kit70-actions');if(!node)return;
@@ -2005,7 +2057,7 @@ chalk68:'M3 4H21V17H3Z M9 21H15 M12 17V21 M7 12L10 9L13 12L17 8',weather:'M17 12
   function kitTick70(dt){
    if(part<0)return;
    const target=assist?1:aim70;
-   const next=Math.min(target,amount+dt/[3.16,2.4,3.24,3.27,3.21,3.24,3.21,3.13,2.52,3.04,3.54,2.36][part]);
+   const next=Math.min(target,amount+dt/[4.8,2.4,3.24,3.27,3.21,3.24,3.21,3.13,2.52,3.04,3.54,2.36][part]);
    const old=segment70;if(next>=target)play70=false;scrub68(next);
    if(!play70&&!assist&&part>=0&&old!==segment70)el('.kit70-actions [aria-current="step"]')?.focus({preventScroll:true})
   }
@@ -2085,7 +2137,7 @@ chalk68:'M3 4H21V17H3Z M9 21H15 M12 17V21 M7 12L10 9L13 12L17 8',weather:'M17 12
   function reelTick72(dt){
    if(reel72.paused||reel72.step===12)return;
    if(reducedMotion.matches){reel72.paused=true;reel72.p=1;reelFrame72();reelControls72();return}
-   const time=reel72.step<0?1.65:reel72.step===11?4.8:reel72.step===0?3.3:2.67;
+   const time=reel72.step<0?1.65:reel72.step===11?4.8:reel72.step===0?4.8:2.67;
    reel72.p=Math.min(1,reel72.p+dt/time);
    if(reel72.p===1)reelStep72(reel72.step+1);else if(reel72.step>=0)reelFrame72()
   }
@@ -2099,12 +2151,12 @@ chalk68:'M3 4H21V17H3Z M9 21H15 M12 17V21 M7 12L10 9L13 12L17 8',weather:'M17 12
    if(done)field67.mark('build1');
    const action=[ [0],[1,2],[3,4,5,6],[7],[8,9],[10],[11] ].find(row=>row.some(i=>!placed.includes(i)))||[];
    const options=action.filter(i=>!placed.includes(i));
-   status(done?'Display ready':placed.length+' / 12',note||(done?'Both screens are on. The wall mirrors the laptop.':last==null?'Start by unrolling the mat.':pieces[last][2]));
+   status(done?'Display ready':placed.length+' / 12',note||(done?'Both screens are on. The wall mirrors the laptop.':last==null?'Start with the side mat, then roll the other one along the back wall.':pieces[last][2]));
    controlsFor((done?key('room','Explore the room',true)+key('tour70','Inspect display')+key('check70','Check cables'):options.map(i=>key('set'+i,pieces[i][0],i===options[0])).join(''))+(placed.length?key('undo','Undo')+key('reset','Start over'):'')+key('show72','Watch the setup'))
   }
   function place(i){
    if(placed.includes(i))return;
-   if(i===2&&!placed.includes(0))return build('Lay the mat before putting the folders down.');
+   if(i===2&&!placed.includes(0))return build('Lay both mats before putting the folders down.');
    if((i===8||i===9)&&!placed.includes(7))return build('The equipment needs its tables first.');
    if(i===10&&placed.length!==10)return build('Set up both desks and their equipment before connecting the cables.');
    preview68(i)
@@ -2168,7 +2220,7 @@ chalk68:'M3 4H21V17H3Z M9 21H15 M12 17V21 M7 12L10 9L13 12L17 8',weather:'M17 12
    if(k==='work70')return stroke70();
    if(k==='help68'&&part>=0){play70=false;assist=true;b.disabled=true;if(reducedMotion.matches)scrub68(1)}
    if(k==='check70'){swap('wire');status('Video check','The blue lead links the laptop to the projector.')}
-   if(k==='tour70'){swap('kit');status('Material check','All four lesson kits are on the mat.')}
+   if(k==='tour70'){swap('kit');status('Material check','All four lesson kits are on the mats.')}
    if(k==='undo'){placed.pop();build()}
    if(k==='reset'){
     if(!placed.length)return;
@@ -4121,5 +4173,10 @@ for(const id of ['games-1','games-2']){
 }
 
 window.portfolioStudio={memory67:field67.reply,get open(){return box.open},project,command,signal,page,observeGame};
+if(window.self===window.top&&location.hash==='#miscellaneous'&&new URLSearchParams(location.search).get('exhibition')==='3d'){
+ const url=new URL(location.href);url.searchParams.delete('exhibition');
+ try{history.replaceState(history.state,'',url)}catch{}
+ requestAnimationFrame(()=>{if(!box.open&&activePage?.id==='miscellaneous')opening('room',{standalone:true})})
+}
 
 })();
