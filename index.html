@@ -63,7 +63,12 @@
     #welcome-film .op-prompt button{background:linear-gradient(115deg,#9fffe2,#82e6ff);color:#091633;border:0;padding:13px 22px;font-size:1rem;font-weight:700;border-radius:13px;box-shadow:0 6px 28px #5affec22}
     #welcome-film .op-prompt button:is(:hover,:focus-visible){background:#b8fff2;color:#07162c}
     .op-dismiss{position:absolute;top:max(12px,env(safe-area-inset-top));right:max(16px,env(safe-area-inset-right));z-index:1}
-    .op-prompt{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;text-align:center;background:radial-gradient(ellipse at bottom,#231952,#07081c 74%);gap:18px;padding:18px}
+    .op-prompt{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;text-align:center;background:radial-gradient(ellipse at bottom,#231952f2,#07081ca6 74%);gap:18px;padding:18px}
+    .op-prompt p:empty{display:none}
+    #welcome-film .op-prompt button{display:flex;align-items:center;gap:10px}
+    #welcome-film .op-prompt button::before{content:"";border:7px solid transparent;border-left:11px solid currentColor;border-right:0}
+    #welcome-film .op-loading{position:absolute;top:max(16px,env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left));pointer-events:none;opacity:0;color:#bcfaf7;font-weight:600;padding:8px 12px;font-size:.85rem;border-radius:20px;background:#0b102cdc}
+    #welcome-film[aria-busy=true] .op-loading{opacity:1;transition:opacity .18s .5s}
     @media(prefers-reduced-motion:reduce){.op-art .op-light{animation:none}}
     @media(forced-colors:active){.op-unit b{border:1px solid CanvasText}.op-art{display:none}}
   </style>
@@ -71,8 +76,8 @@
   <link rel="stylesheet" href="assets/kello.css?v=46">
 </head>
 <body>
-  <!-- Set data-intro to assets/media/portfolio-intro.mp4 when the film is ready. -->
-  <main id="opening" data-intro="" hidden aria-labelledby="op-title">
+  <!-- The page owns the countdown. The film starts on the first clock frame. -->
+  <main id="opening" data-intro="assets/media/portfolio-intro.mp4" hidden aria-labelledby="op-title">
     <div class="op-head">
       <div class="brand">
         <span class="brand-mark" aria-hidden="true">KS</span>
@@ -133,6 +138,7 @@
     </div>
   </main>
   <dialog id="welcome-film" aria-label="Welcome to my e-Portfolio">
+    <span class="op-loading" aria-hidden="true">Loading intro…</span>
     <div class="op-prompt" hidden>
       <p role="status"></p>
       <button type="button" class="button primary">Play intro</button>
@@ -168,7 +174,7 @@
       </nav>
       <div class="header-settings">
         <button id="appearance-trigger" type="button" title="Settings · Appearance, sound mixer, hover and click" aria-label="Settings, appearance, sound mixer, hover and click" aria-haspopup="dialog" aria-expanded="false" aria-controls="appearance" aria-describedby="site-version"><svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.05" stroke-linejoin="round"><polygon points="12.17,6.76 13.75,6.26 13.90,3.58 18.10,3.58 18.25,6.26 19.83,6.76 21.30,7.52 23.30,5.73 26.27,8.70 24.48,10.70 25.24,12.17 25.74,13.75 28.42,13.90 28.42,18.10 25.74,18.25 25.24,19.83 24.48,21.30 26.27,23.30 23.30,26.27 21.30,24.48 19.83,25.24 18.25,25.74 18.10,28.42 13.90,28.42 13.75,25.74 12.17,25.24 10.70,24.48 8.70,26.27 5.73,23.30 7.52,21.30 6.76,19.83 6.26,18.25 3.58,18.10 3.58,13.90 6.26,13.75 6.76,12.17 7.52,10.70 5.73,8.70 8.70,5.73 10.70,7.52"/><circle cx="16" cy="16" r="4.15"/></svg></button>
-        <small id="site-version" title="Website version">v72.8</small>
+        <small id="site-version" title="Website version">v72.9</small>
       </div>
     </div>
     <div id="reader-bar" hidden>
@@ -203,7 +209,7 @@
               <a href="#chapters" class="button primary">Explore chapters <span aria-hidden="true">↓</span></a>
               <a href="#construction" class="button">Lesson materials <span aria-hidden="true">↗</span></a>
               <a href="#library" class="play-link">Play games</a>
-            </div><div class="studio-access"><button id="replay-intro" type="button" class="studio-start" aria-haspopup="dialog" hidden><svg viewBox="0 0 24 24" aria-hidden="true" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5v5h5M4 10a8.5 8.5 0 1 1 1 7"/><path d="m11 9 5 3-5 3Z"/></svg>Replay intro</button></div>
+            </div><div class="studio-access"><button id="replay-intro" type="button" class="studio-start" aria-haspopup="dialog" aria-controls="welcome-film" hidden><svg viewBox="0 0 24 24" aria-hidden="true" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5v5h5M4 10a8.5 8.5 0 1 1 1 7"/><path d="m11 9 5 3-5 3Z"/></svg>Replay intro</button></div>
           </div>
           <figure class="exhibition-portrait">
             <div class="portrait-frame"><img src="assets/exhibition.webp" width="960" height="1280" fetchpriority="high" alt="Kelvin Sooknanan seated in front of his Digital Literacy exhibition display"></div>
@@ -635,7 +641,6 @@
     const content=document.getElementById('portfolio-content');
     const when=gate.querySelector('time');
     const deadline=Date.parse(when.dateTime);
-    // Set data-intro on #opening to the approved MP4 path. Empty keeps the site usable until then.
     const introSource=gate.dataset.intro.trim();
     // Keep the real release date independent of each visitor's entrance.
     const entryKey='practicum-ii.entered.'+deadline;
@@ -654,13 +659,17 @@
     let personal=Date.now()>=deadline,remaining=10000,finishAt=personal?null:deadline;
     let lastSecond=null,film=null,started=false,wake,wasHidden=document.hidden;
     const clips=[];
-    const gestures=['pointerdown','touchend','keydown','click'];
-    let waitingForGesture=false,permittedClip=null;
+    const gestures=['pointerdown','pointerup','touchend','keydown','click'];
+    let waitingForGesture=false,permittedClip=null,lastTickAt=-Infinity;
     async function playTick(n,clip=clips[n%2]){
       if(!clip||started||document.hidden||n<1||waitingForGesture)return;
+      // A tap can fall just before the next second. Don't fire a second
+      // sound on its heels. The next tick still follows the real clock.
+      if(Date.now()-lastTickAt<400)return;
       try{
         clip.currentTime=0;
         await clip.play();
+        lastTickAt=Date.now();
         permittedClip=clip
       }catch(error){
         if(started||error.name!=='NotAllowedError'||n!==lastSecond)return;
@@ -682,8 +691,8 @@
     function prepareFilm(){
       if(!film){
         film=document.createElement('video');
-        film.controls=true;
         film.playsInline=true;
+        film.muted=false;
         film.setAttribute('aria-label','Practicum II e-Portfolio intro');
         film.preload='auto';
         film.src=introSource;
@@ -697,10 +706,14 @@
       const prompt=screen.querySelector('.op-prompt'),play=prompt.querySelector('button');
       const dismiss=screen.querySelector('.op-dismiss'),status=prompt.querySelector('p');
       dismiss.textContent=first?'Skip intro':'Close';
-      let closed=false;
+      let closed=false,attempt=0;
+      const busy=value=>screen.setAttribute('aria-busy',String(value));
       function done(){
         if(closed)return;
         closed=true;
+        busy(false);
+        movie.onended=movie.onplaying=movie.onerror=movie.onwaiting=null;
+        dismiss.onclick=play.onclick=screen.oncancel=screen.onclose=null;
         movie.pause();
         movie.remove();
         movie.removeAttribute('src');
@@ -710,32 +723,39 @@
         if(first)enterSite();
         else{
           window.studioGuide?.restore();
-          if(window.portfolioStudio){siteSound.refresh();cycle()}
+          if(typeof siteSound!=='undefined'){siteSound.refresh();cycle()}
           document.getElementById('replay-intro').focus({preventScroll:true})
         }
       }
       function retry(failed){
         if(closed)return;
-        status.textContent=failed?'The intro couldn’t load. You can still explore my portfolio.':'Press play to watch with sound.';
-        play.textContent=failed?'Try again':'Play intro';
+        busy(false);
+        movie.controls=false;
+        status.textContent=failed?'The intro couldn’t load. Check your connection and try again.':'';
+        play.textContent=failed?'Try again':'Play with sound';
         prompt.hidden=false;
         play.focus({preventScroll:true})
       }
       function start(){
+        const current=++attempt;
         prompt.hidden=true;
+        busy(true);
         if(movie.error)movie.load();
-        movie.play().catch(err=>{if(err.name!=='AbortError')retry(err.name!=='NotAllowedError')})
+        movie.play().catch(err=>{
+          if(current===attempt&&!closed&&movie.paused)retry(err.name!=='NotAllowedError')
+        })
       }
       screen.oncancel=e=>{e.preventDefault();done()};
       screen.onclose=()=>{if(!screen.open)done()};
       dismiss.onclick=movie.onended=done;
-      movie.onplaying=()=>{prompt.hidden=true};
+      movie.onplaying=()=>{busy(false);prompt.hidden=true;movie.controls=true};
+      movie.onwaiting=()=>{if(prompt.hidden&&!movie.paused)busy(true)};
       movie.onerror=()=>retry(true);
       play.onclick=start;
       screen.prepend(movie);
       screen.showModal();
-      if(!first&&window.portfolioStudio){
-        pauseVideos(main);stopExternal();window.studioGuide.borrow();
+      if(!first&&typeof siteSound!=='undefined'){
+        pauseVideos(main);stopExternal();window.studioGuide?.borrow();
         siteSound.refresh();cycle()
       }
       dismiss.focus({preventScroll:true});
@@ -743,7 +763,6 @@
     }
     function enterSite(){
       const waited=!gate.hidden;
-      if(waited)rememberEntry();
       gate.remove();
       content.replaceWith(content.content);
       if(waited&&!location.hash)document.getElementById('main').focus({preventScroll:true});
@@ -758,11 +777,21 @@
       window.removeEventListener('pageshow',tick);
       window.removeEventListener('focus',tick);
       for(const type of gestures)document.removeEventListener(type,retryTick,true);
-      clips.forEach(clip=>clip.pause());
-      if(introSource&&!gate.hidden&&!hasEntered()){
+      for(const clip of new Set(clips)){
+        clip.pause();
+        clip.removeAttribute('src');
+        clip.load()
+      }
+      // Record completion at zero, so reloading during the film never replays the timer.
+      const first=!gate.hidden&&!hasEntered();
+      if(first)rememberEntry();
+      if(introSource&&first){
         gate.querySelectorAll('.op-unit b').forEach(el=>el.textContent='00');
         showIntro(true)
-      }else enterSite()
+      }else{
+        if(film){film.removeAttribute('src');film.load();film=null}
+        enterSite()
+      }
     }
     // The live countdown follows Guyana time. The personal ten seconds only
     // run while the visitor is here to see them.
@@ -779,8 +808,10 @@
         }
         return
       }
-      if(wasHidden&&!personal&&now>=deadline){
-        // A tab hidden at midnight still gets the full first visit.
+      if(now>=deadline&&wasHidden&&hasEntered()){openPortfolio();return}
+      if(wasHidden&&!personal&&now>=deadline&&!(lastSecond>0&&lastSecond<=10)){
+        // A visitor away for the entire finish gets ten seconds on return.
+        // If they saw the final seconds live, go straight to the clock.
         personal=true;finishAt=null;lastSecond=null;
         gate.classList.remove('op-handoff');
         gate.querySelector('.op-when').hidden=true
@@ -816,7 +847,14 @@
       return
     }
     if(personal&&hasEntered()){openPortfolio();return}
-    for(const id of ['tick','tock'])clips.push(new Audio('assets/sound/'+id+'.wav'));
+    // Request audible playback immediately. If blocked, retry in the first
+    // permitted gesture without adding a mute switch or resetting the timer.
+    for(const id of ['tick','tock']){
+      const clip=new Audio('assets/sound/'+id+'.wav');
+      clip.preload='auto';
+      clip.muted=false;
+      clips.push(clip)
+    }
     const timer=gate.querySelector('.op-timer');
     const digits=timer.querySelectorAll('b');
     when.textContent=new Intl.DateTimeFormat('en-US',{timeZone:'America/Guyana',dateStyle:'full'}).format(deadline);
@@ -896,6 +934,12 @@
         }
       }
       loading(true);
+      function enableReplay(){
+        if(!introSource)return;
+        const replay=document.getElementById('replay-intro');
+        replay.onclick=()=>showIntro(false);
+        replay.hidden=false
+      }
       // Keep chapter navigation independent of the companion's larger study file.
       const site=Promise.all([script('assets/catalog.js?v=9'),script('assets/supplement.js?v=9')])
         .then(()=>script('assets/site.js?v=72.7'));
@@ -912,14 +956,11 @@
         })
         .then(()=>{
           if(!window.portfolioStudio)throw new Error('Exhibition did not initialise');
-          if(introSource){
-            const replay=document.getElementById('replay-intro');
-            replay.hidden=false;
-            replay.onclick=()=>showIntro(false)
-          }
+          enableReplay();
           loading(false)
         })
         .catch(()=>{
+          enableReplay();
           if(location.protocol!=='file:'){
             recovery.innerHTML='<h2>Some files didn’t load</h2><p>Check your connection and reload the portfolio.</p><button type="button" class="studio-start">Reload</button>';
             recovery.querySelector('button').onclick=()=>location.reload()
